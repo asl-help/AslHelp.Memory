@@ -55,7 +55,7 @@ public class WriteAccessTests
     public void Write_ReadOnlyPage_WritesAndKeepsTheProtection()
     {
         using var child = FixtureChild.Start();
-        var headers = child.Memory.GetMainModule().Unwrap().Range.Start;
+        var headers = child.Memory.MainModule.Unwrap().Range.Start;
         byte[] bytes = new byte[8];
         child.Memory.Read(headers, bytes).Unwrap();
 

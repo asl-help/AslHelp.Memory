@@ -21,7 +21,7 @@ dotnet add package AslHelp.Memory.Remote
 ```cs
 using var memory = new RemoteProcessMemory(process);
 
-if (!memory.GetMainModule().TryUnwrap(out var module, out var error))
+if (!memory.MainModule.TryUnwrap(out var module, out var error))
 {
     return error;
 }

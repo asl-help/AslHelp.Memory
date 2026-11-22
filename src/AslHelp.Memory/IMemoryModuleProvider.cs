@@ -16,10 +16,7 @@ public interface IMemoryModuleProvider
     Result<IReadOnlyList<MemoryModule>> GetModules();
 
     /// <summary>
-    ///     Gets the module of the target's executable.
+    ///     Gets the module of the target's executable on success, otherwise a failed result.
     /// </summary>
-    /// <returns>
-    ///     The module on success, otherwise a failed result.
-    /// </returns>
-    Result<MemoryModule> GetMainModule();
+    Result<MemoryModule> MainModule { get; }
 }

@@ -91,6 +91,25 @@ public sealed class RemoteProcessMemory : IMemoryReader, IMemoryWriter, IMemoryR
     /// <inheritdoc/>
     public MemoryLayout Layout { get; }
 
+    /// <inheritdoc/>
+    /// <remarks>
+    ///     Windows lists the executable of a process 1st, so this is the 1st module it lists, as in
+    ///     <see cref="Process.MainModule"/>. Keeps the module once it was found and lists the modules again after a failure.
+    /// </remarks>
+    public Result<MemoryModule> MainModule
+    {
+        get
+        {
+            // Checks the value as well, because the default Result<T> is a success with a null value.
+            if (field is { IsOk: true, Value: not null } && !_handle.IsClosed)
+            {
+                return field;
+            }
+
+            return field = ReadMainModule();
+        }
+    }
+
     /// <summary>
     ///     Gets the id of the process.
     /// </summary>
@@ -266,12 +285,16 @@ public sealed class RemoteProcessMemory : IMemoryReader, IMemoryWriter, IMemoryR
         }
     }
 
-    /// <inheritdoc/>
-    /// <remarks>
-    ///     Windows lists the executable of a process 1st, so this is the 1st module it lists, as in
-    ///     <see cref="Process.MainModule"/>.
-    /// </remarks>
-    public Result<MemoryModule> GetMainModule()
+    /// <summary>
+    ///     Closes the handles to the process.
+    /// </summary>
+    public void Dispose()
+    {
+        _handle.Dispose();
+        Interlocked.Exchange(ref _writeHandle, null)?.Dispose();
+    }
+
+    private Result<MemoryModule> ReadMainModule()
     {
         if (_handle.IsClosed)
         {
@@ -285,7 +308,7 @@ public sealed class RemoteProcessMemory : IMemoryReader, IMemoryWriter, IMemoryR
         {
             _handle.DangerousAddRef(ref added);
 
-            return GetMainModule((HANDLE)_handle.DangerousGetHandle());
+            return ReadMainModule((HANDLE)_handle.DangerousGetHandle());
         }
         catch (ObjectDisposedException)
         {
@@ -299,15 +322,6 @@ public sealed class RemoteProcessMemory : IMemoryReader, IMemoryWriter, IMemoryR
                 _handle.DangerousRelease();
             }
         }
-    }
-
-    /// <summary>
-    ///     Closes the handles to the process.
-    /// </summary>
-    public void Dispose()
-    {
-        _handle.Dispose();
-        Interlocked.Exchange(ref _writeHandle, null)?.Dispose();
     }
 
     private unsafe Result<IReadOnlyList<MemoryRegion>> ListRegions(MemoryRange range)
@@ -452,7 +466,7 @@ public sealed class RemoteProcessMemory : IMemoryReader, IMemoryWriter, IMemoryR
         return modules;
     }
 
-    private static unsafe Result<MemoryModule> GetMainModule(HANDLE process)
+    private static unsafe Result<MemoryModule> ReadMainModule(HANDLE process)
     {
         // Requests only 1 handle, so a later module is never taken when the 1st one can't be described.
         HMODULE first = default;

@@ -6,6 +6,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/2.0.0/),
 
 ## [Unreleased]
 
+### Changed
+- **Breaking:** `IMemoryModuleProvider.GetMainModule()` -> the `MainModule` property. `RemoteProcessMemory` keeps the module once it found it and lists the modules again after a failure.
+
 ### Removed
 - **Breaking:** `MemoryModule.GetFileHash`, `MemoryModule.GetFileVersion` and `ModuleFileVersion`. A module has its name, path and range, so a caller hashes or reads the module file the way it needs.
 

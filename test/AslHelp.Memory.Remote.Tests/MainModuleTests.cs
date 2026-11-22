@@ -20,7 +20,7 @@ public class MainModuleTests
 
     // The main module of a 64-bit child is the exe it was started from and contains its Tick export.
     [Test]
-    public void GetMainModule_Child64Bit_ReturnsTheExecutable()
+    public void MainModule_Child64Bit_ReturnsTheExecutable()
     {
         _child = FixtureChild.Start();
 
@@ -29,7 +29,7 @@ public class MainModuleTests
 
     // The main module of a 32-bit child is the exe it was started from, read from the WOW64 module list.
     [Test]
-    public void GetMainModule_Child32Bit_ReturnsTheExecutable()
+    public void MainModule_Child32Bit_ReturnsTheExecutable()
     {
         _child = FixtureChild.Start32Bit();
 
@@ -41,7 +41,7 @@ public class MainModuleTests
         // Normalizes the slashes, because the start path comes from MSBuild with mixed ones.
         string path = Path.GetFullPath(child.Process.StartInfo.FileName);
 
-        var module = child.Memory.GetMainModule().Unwrap();
+        var module = child.Memory.MainModule.Unwrap();
 
         using (Assert.EnterMultipleScope())
         {

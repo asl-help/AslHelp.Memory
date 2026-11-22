@@ -114,7 +114,7 @@ public class RemoteProcessMemoryTests
     {
         var regions = _memory.GetRegions(new(new Address(0), ulong.MaxValue)).Unwrap();
 
-        Assert.That(regions, Has.Some.Matches<MemoryRegion>(region => region.Range.Contains(_memory.GetMainModule().Unwrap().Range.Start)));
+        Assert.That(regions, Has.Some.Matches<MemoryRegion>(region => region.Range.Contains(_memory.MainModule.Unwrap().Range.Start)));
     }
 
     // GetRegions reports the managed heap under a pinned array as readable and writable.
@@ -171,9 +171,9 @@ public class RemoteProcessMemoryTests
 
     // The main module of the test host is its exe and is 1 of the listed modules.
     [Test]
-    public void GetMainModule_CurrentProcess_IsInTheModuleList()
+    public void MainModule_CurrentProcess_IsInTheModuleList()
     {
-        var module = _memory.GetMainModule().Unwrap();
+        var module = _memory.MainModule.Unwrap();
 
         using (Assert.EnterMultipleScope())
         {
@@ -267,7 +267,7 @@ public class RemoteProcessMemoryTests
             Assert.That(_memory.Write(new Address(0x10), [1]).UnwrapErr().Message, Does.Contain("closed"));
             Assert.That(_memory.GetRegions(new(new Address(0x10), 1)).UnwrapErr().Message, Does.Contain("closed"));
             Assert.That(_memory.GetModules().UnwrapErr().Message, Does.Contain("closed"));
-            Assert.That(_memory.GetMainModule().UnwrapErr().Message, Does.Contain("closed"));
+            Assert.That(_memory.MainModule.UnwrapErr().Message, Does.Contain("closed"));
         }
     }
 
