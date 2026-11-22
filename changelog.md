@@ -6,6 +6,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/2.0.0/),
 
 ## [Unreleased]
 
+### Removed
+- **Breaking:** `MemoryModule.GetFileHash`, `MemoryModule.GetFileVersion` and `ModuleFileVersion`. A module has its name, path and range, so a caller hashes or reads the module file the way it needs.
+
 ## [0.1.0-alpha.2] - 2026-11-21
 
 ### Added
