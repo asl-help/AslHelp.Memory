@@ -20,13 +20,13 @@ public sealed class BufferMemory(
 {
     private readonly byte[] _bytes = bytes ?? throw new ArgumentNullException(nameof(bytes));
 
+    /// <inheritdoc/>
+    public MemoryLayout Layout { get; } = layout;
+
     /// <summary>
     ///     Gets the bytes the memory is mapped at.
     /// </summary>
     public MemoryRange Range { get; } = new(baseAddress, (ulong)bytes.Length);
-
-    /// <inheritdoc/>
-    public MemoryLayout Layout { get; } = layout;
 
     /// <inheritdoc/>
     public Result Read(Address address, Span<byte> buffer)

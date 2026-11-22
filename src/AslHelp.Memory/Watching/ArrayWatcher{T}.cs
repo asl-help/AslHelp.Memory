@@ -46,17 +46,6 @@ public sealed class ArrayWatcher<T> : Watcher<T[]>
         _offsets = offsets;
     }
 
-    /// <inheritdoc/>
-    protected override Result<T[]> Read()
-    {
-        if (!_reader.Deref(_address, _offsets).TryUnwrap(out var address, out var error))
-        {
-            return error;
-        }
-
-        return _reader.ReadArray<T>(address, _length);
-    }
-
     /// <summary>
     ///     Formats the watcher as the element type, the length and its pointer path.
     /// </summary>
@@ -66,6 +55,17 @@ public sealed class ArrayWatcher<T> : Watcher<T[]>
     public override string ToString()
     {
         return $"{typeof(T).Name}[{_length}] at {PointerPathFormatter.Format(_address, _offsets)}";
+    }
+
+    /// <inheritdoc/>
+    protected override Result<T[]> Read()
+    {
+        if (!_reader.Deref(_address, _offsets).TryUnwrap(out var address, out var error))
+        {
+            return error;
+        }
+
+        return _reader.ReadArray<T>(address, _length);
     }
 }
 

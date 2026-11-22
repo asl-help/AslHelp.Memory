@@ -36,11 +36,6 @@ public sealed class CaptureLayout
     internal const int RecordSize = 0x80;
 
     /// <summary>
-    ///     Gets the layout that captures nothing, leaving a patch that only counts.
-    /// </summary>
-    public static CaptureLayout None { get; } = new([]);
-
-    /// <summary>
     ///     Initializes a new instance of the <see cref="CaptureLayout"/> class.
     /// </summary>
     /// <param name="items">What to capture, in no particular order.</param>
@@ -55,14 +50,19 @@ public sealed class CaptureLayout
     }
 
     /// <summary>
+    ///     Gets a value indicating whether this layout captures nothing.
+    /// </summary>
+    public bool IsEmpty => Items.Count == 0;
+
+    /// <summary>
     ///     Gets what this layout captures.
     /// </summary>
     public IReadOnlyList<CaptureItem> Items { get; }
 
     /// <summary>
-    ///     Gets a value indicating whether this layout captures nothing.
+    ///     Gets the layout that captures nothing, leaving a patch that only counts.
     /// </summary>
-    public bool IsEmpty => Items.Count == 0;
+    public static CaptureLayout None { get; } = new([]);
 
     /// <summary>
     ///     Writes the instructions that copy every captured value into the record.

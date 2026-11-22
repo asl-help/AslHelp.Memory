@@ -29,19 +29,19 @@ internal sealed class RemoteThreadSuspension : IThreadSuspension
 
     // Reads the instruction pointer at a known offset in a buffer of known size, because CONTEXT is laid out per
     // architecture and CsWin32 does not generate it for an AnyCPU assembly.
-    private const int Context64Size = 1232;
     private const int Context64Flags = 0x30;
     private const int Context64Rip = 0xF8;
+    private const int Context64Size = 1232;
     private const uint Control64 = 0x00100001;
 
-    private const int Context32Size = 716;
-    private const int Context32Flags = 0x00;
     private const int Context32Eip = 0xB8;
+    private const int Context32Flags = 0x00;
+    private const int Context32Size = 716;
     private const uint Control32 = 0x00010001;
 
-    private readonly List<SafeHandle> _suspended = [];
-    private readonly HashSet<uint> _seen = [];
     private readonly bool _is32Bit;
+    private readonly HashSet<uint> _seen = [];
+    private readonly List<SafeHandle> _suspended = [];
     private readonly bool _wow64;
 
     private int _missed;
@@ -114,6 +114,35 @@ internal sealed class RemoteThreadSuspension : IThreadSuspension
         {
             suspension?.Dispose();
         }
+    }
+
+    /// <inheritdoc/>
+    public bool AnyIn(MemoryRange range)
+    {
+        ulong start = range.Start.Value;
+        ulong end = range.End.Value;
+
+        return AnyAt(at => at > start && at < end);
+    }
+
+    /// <inheritdoc/>
+    public bool Any(Predicate<Address> match)
+    {
+        return AnyAt(at => match(new Address(at)));
+    }
+
+    /// <summary>
+    ///     Resumes every thread this suspension stopped.
+    /// </summary>
+    public void Dispose()
+    {
+        foreach (var thread in _suspended)
+        {
+            _ = PInvoke.ResumeThread(thread);
+            thread.Dispose();
+        }
+
+        _suspended.Clear();
     }
 
     // Reads the target's thread list once, suspending each thread not seen before and returning how many were new.
@@ -191,21 +220,6 @@ internal sealed class RemoteThreadSuspension : IThreadSuspension
         return found;
     }
 
-    /// <inheritdoc/>
-    public bool AnyIn(MemoryRange range)
-    {
-        ulong start = range.Start.Value;
-        ulong end = range.End.Value;
-
-        return AnyAt(at => at > start && at < end);
-    }
-
-    /// <inheritdoc/>
-    public bool Any(Predicate<Address> match)
-    {
-        return AnyAt(at => match(new Address(at)));
-    }
-
     // Reads each suspended thread's instruction pointer and returns whether any is somewhere the predicate accepts.
     private unsafe bool AnyAt(Func<ulong, bool> inside)
     {
@@ -257,19 +271,5 @@ internal sealed class RemoteThreadSuspension : IThreadSuspension
         {
             Marshal.FreeHGlobal(buffer);
         }
-    }
-
-    /// <summary>
-    ///     Resumes every thread this suspension stopped.
-    /// </summary>
-    public void Dispose()
-    {
-        foreach (var thread in _suspended)
-        {
-            _ = PInvoke.ResumeThread(thread);
-            thread.Dispose();
-        }
-
-        _suspended.Clear();
     }
 }

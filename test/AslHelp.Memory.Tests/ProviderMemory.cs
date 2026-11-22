@@ -13,9 +13,9 @@ internal sealed class ProviderMemory(
 {
     public MemoryLayout Layout => memory.Layout;
 
-    public List<MemoryRegion> Regions { get; } = [];
-
     public List<MemoryModule> Modules { get; } = [];
+
+    public List<MemoryRegion> Regions { get; } = [];
 
     public Result Read(Address address, Span<byte> buffer)
     {

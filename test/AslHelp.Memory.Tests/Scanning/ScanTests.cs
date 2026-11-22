@@ -237,9 +237,9 @@ public class ScanTests
 file sealed class CountingMemory(
     BufferMemory memory) : IMemoryReader
 {
-    public int Reads { get; private set; }
-
     public MemoryLayout Layout => memory.Layout;
+
+    public int Reads { get; private set; }
 
     public Result Read(Address address, Span<byte> buffer)
     {

@@ -11,38 +11,38 @@ internal sealed class FakePatchWriter : IPatchWriter
 {
     // Starts high enough that a reservation and its last slot stay well clear of 0, so a test that does not care
     // about the top edge never trips over the wrap.
-    public Address NextBase { get; set; } = new(0x1_0000_0000);
-
-    public ResultError? ReserveError { get; set; }
-
-    public ResultError? ProtectError { get; set; }
-
-    public ResultError? ReleaseError { get; set; }
-
-    // Fails every write when FailWriteAt is null, otherwise only the write at that address.
-    public ResultError? WriteError { get; set; }
+    // Receives every write when set, so a test can read the jump and the restored prologue back.
+    public IMemoryWriter? Backing { get; set; }
 
     public Address? FailWriteAt { get; set; }
 
-    public ResultError? SuspendError { get; set; }
+    public Address NextBase { get; set; } = new(0x1_0000_0000);
 
-    // Receives every write when set, so a test can read the jump and the restored prologue back.
-    public IMemoryWriter? Backing { get; set; }
+    // Runs inside SuspendThreads before it returns, so a test can change the target while its threads are stopped.
+    public Action? OnSuspend { get; set; }
+
+    public ResultError? ProtectError { get; set; }
+
+    public List<(Address Address, int Size, MemoryProtection Protection)> ProtectionChanges { get; } = [];
+
+    public List<Address> Released { get; } = [];
+
+    public ResultError? ReleaseError { get; set; }
+
+    public List<(Address Anchor, int Size)> Reserved { get; } = [];
+
+    public ResultError? ReserveError { get; set; }
+
+    public ResultError? SuspendError { get; set; }
 
     // Returned by SuspendThreads in place of a NoOpSuspension, so a test can place threads and mark the suspension
     // incomplete.
     public IThreadSuspension? Suspension { get; set; }
 
-    // Runs inside SuspendThreads before it returns, so a test can change the target while its threads are stopped.
-    public Action? OnSuspend { get; set; }
-
     public int Suspensions { get; private set; }
 
-    public List<(Address Anchor, int Size)> Reserved { get; } = [];
-
-    public List<(Address Address, int Size, MemoryProtection Protection)> ProtectionChanges { get; } = [];
-
-    public List<Address> Released { get; } = [];
+    // Fails every write when FailWriteAt is null, otherwise only the write at that address.
+    public ResultError? WriteError { get; set; }
 
     public List<(Address Address, byte[] Bytes)> Written { get; } = [];
 

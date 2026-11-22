@@ -9,11 +9,12 @@ namespace AslHelp.Memory.Tests.Patching;
 [TestFixture]
 public class StubAssemblerTests
 {
+    private const ulong Code32 = 0x410000;
+
+    private const ulong Record32 = 0x408000;
+
     private static readonly Address _code = new(0x140010000);
     private static readonly Address _record = new(0x140008000);
-
-    private const ulong Code32 = 0x410000;
-    private const ulong Record32 = 0x408000;
 
     // EmitIncrement on x64 emits a locked rip relative increment that reaches the record.
     [Test]

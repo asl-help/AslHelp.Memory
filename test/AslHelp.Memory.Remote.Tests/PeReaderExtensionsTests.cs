@@ -14,9 +14,9 @@ namespace AslHelp.Memory.Remote.Tests;
 [SupportedOSPlatform("windows")]
 public partial class PeReaderExtensionsTests
 {
-    private Process _process = null!;
-    private RemoteProcessMemory _memory = null!;
     private MemoryModule _kernel32 = null!;
+    private RemoteProcessMemory _memory = null!;
+    private Process _process = null!;
 
     [SetUp]
     public void SetUp()

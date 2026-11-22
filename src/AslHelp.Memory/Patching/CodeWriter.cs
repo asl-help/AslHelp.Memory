@@ -25,6 +25,8 @@ internal sealed class CodeWriter(
     /// </summary>
     public Address NextAddress => baseAddress + Length;
 
+    public ReadOnlySpan<byte> WrittenSpan => _bytes.AsSpan(0, Length);
+
     public void Emit(params ReadOnlySpan<byte> bytes)
     {
         EnsureCapacity(bytes.Length);
@@ -61,8 +63,6 @@ internal sealed class CodeWriter(
     {
         _bytes[offset] = value;
     }
-
-    public ReadOnlySpan<byte> WrittenSpan => _bytes.AsSpan(0, Length);
 
     private void EnsureCapacity(int count)
     {

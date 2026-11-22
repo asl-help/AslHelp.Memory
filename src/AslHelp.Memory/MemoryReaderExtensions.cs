@@ -13,6 +13,8 @@ public static partial class MemoryReaderExtensions
     // The number of pointers a read keeps on the stack.
     private const int StackPointers = 8;
 
+    private static ByteOrder HostByteOrder => BitConverter.IsLittleEndian ? ByteOrder.LittleEndian : ByteOrder.BigEndian;
+
     extension(IMemoryReader reader)
     {
         /// <summary>
@@ -228,8 +230,6 @@ public static partial class MemoryReaderExtensions
     {
         return typeof(T) == typeof(nint) || typeof(T) == typeof(nuint);
     }
-
-    private static ByteOrder HostByteOrder => BitConverter.IsLittleEndian ? ByteOrder.LittleEndian : ByteOrder.BigEndian;
 
     private static void ApplyByteOrder<T>(Span<byte> bytes, ByteOrder order)
         where T : unmanaged

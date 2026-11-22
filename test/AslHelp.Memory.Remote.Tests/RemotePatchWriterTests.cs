@@ -15,10 +15,10 @@ public class RemotePatchWriterTests
 {
     private const int PageSize = 0x1000;
 
-    private Process _process = null!;
-    private RemoteProcessMemory _memory = null!;
-    private RemotePatchWriter _writer = null!;
     private Address _anchor;
+    private RemoteProcessMemory _memory = null!;
+    private Process _process = null!;
+    private RemotePatchWriter _writer = null!;
 
     [SetUp]
     public void SetUp()

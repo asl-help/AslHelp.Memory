@@ -25,14 +25,14 @@ public sealed record SearchStep(
     private static readonly MemoryRange _addressSpace = new(Address.Zero, ulong.MaxValue);
 
     /// <summary>
-    ///     Gets the scan step to run.
-    /// </summary>
-    public ScanStep Scan { get; } = Validate(Scan);
-
-    /// <summary>
     ///     Gets a value indicating whether the step searches the whole module.
     /// </summary>
     public bool IsWholeModule => Scan.Kind == ScanStepKind.Range;
+
+    /// <summary>
+    ///     Gets the scan step to run.
+    /// </summary>
+    public ScanStep Scan { get; } = Validate(Scan);
 
     /// <summary>
     ///     Formats the step as in <c>forward 0x100 for '48 8B 0D' plus 0x3</c>.

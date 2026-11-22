@@ -109,22 +109,6 @@ public abstract class Watcher<T>(
     /// </returns>
     protected abstract Result<T> Read();
 
-    private static bool HasSameBits(T? x, T? y)
-    {
-        ref byte xBytes = ref Unsafe.As<T?, byte>(ref x);
-        ref byte yBytes = ref Unsafe.As<T?, byte>(ref y);
-
-        for (int i = 0; i < Unsafe.SizeOf<T?>(); i++)
-        {
-            if (Unsafe.Add(ref xBytes, i) != Unsafe.Add(ref yBytes, i))
-            {
-                return false;
-            }
-        }
-
-        return true;
-    }
-
     private protected sealed override object? BoxCurrent()
     {
         // Boxes a value type once per value. A reference type is already an object.
@@ -182,6 +166,22 @@ public abstract class Watcher<T>(
             throw new InvalidOperationException(
                 SR.FormatWatcherReadFailed(this, error.Message));
         }
+    }
+
+    private static bool HasSameBits(T? x, T? y)
+    {
+        ref byte xBytes = ref Unsafe.As<T?, byte>(ref x);
+        ref byte yBytes = ref Unsafe.As<T?, byte>(ref y);
+
+        for (int i = 0; i < Unsafe.SizeOf<T?>(); i++)
+        {
+            if (Unsafe.Add(ref xBytes, i) != Unsafe.Add(ref yBytes, i))
+            {
+                return false;
+            }
+        }
+
+        return true;
     }
 
     private void Fail(ResultError error)

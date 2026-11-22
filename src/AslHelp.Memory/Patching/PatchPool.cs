@@ -18,10 +18,10 @@ internal sealed class PatchPool
 
     // Records take whole pages and code takes the rest, so records and code never share a page. 6 pages balance
     // them. A 7th would fit more records than the remaining pages can serve stubs for.
-    private const int RecordPages = 6;
     private const int CodeBase = RecordPages * PageSize;
-    private const int SlotCount = CodeBase / CaptureLayout.RecordSize;
+    private const int RecordPages = 6;
     private const MemoryProtection RecordProtection = MemoryProtection.Read | MemoryProtection.Write;
+    private const int SlotCount = CodeBase / CaptureLayout.RecordSize;
 
     private int _rented;
 

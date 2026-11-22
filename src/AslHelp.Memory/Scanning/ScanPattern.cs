@@ -13,10 +13,10 @@ public readonly struct ScanPattern : IEquatable<ScanPattern>
 {
     private const string HexDigits = "0123456789ABCDEF";
 
-    private readonly byte[]? _values;
-    private readonly byte[]? _masks;
     private readonly int _anchor;
     private readonly bool _hasWildcards;
+    private readonly byte[]? _masks;
+    private readonly byte[]? _values;
 
     private ScanPattern(byte[] values, byte[] masks, int anchor, bool hasWildcards)
     {
@@ -32,17 +32,17 @@ public readonly struct ScanPattern : IEquatable<ScanPattern>
     public int Length => _values?.Length ?? 0;
 
     /// <summary>
-    ///     Gets the value of each byte, with 0 in each wildcard nibble.
-    /// </summary>
-    public ReadOnlySpan<byte> Values => _values;
-
-    /// <summary>
     ///     Gets the mask of each byte, with 0xF in each fixed nibble and 0 in each wildcard nibble.
     /// </summary>
     /// <remarks>
     ///     A byte <c>b</c> matches position <c>i</c> when <c>(b &amp; Masks[i]) == Values[i]</c>.
     /// </remarks>
     public ReadOnlySpan<byte> Masks => _masks;
+
+    /// <summary>
+    ///     Gets the value of each byte, with 0 in each wildcard nibble.
+    /// </summary>
+    public ReadOnlySpan<byte> Values => _values;
 
     /// <summary>
     ///     Determines whether 2 patterns match the same bytes.

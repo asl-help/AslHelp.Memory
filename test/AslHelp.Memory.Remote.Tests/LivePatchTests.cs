@@ -22,9 +22,9 @@ public class LivePatchTests
 
     private static readonly TimeSpan _riseTimeout = TimeSpan.FromSeconds(2);
 
+    private byte[] _before = null!;
     private FixtureChild _child = null!;
     private RemotePatchWriter _writer = null!;
-    private byte[] _before = null!;
 
     [SetUp]
     public void SetUp()

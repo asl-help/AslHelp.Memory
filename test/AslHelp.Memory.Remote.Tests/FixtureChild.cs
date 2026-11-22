@@ -22,8 +22,8 @@ namespace AslHelp.Memory.Remote.Tests;
 [SupportedOSPlatform("windows")]
 internal sealed class FixtureChild : IDisposable
 {
-    private const string ExeKey = "FixtureExe";
     private const string Exe32Key = "FixtureExe32";
+    private const string ExeKey = "FixtureExe";
 
     private FixtureChild(
         Process process,
@@ -36,14 +36,14 @@ internal sealed class FixtureChild : IDisposable
     }
 
     /// <summary>
-    ///     Gets the running child.
-    /// </summary>
-    public Process Process { get; }
-
-    /// <summary>
     ///     Gets the child's memory.
     /// </summary>
     public RemoteProcessMemory Memory { get; }
+
+    /// <summary>
+    ///     Gets the running child.
+    /// </summary>
+    public Process Process { get; }
 
     /// <summary>
     ///     Gets the address the child's <c>Tick</c> export begins at.
@@ -86,6 +86,52 @@ internal sealed class FixtureChild : IDisposable
     public static FixtureChild Start32Bit()
     {
         return Start(ExePath(Exe32Key));
+    }
+
+    /// <summary>
+    ///     Opens a new patch writer on the child.
+    /// </summary>
+    /// <returns>
+    ///     The writer.
+    /// </returns>
+    public RemotePatchWriter NewWriter()
+    {
+        return new(Memory);
+    }
+
+    /// <summary>
+    ///     Waits until <paramref name="patch"/> has counted more than <paramref name="above"/> calls.
+    /// </summary>
+    /// <param name="patch">The patch to read the count of.</param>
+    /// <param name="above">The count to wait past.</param>
+    /// <param name="timeout">How long to wait.</param>
+    /// <returns>
+    ///     Whether the count rose past <paramref name="above"/> in time.
+    /// </returns>
+    public bool WaitForCount(CodePatch patch, ulong above, TimeSpan timeout)
+    {
+        var watch = Stopwatch.StartNew();
+
+        while (watch.Elapsed < timeout)
+        {
+            if (patch.ReadCount(Memory).TryUnwrap(out ulong count) && count > above)
+            {
+                return true;
+            }
+
+            Thread.Sleep(10);
+        }
+
+        return false;
+    }
+
+    /// <summary>
+    ///     Closes the child's stdin so it exits. Kills it when it is still alive after 2 s.
+    /// </summary>
+    public void Dispose()
+    {
+        Memory.Dispose();
+        Stop(Process);
     }
 
     private static FixtureChild Start(string path)
@@ -149,52 +195,6 @@ internal sealed class FixtureChild : IDisposable
                 Stop(process);
             }
         }
-    }
-
-    /// <summary>
-    ///     Opens a new patch writer on the child.
-    /// </summary>
-    /// <returns>
-    ///     The writer.
-    /// </returns>
-    public RemotePatchWriter NewWriter()
-    {
-        return new(Memory);
-    }
-
-    /// <summary>
-    ///     Waits until <paramref name="patch"/> has counted more than <paramref name="above"/> calls.
-    /// </summary>
-    /// <param name="patch">The patch to read the count of.</param>
-    /// <param name="above">The count to wait past.</param>
-    /// <param name="timeout">How long to wait.</param>
-    /// <returns>
-    ///     Whether the count rose past <paramref name="above"/> in time.
-    /// </returns>
-    public bool WaitForCount(CodePatch patch, ulong above, TimeSpan timeout)
-    {
-        var watch = Stopwatch.StartNew();
-
-        while (watch.Elapsed < timeout)
-        {
-            if (patch.ReadCount(Memory).TryUnwrap(out ulong count) && count > above)
-            {
-                return true;
-            }
-
-            Thread.Sleep(10);
-        }
-
-        return false;
-    }
-
-    /// <summary>
-    ///     Closes the child's stdin so it exits. Kills it when it is still alive after 2 s.
-    /// </summary>
-    public void Dispose()
-    {
-        Memory.Dispose();
-        Stop(Process);
     }
 
     private static string ExePath(string key)

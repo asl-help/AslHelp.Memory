@@ -12,16 +12,16 @@ namespace AslHelp.Memory.Remote.Tests;
 [SupportedOSPlatform("windows")]
 public class Wow64PatchWriterTests
 {
-    private const int PageSize = 0x1000;
-    private const int Granularity = 0x10000;
-    private const ulong TwoGb = 0x8000_0000;
     private const ulong FourGb = 0x1_0000_0000;
+    private const int Granularity = 0x10000;
+    private const int PageSize = 0x1000;
+    private const ulong TwoGb = 0x8000_0000;
 
     private static readonly TimeSpan _riseTimeout = TimeSpan.FromSeconds(2);
 
+    private byte[] _before = null!;
     private FixtureChild _child = null!;
     private RemotePatchWriter _writer = null!;
-    private byte[] _before = null!;
 
     [SetUp]
     public void SetUp()

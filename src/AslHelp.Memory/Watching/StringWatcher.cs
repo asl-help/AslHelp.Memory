@@ -52,17 +52,6 @@ public sealed class StringWatcher : Watcher<string>
         _offsets = offsets;
     }
 
-    /// <inheritdoc/>
-    protected override Result<string> Read()
-    {
-        if (!_reader.Deref(_address, _offsets).TryUnwrap(out var address, out var error))
-        {
-            return error;
-        }
-
-        return _reader.ReadString(address, _length, _type);
-    }
-
     /// <summary>
     ///     Formats the watcher as the encoding it reads and its pointer path.
     /// </summary>
@@ -72,5 +61,16 @@ public sealed class StringWatcher : Watcher<string>
     public override string ToString()
     {
         return $"{_type} string at {PointerPathFormatter.Format(_address, _offsets)}";
+    }
+
+    /// <inheritdoc/>
+    protected override Result<string> Read()
+    {
+        if (!_reader.Deref(_address, _offsets).TryUnwrap(out var address, out var error))
+        {
+            return error;
+        }
+
+        return _reader.ReadString(address, _length, _type);
     }
 }

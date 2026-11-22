@@ -7,8 +7,8 @@ namespace AslHelp.Memory.Tests.Watching;
 [TestFixture]
 public class ArrayWatcherTests
 {
-    private static readonly int[] _before = [1, 2];
     private static readonly int[] _after = [1, 7];
+    private static readonly int[] _before = [1, 2];
 
     // A negative length throws when the watcher is created, not on every tick.
     [Test]

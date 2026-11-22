@@ -18,14 +18,14 @@ namespace AslHelp.Memory.Patching;
 /// </remarks>
 public sealed class PatchSession : IPatchInstaller, IDisposable
 {
-    private readonly object _gate = new();
-    private readonly List<PatchPool> _pools = [];
-    private readonly Dictionary<Address, CodePatch> _installed = [];
     private readonly List<CodePatch> _attempted = [];
+    private readonly object _gate = new();
+    private readonly Dictionary<Address, CodePatch> _installed = [];
+    private readonly List<PatchPool> _pools = [];
 
+    private readonly Logger? _logger;
     private readonly IMemoryReader _memory;
     private readonly IPatchWriter _writer;
-    private readonly Logger? _logger;
 
     private bool _closed;
 

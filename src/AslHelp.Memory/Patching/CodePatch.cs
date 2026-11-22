@@ -21,6 +21,9 @@ namespace AslHelp.Memory.Patching;
 /// </remarks>
 public sealed class CodePatch
 {
+    // Fits the header, the displaced bytes and the longest stub a layout composes.
+    internal const int SlotSize = 0xC0;
+
     private const uint Marker = 0x504C5341;
     private const ushort Version = 2;
 
@@ -37,11 +40,8 @@ public sealed class CodePatch
     private const int CountOffset = 0x00;
     private const int SequenceOffset = 0x08;
 
-    private const int MaxStolen = StubOffset - OriginalOffset;
     private const int JumpLength = 5;
-
-    // Fits the header, the displaced bytes and the longest stub a layout composes.
-    internal const int SlotSize = 0xC0;
+    private const int MaxStolen = StubOffset - OriginalOffset;
 
     internal CodePatch(Address entry, Address slot, Address record, byte[] original, bool adopted, bool captures)
     {
@@ -59,14 +59,14 @@ public sealed class CodePatch
     public Address Entry { get; }
 
     /// <summary>
-    ///     Gets the arena slot with this patch's header and stub.
+    ///     Gets a value indicating whether the stub standing at this entry is one this run wrote a capture into.
     /// </summary>
-    public Address Slot { get; }
-
-    /// <summary>
-    ///     Gets the record the stub counts and captures into, which lives on a page no stub shares.
-    /// </summary>
-    public Address Record { get; }
+    /// <remarks>
+    ///     A patch that only counts leaves its record's payload as it found it, which is zeroes. Zeroes read as a
+    ///     whole capture of nothing rather than as an absent one. An adopted patch is the same answer for a different
+    ///     reason: it captures whatever its own writer asked for. The page doesn't record what that was.
+    /// </remarks>
+    public bool HasCaptures { get; }
 
     /// <summary>
     ///     Gets a value indicating whether this patch was found already installed rather than written by this session.
@@ -79,14 +79,14 @@ public sealed class CodePatch
     public bool IsAdopted { get; }
 
     /// <summary>
-    ///     Gets a value indicating whether the stub standing at this entry is one this run wrote a capture into.
+    ///     Gets the record the stub counts and captures into, which lives on a page no stub shares.
     /// </summary>
-    /// <remarks>
-    ///     A patch that only counts leaves its record's payload as it found it, which is zeroes. Zeroes read as a
-    ///     whole capture of nothing rather than as an absent one. An adopted patch is the same answer for a different
-    ///     reason: it captures whatever its own writer asked for. The page doesn't record what that was.
-    /// </remarks>
-    public bool HasCaptures { get; }
+    public Address Record { get; }
+
+    /// <summary>
+    ///     Gets the arena slot with this patch's header and stub.
+    /// </summary>
+    public Address Slot { get; }
 
     /// <summary>
     ///     Gets the bytes the jump displaced.
@@ -172,36 +172,6 @@ public sealed class CodePatch
         var record = (Address)BitConverter.ToUInt64(header, RecordPointerOffset);
 
         return new CodePatch(entry, slot, record, original, adopted: true, captures: false);
-    }
-
-    /// <summary>
-    ///     Answers whether a stub copying <paramref name="layout"/> fits the slot it is written into.
-    /// </summary>
-    /// <remarks>
-    ///     <para>
-    ///         A slot is a fixed size and the stub shares it with the instructions the jump displaced, so what a stub
-    ///         can copy is bounded. A caller composing a layout is the only one in a position to leave something
-    ///         out. The check applies to any entry rather than one, since it runs while a layout is being built: the
-    ///         longest run of instructions a patch ever displaces is assumed, so a yes here is true for every entry.
-    ///     </para>
-    ///     <para>
-    ///         It composes a stub and measures it, so the answer is the emitter's own rather than a second count that
-    ///         could drift from it.
-    ///     </para>
-    /// </remarks>
-    /// <param name="layout">What the stub would copy.</param>
-    /// <param name="assembler">What encodes the stub for the target.</param>
-    /// <returns>
-    ///     Whether a stub copying it fits.
-    /// </returns>
-    /// <exception cref="ArgumentNullException">
-    ///     <paramref name="layout"/> is <see langword="null"/>.
-    /// </exception>
-    internal static bool StubFitsSlot(CaptureLayout layout, IStubAssembler assembler)
-    {
-        ArgumentNullException.ThrowIfNull(layout);
-
-        return Assemble(Address.Zero, Address.Zero, Address.Zero, new byte[MaxStolen], layout, assembler).IsOk;
     }
 
     /// <summary>
@@ -302,6 +272,36 @@ public sealed class CodePatch
 
         return false;
     }
+    /// <summary>
+    ///     Answers whether a stub copying <paramref name="layout"/> fits the slot it is written into.
+    /// </summary>
+    /// <remarks>
+    ///     <para>
+    ///         A slot is a fixed size and the stub shares it with the instructions the jump displaced, so what a stub
+    ///         can copy is bounded. A caller composing a layout is the only one in a position to leave something
+    ///         out. The check applies to any entry rather than one, since it runs while a layout is being built: the
+    ///         longest run of instructions a patch ever displaces is assumed, so a yes here is true for every entry.
+    ///     </para>
+    ///     <para>
+    ///         It composes a stub and measures it, so the answer is the emitter's own rather than a second count that
+    ///         could drift from it.
+    ///     </para>
+    /// </remarks>
+    /// <param name="layout">What the stub would copy.</param>
+    /// <param name="assembler">What encodes the stub for the target.</param>
+    /// <returns>
+    ///     Whether a stub copying it fits.
+    /// </returns>
+    /// <exception cref="ArgumentNullException">
+    ///     <paramref name="layout"/> is <see langword="null"/>.
+    /// </exception>
+    internal static bool StubFitsSlot(CaptureLayout layout, IStubAssembler assembler)
+    {
+        ArgumentNullException.ThrowIfNull(layout);
+
+        return Assemble(Address.Zero, Address.Zero, Address.Zero, new byte[MaxStolen], layout, assembler).IsOk;
+    }
+
     /// <summary>
     ///     Settles everything about an entry that does not depend on where its stub will stand.
     /// </summary>

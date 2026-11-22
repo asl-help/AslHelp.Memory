@@ -18,8 +18,8 @@ namespace AslHelp.Memory.Remote.Tests;
 [SupportedOSPlatform("windows")]
 public class RemoteProcessMemoryTests
 {
-    private Process _process = null!;
     private RemoteProcessMemory _memory = null!;
+    private Process _process = null!;
 
     [SetUp]
     public void SetUp()

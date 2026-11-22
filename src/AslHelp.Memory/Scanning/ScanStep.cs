@@ -27,9 +27,9 @@ public readonly record struct ScanStep
 
     internal ScanStepKind Kind { get; }
 
-    internal int WindowSize { get; }
-
     internal AddressResolver? Resolver { get; }
+
+    internal int WindowSize { get; }
 
     /// <summary>
     ///     Creates a copy of this step that turns each match into the address <paramref name="resolver"/> returns.

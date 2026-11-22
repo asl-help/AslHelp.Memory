@@ -24,14 +24,14 @@ public sealed class GlobalPointer(
     TimeSpan retryAfter,
     Logger? logger = null)
 {
-    private readonly IMemoryReader _reader = reader ?? throw new ArgumentNullException(nameof(reader));
-    private readonly MemoryModule _module = module ?? throw new ArgumentNullException(nameof(module));
     private readonly MemoryLocator _locator = locator ?? throw new ArgumentNullException(nameof(locator));
+    private readonly MemoryModule _module = module ?? throw new ArgumentNullException(nameof(module));
+    private readonly IMemoryReader _reader = reader ?? throw new ArgumentNullException(nameof(reader));
     private readonly long _retryTicks = (long)(retryAfter.TotalSeconds * Stopwatch.Frequency);
 
+    private ResultError? _error;
     private Address _global;
     private bool _isLocated;
-    private ResultError? _error;
     private long _retryAt;
 
     /// <summary>

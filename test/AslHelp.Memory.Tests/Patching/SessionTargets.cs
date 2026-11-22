@@ -10,13 +10,16 @@ namespace AslHelp.Memory.Tests.Patching;
 // or 2 of them out of each other's reach, each behind a FakePatchWriter backed by that memory.
 internal static class SessionTargets
 {
+    // Puts a 2nd entry far enough past the 1st that no pool reaches both.
+    public const long FarOffset = 0x2_0000_0000;
+
     public const int PoolSize = 0x10000;
+
+    // Begins the stub 0x30 bytes into its slot, after the header.
+    public const int StubOffset = 0x30;
 
     public static readonly Address Base = new(0x1_0000_0000);
     public static readonly Address Entry = Base + 0x20000;
-
-    // Puts a 2nd entry far enough past the 1st that no pool reaches both.
-    public const long FarOffset = 0x2_0000_0000;
 
     public static readonly Address Base32 = new(0x400000);
     public static readonly Address Entry32 = new(0x420000);
@@ -63,9 +66,6 @@ internal static class SessionTargets
 
         return (memory, writer, far);
     }
-
-    // Begins the stub 0x30 bytes into its slot, after the header.
-    public const int StubOffset = 0x30;
 
     // Builds the 5-byte jump from `entry` into the stub of the slot at `slot`.
     public static byte[] Jump(Address entry, Address slot)

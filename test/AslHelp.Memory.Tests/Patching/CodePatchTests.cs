@@ -10,13 +10,16 @@ namespace AslHelp.Memory.Tests.Patching;
 [TestFixture]
 public partial class CodePatchTests
 {
+    // The 19 bytes between the displaced prologue and the start of the stub.
+    private const string HeaderTail = "00000000000000000000000000000000000000";
+
     private static readonly Address _entry = new(0x140001000);
-    private static readonly Address _slot = new(0x140010000);
     private static readonly Address _record = new(0x140008000);
+    private static readonly Address _slot = new(0x140010000);
 
     private static readonly Address _entry32 = new(0x400000);
-    private static readonly Address _slot32 = new(0x410000);
     private static readonly Address _record32 = new(0x408000);
+    private static readonly Address _slot32 = new(0x410000);
 
     // Any bytes do, because composing displaces a prologue without reading it.
     private static readonly byte[] _prologue = [0x48, 0x83, 0xEC, 0x28, 0x90];
@@ -24,9 +27,6 @@ public partial class CodePatchTests
 
     // The longest run of instructions a patch ever displaces, which a stub has to fit beside.
     private static readonly byte[] _widest = new byte[24];
-
-    // The 19 bytes between the displaced prologue and the start of the stub.
-    private const string HeaderTail = "00000000000000000000000000000000000000";
 
     [Test]
     public void Assemble_AnEmptyLayout_WritesTheCountingStubUnchanged()
@@ -370,21 +370,6 @@ public partial class CodePatchTests
         }
     }
 
-    private static CaptureLayout CreateAllRegistersLayout()
-    {
-        List<CaptureItem> items = [];
-
-        for (int i = 0; i < 4; i++)
-        {
-            int at = CaptureLayout.PayloadOffset + (i * 16);
-
-            items.Add(new CaptureItem(CaptureSource.Register, i, at, 8));
-            items.Add(new CaptureItem(CaptureSource.Register, i, at + 8, 8, IsIndirect: true));
-        }
-
-        return new CaptureLayout(items);
-    }
-
     [Test]
     public void Assemble_AStubTooLargeForItsSlot_RefusesItRatherThanWritingPastIt()
     {
@@ -437,22 +422,6 @@ public partial class CodePatchTests
     public void StubFitsSlot_WithoutALayout_Throws()
     {
         Assert.That(() => CodePatch.StubFitsSlot(null!, StubAssembler.X64), Throws.ArgumentNullException);
-    }
-
-    // Builds a layout of `count` objects, each captured as its address and the word the object opens with.
-    private static CaptureLayout CreateObjectLayout(int count)
-    {
-        List<CaptureItem> items = [];
-
-        for (int i = 0; i < count; i++)
-        {
-            int at = CaptureLayout.PayloadOffset + (i * 16);
-
-            items.Add(new CaptureItem(CaptureSource.Register, i % 4, at, 8));
-            items.Add(new CaptureItem(CaptureSource.Register, i % 4, at + 8, 8, IsIndirect: true));
-        }
-
-        return new CaptureLayout(items);
     }
 
     [Test]
@@ -844,6 +813,37 @@ public partial class CodePatchTests
         var result = CodePatch.Adopt(new BufferMemory(entry, bytes, MemoryLayout.X64), entry);
 
         Assert.That(result.Error!.Message, Does.Contain(reason));
+    }
+
+    private static CaptureLayout CreateAllRegistersLayout()
+    {
+        List<CaptureItem> items = [];
+
+        for (int i = 0; i < 4; i++)
+        {
+            int at = CaptureLayout.PayloadOffset + (i * 16);
+
+            items.Add(new CaptureItem(CaptureSource.Register, i, at, 8));
+            items.Add(new CaptureItem(CaptureSource.Register, i, at + 8, 8, IsIndirect: true));
+        }
+
+        return new CaptureLayout(items);
+    }
+
+    // Builds a layout of `count` objects, each captured as its address and the word the object opens with.
+    private static CaptureLayout CreateObjectLayout(int count)
+    {
+        List<CaptureItem> items = [];
+
+        for (int i = 0; i < count; i++)
+        {
+            int at = CaptureLayout.PayloadOffset + (i * 16);
+
+            items.Add(new CaptureItem(CaptureSource.Register, i % 4, at, 8));
+            items.Add(new CaptureItem(CaptureSource.Register, i % 4, at + 8, 8, IsIndirect: true));
+        }
+
+        return new CaptureLayout(items);
     }
 
     private static BufferMemory CreateMemory(Address at, byte[] bytes, MemoryLayout layout)

@@ -229,6 +229,87 @@ public sealed class RemoteProcessMemory : IMemoryReader, IMemoryWriter, IMemoryR
         }
     }
 
+    /// <inheritdoc/>
+    /// <remarks>
+    ///     The modules come from a Toolhelp snapshot, which gives a 32-bit process the SysWOW64 paths of its system
+    ///     modules. When Windows refuses the snapshot, the modules come from the process handle, which gives those modules
+    ///     their System32 paths. A path longer than the 259 characters of the snapshot comes from the process handle.
+    /// </remarks>
+    public Result<IReadOnlyList<MemoryModule>> GetModules()
+    {
+        if (_handle.IsClosed)
+        {
+            return RemoteMemoryError.ProcessClosed();
+        }
+
+        // Keeps the handle open for the raw calls, which take a HANDLE where Dispose can't reach it.
+        bool added = false;
+
+        try
+        {
+            _handle.DangerousAddRef(ref added);
+            var process = (HANDLE)_handle.DangerousGetHandle();
+
+            return GetSnapshotModules(process) is { } snapshotModules ? snapshotModules : GetModules(process);
+        }
+        catch (ObjectDisposedException)
+        {
+            // Fail like a closed handle, because Dispose on another thread can close it after the check.
+            return RemoteMemoryError.ProcessClosed();
+        }
+        finally
+        {
+            if (added)
+            {
+                _handle.DangerousRelease();
+            }
+        }
+    }
+
+    /// <inheritdoc/>
+    /// <remarks>
+    ///     Windows lists the executable of a process 1st, so this is the 1st module it lists, as in
+    ///     <see cref="Process.MainModule"/>.
+    /// </remarks>
+    public Result<MemoryModule> GetMainModule()
+    {
+        if (_handle.IsClosed)
+        {
+            return RemoteMemoryError.ProcessClosed();
+        }
+
+        // Keeps the handle open for the raw calls, which take a HANDLE where Dispose can't reach it.
+        bool added = false;
+
+        try
+        {
+            _handle.DangerousAddRef(ref added);
+
+            return GetMainModule((HANDLE)_handle.DangerousGetHandle());
+        }
+        catch (ObjectDisposedException)
+        {
+            // Fail like a closed handle, because Dispose on another thread can close it after the check.
+            return RemoteMemoryError.ProcessClosed();
+        }
+        finally
+        {
+            if (added)
+            {
+                _handle.DangerousRelease();
+            }
+        }
+    }
+
+    /// <summary>
+    ///     Closes the handles to the process.
+    /// </summary>
+    public void Dispose()
+    {
+        _handle.Dispose();
+        Interlocked.Exchange(ref _writeHandle, null)?.Dispose();
+    }
+
     private unsafe Result<IReadOnlyList<MemoryRegion>> ListRegions(MemoryRange range)
     {
         // Matches ERROR_INVALID_PARAMETER, which Windows returns for an address above the top of user memory.
@@ -273,43 +354,6 @@ public sealed class RemoteProcessMemory : IMemoryReader, IMemoryWriter, IMemoryR
         }
 
         return regions;
-    }
-
-    /// <inheritdoc/>
-    /// <remarks>
-    ///     The modules come from a Toolhelp snapshot, which gives a 32-bit process the SysWOW64 paths of its system
-    ///     modules. When Windows refuses the snapshot, the modules come from the process handle, which gives those modules
-    ///     their System32 paths. A path longer than the 259 characters of the snapshot comes from the process handle.
-    /// </remarks>
-    public Result<IReadOnlyList<MemoryModule>> GetModules()
-    {
-        if (_handle.IsClosed)
-        {
-            return RemoteMemoryError.ProcessClosed();
-        }
-
-        // Keeps the handle open for the raw calls, which take a HANDLE where Dispose can't reach it.
-        bool added = false;
-
-        try
-        {
-            _handle.DangerousAddRef(ref added);
-            var process = (HANDLE)_handle.DangerousGetHandle();
-
-            return GetSnapshotModules(process) is { } snapshotModules ? snapshotModules : GetModules(process);
-        }
-        catch (ObjectDisposedException)
-        {
-            // Fail like a closed handle, because Dispose on another thread can close it after the check.
-            return RemoteMemoryError.ProcessClosed();
-        }
-        finally
-        {
-            if (added)
-            {
-                _handle.DangerousRelease();
-            }
-        }
     }
 
     private unsafe List<MemoryModule>? GetSnapshotModules(HANDLE process)
@@ -408,41 +452,6 @@ public sealed class RemoteProcessMemory : IMemoryReader, IMemoryWriter, IMemoryR
         return modules;
     }
 
-    /// <inheritdoc/>
-    /// <remarks>
-    ///     Windows lists the executable of a process 1st, so this is the 1st module it lists, as in
-    ///     <see cref="Process.MainModule"/>.
-    /// </remarks>
-    public Result<MemoryModule> GetMainModule()
-    {
-        if (_handle.IsClosed)
-        {
-            return RemoteMemoryError.ProcessClosed();
-        }
-
-        // Keeps the handle open for the raw calls, which take a HANDLE where Dispose can't reach it.
-        bool added = false;
-
-        try
-        {
-            _handle.DangerousAddRef(ref added);
-
-            return GetMainModule((HANDLE)_handle.DangerousGetHandle());
-        }
-        catch (ObjectDisposedException)
-        {
-            // Fail like a closed handle, because Dispose on another thread can close it after the check.
-            return RemoteMemoryError.ProcessClosed();
-        }
-        finally
-        {
-            if (added)
-            {
-                _handle.DangerousRelease();
-            }
-        }
-    }
-
     private static unsafe Result<MemoryModule> GetMainModule(HANDLE process)
     {
         // Requests only 1 handle, so a later module is never taken when the 1st one can't be described.
@@ -460,15 +469,6 @@ public sealed class RemoteProcessMemory : IMemoryReader, IMemoryWriter, IMemoryR
         }
 
         return module;
-    }
-
-    /// <summary>
-    ///     Closes the handles to the process.
-    /// </summary>
-    public void Dispose()
-    {
-        _handle.Dispose();
-        Interlocked.Exchange(ref _writeHandle, null)?.Dispose();
     }
 
     private bool TryOpenForWrites(out SafeFileHandle writeHandle, out int win32Error)

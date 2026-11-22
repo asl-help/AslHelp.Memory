@@ -266,9 +266,9 @@ file sealed class RegionHoleMemory(
     BufferMemory memory,
     MemoryRange hole) : IMemoryReader, IMemoryRegionProvider
 {
-    public int Reads { get; private set; }
-
     public MemoryLayout Layout => memory.Layout;
+
+    public int Reads { get; private set; }
 
     public Result Read(Address address, Span<byte> buffer)
     {
@@ -293,9 +293,9 @@ file sealed class RegionHoleMemory(
 file sealed class CountingMemory(
     BufferMemory memory) : IMemoryReader
 {
-    public int Reads { get; private set; }
-
     public MemoryLayout Layout => memory.Layout;
+
+    public int Reads { get; private set; }
 
     public Result Read(Address address, Span<byte> buffer)
     {

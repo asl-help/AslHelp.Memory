@@ -9,11 +9,11 @@ namespace AslHelp.Memory.Tests.Patching;
 // answered, so no process is suspended.
 internal sealed class FakeThreadSuspension : IThreadSuspension
 {
-    public List<Address> Positions { get; } = [];
+    public bool Disposed { get; private set; }
 
     public bool IsComplete { get; set; } = true;
 
-    public bool Disposed { get; private set; }
+    public List<Address> Positions { get; } = [];
 
     public bool AnyIn(MemoryRange range)
     {

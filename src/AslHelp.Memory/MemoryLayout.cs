@@ -11,6 +11,16 @@ namespace AslHelp.Memory;
 public readonly record struct MemoryLayout
 {
     /// <summary>
+    ///     The largest pointer size in bytes.
+    /// </summary>
+    public const byte MaxPointerSize = sizeof(ulong);
+
+    /// <summary>
+    ///     The smallest pointer size in bytes.
+    /// </summary>
+    public const byte MinPointerSize = 1;
+
+    /// <summary>
     ///     Initializes a new instance of the <see cref="MemoryLayout"/> struct.
     /// </summary>
     /// <param name="pointerSize">The size of a pointer in bytes, from 1 to 8.</param>
@@ -30,29 +40,14 @@ public readonly record struct MemoryLayout
     }
 
     /// <summary>
-    ///     The smallest pointer size in bytes.
-    /// </summary>
-    public const byte MinPointerSize = 1;
-
-    /// <summary>
-    ///     The largest pointer size in bytes.
-    /// </summary>
-    public const byte MaxPointerSize = sizeof(ulong);
-
-    /// <summary>
-    ///     Gets the layout of a 32-bit x86 target.
-    /// </summary>
-    public static MemoryLayout X86 { get; } = new(4, ByteOrder.LittleEndian);
-
-    /// <summary>
-    ///     Gets the layout of a 64-bit x86 target.
-    /// </summary>
-    public static MemoryLayout X64 { get; } = new(8, ByteOrder.LittleEndian);
-
-    /// <summary>
     ///     Gets the layout of a 32-bit big-endian target.
     /// </summary>
     public static MemoryLayout BigEndian32 { get; } = new(4, ByteOrder.BigEndian);
+
+    /// <summary>
+    ///     Gets the order of the bytes of a multi-byte value.
+    /// </summary>
+    public ByteOrder ByteOrder { get; }
 
     /// <summary>
     ///     Gets the size of a pointer in bytes.
@@ -60,7 +55,12 @@ public readonly record struct MemoryLayout
     public byte PointerSize { get; }
 
     /// <summary>
-    ///     Gets the order of the bytes of a multi-byte value.
+    ///     Gets the layout of a 64-bit x86 target.
     /// </summary>
-    public ByteOrder ByteOrder { get; }
+    public static MemoryLayout X64 { get; } = new(8, ByteOrder.LittleEndian);
+
+    /// <summary>
+    ///     Gets the layout of a 32-bit x86 target.
+    /// </summary>
+    public static MemoryLayout X86 { get; } = new(4, ByteOrder.LittleEndian);
 }

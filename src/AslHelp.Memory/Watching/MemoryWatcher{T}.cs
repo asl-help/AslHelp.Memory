@@ -34,17 +34,6 @@ public sealed class MemoryWatcher<T> : Watcher<T>
         _offsets = offsets;
     }
 
-    /// <inheritdoc/>
-    protected override Result<T> Read()
-    {
-        if (!_reader.Deref(_address, _offsets).TryUnwrap(out var address, out var error))
-        {
-            return error;
-        }
-
-        return _reader.Read<T>(address);
-    }
-
     /// <summary>
     ///     Formats the watcher as the type it reads and its pointer path.
     /// </summary>
@@ -54,5 +43,16 @@ public sealed class MemoryWatcher<T> : Watcher<T>
     public override string ToString()
     {
         return $"{typeof(T).Name} at {PointerPathFormatter.Format(_address, _offsets)}";
+    }
+
+    /// <inheritdoc/>
+    protected override Result<T> Read()
+    {
+        if (!_reader.Deref(_address, _offsets).TryUnwrap(out var address, out var error))
+        {
+            return error;
+        }
+
+        return _reader.Read<T>(address);
     }
 }

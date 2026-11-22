@@ -114,9 +114,9 @@ file sealed class CountingMemory(
 {
     public BufferMemory Inner => inner;
 
-    public int Reads { get; private set; }
-
     public MemoryLayout Layout => inner.Layout;
+
+    public int Reads { get; private set; }
 
     public Result Read(Address address, Span<byte> buffer)
     {
