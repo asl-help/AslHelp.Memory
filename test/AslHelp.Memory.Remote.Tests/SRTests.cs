@@ -1,4 +1,3 @@
-using AslHelp.Memory.Remote.Errors;
 using NUnit.Framework;
 using System.ComponentModel;
 using System.Diagnostics;
@@ -11,22 +10,11 @@ namespace AslHelp.Memory.Remote.Tests;
 [SupportedOSPlatform("windows")]
 public class SRTests
 {
-    private static readonly Address _anchor = new(0x1000);
-
     // A property reads its text from the embedded resources.
     [Test]
     public void Property_AMessage_ReadsItsText()
     {
-        Assert.That(SR.PatchCannotSuspendItself, Is.EqualTo("A process cannot suspend its own threads."));
-    }
-
-    // An Address argument writes its own 0x prefix.
-    [Test]
-    public void Message_AnAddress_WritesItsPrefix()
-    {
-        Assert.That(
-            RemotePatchError.OutOfReach(_anchor).Message,
-            Is.EqualTo("No memory within reach of 0x1000 was free, so nothing there can be hooked."));
+        Assert.That(SR.ProcessClosed, Is.EqualTo("The handle to the process is closed."));
     }
 
     // A failed read of a real process formats its message when something reads it.

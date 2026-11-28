@@ -135,20 +135,6 @@ sealed class DoubledWatcher(ITickCounter ticks, Watcher<int> source) : Watcher<i
 
 `Ticks` is the tick counter the watcher got. It reads at most once per tick like the others and `FailAction` and `Enabled` work the same. A `Read` that throws sets `Error` to an `ExceptionError` and its exception comes back out under every `FailAction`, which only decides what happens to the values. A disabled watcher keeps its last `Error`.
 
-### Patching
-
-A `PatchSession` redirects a function's entry into a stub that counts each call. `RemotePatchWriter` writes the patches into a running Windows process:
-
-```cs
-using var writer = new RemotePatchWriter(memory);
-using var session = new PatchSession(memory, writer);
-
-var patch = session.Install(entry).Unwrap();
-var calls = patch.ReadCount(memory);
-```
-
-Disposing the session puts every entry back.
-
 ## Contributing
 
 You need the .NET SDK version from `global.json`. These are the commands CI runs:

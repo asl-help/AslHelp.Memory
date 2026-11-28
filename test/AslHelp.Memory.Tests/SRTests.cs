@@ -1,5 +1,4 @@
 using AslHelp.Memory.Errors;
-using AslHelp.Memory.Patching.Errors;
 using NUnit.Framework;
 using System;
 using System.Linq;
@@ -23,7 +22,7 @@ public class SRTests
     [Test]
     public void Property_AMessage_ReadsItsText()
     {
-        Assert.That(SR.CaptureNoRegisters, Is.EqualTo("A 32-bit target passes every argument on the stack, so there's no register to capture."));
+        Assert.That(SR.StringTypeNotDefined, Is.EqualTo("The string type isn't defined."));
     }
 
     // Every message in the resx loads at run time.
@@ -53,15 +52,6 @@ public class SRTests
         Assert.That(
             MemoryError.ModuleNotFound("game.dll").Message,
             Is.EqualTo("No module named 'game.dll' is loaded."));
-    }
-
-    // A placeholder after 0x gets its digits as text, because the generator counts only plain placeholders.
-    [Test]
-    public void Message_AHexValue_WritesItsDigits()
-    {
-        Assert.That(
-            CaptureError.OverlappingCaptures(0x30, 0x34).Message,
-            Is.EqualTo("The captures at 0x30 and 0x34 overlap, so 1 would be read as the other."));
     }
 
     // Braces and angle brackets in a message survive the resx unformatted.
