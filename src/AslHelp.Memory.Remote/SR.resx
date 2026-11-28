@@ -12,52 +12,43 @@
   <resheader name="writer">
     <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
   </resheader>
+  <data name="LogModuleSnapshotRefused" xml:space="preserve">
+    <value>module snapshot refused: {0}</value>
+  </data>
+  <data name="LogPageStaysWritable" xml:space="preserve">
+    <value>page stays writable: {0}: {1}</value>
+  </data>
+  <data name="LogReadFailed" xml:space="preserve">
+    <value>read failed: {0}</value>
+  </data>
+  <data name="LogRegionsEnded" xml:space="preserve">
+    <value>regions ended: {0}</value>
+  </data>
+  <data name="LogWriteFailed" xml:space="preserve">
+    <value>write failed: {0}</value>
+  </data>
+  <data name="LogWriteHandleRefused" xml:space="preserve">
+    <value>write handle refused: {0}</value>
+  </data>
   <data name="MainModuleNotListed" xml:space="preserve">
     <value>Windows didn't list the executable of the process. Try again once the process is up.</value>
   </data>
-  <data name="ModuleSnapshotRefused" xml:space="preserve">
-    <value>module snapshot refused: {0}</value>
-  </data>
   <data name="ModulesUnavailable" xml:space="preserve">
-    <value>Couldn't list the modules of the process. {0}</value>
+    <value>Couldn't list the modules of the process: {0}</value>
   </data>
   <data name="ProcessClosed" xml:space="preserve">
     <value>The handle to the process is closed.</value>
   </data>
   <data name="ProcessNotOpened" xml:space="preserve">
-    <value>Couldn't open process {0} for memory access.</value>
-  </data>
-  <data name="ReadFailed" xml:space="preserve">
-    <value>Couldn't read {0} bytes at {1}. {2}</value>
-  </data>
-  <data name="ReadIncomplete" xml:space="preserve">
-    <value>Read only {0} of {1} bytes at {2}.</value>
-  </data>
-  <data name="RegionsEnded" xml:space="preserve">
-    <value>regions ended at {0}</value>
+    <value>Couldn't open process {0}: {1}</value>
   </data>
   <data name="RegionsUnavailable" xml:space="preserve">
-    <value>Couldn't list the regions at {0}. {1}</value>
-  </data>
-  <data name="Unreadable" xml:space="preserve">
-    <value>Couldn't read {0} bytes at {1}.</value>
-  </data>
-  <data name="Unwritable" xml:space="preserve">
-    <value>Couldn't write {0} bytes at {1}.</value>
+    <value>Couldn't list the regions at {0}: {1}</value>
   </data>
   <data name="Wow64NotFound" xml:space="preserve">
-    <value>Couldn't find whether process {0} runs under WOW64.</value>
+    <value>Couldn't find whether process {0} runs under WOW64: {1}</value>
   </data>
   <data name="WriteHandleRefused" xml:space="preserve">
-    <value>The process refused a handle for writes. {0}</value>
-  </data>
-  <data name="WriteNotMadeWritable" xml:space="preserve">
-    <value>write not made writable: {0} {1}</value>
-  </data>
-  <data name="WritePageStaysWritable" xml:space="preserve">
-    <value>The page at {0} stays writable after a write: {1}</value>
-  </data>
-  <data name="WriteRefused" xml:space="preserve">
-    <value>Couldn't write {0} bytes at {1}. {2}</value>
+    <value>The process refused a handle for writes: {0}</value>
   </data>
 </root>

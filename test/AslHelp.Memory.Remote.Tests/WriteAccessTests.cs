@@ -35,7 +35,7 @@ public class WriteAccessTests
             }
         }
 
-        using RemoteProcessMemory memory = new(child.Process);
+        using var memory = RemoteProcessMemory.Open(child.Process).Unwrap();
         byte[] bytes = new byte[8];
 
         var read = memory.Read(child.Tick, bytes);

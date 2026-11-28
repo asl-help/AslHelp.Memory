@@ -135,7 +135,7 @@ internal sealed class FixtureChild : IDisposable
                 throw new InvalidOperationException($"The fixture at {path} exited with code {process.ExitCode} before it was ready.");
             }
 
-            memory = new RemoteProcessMemory(process);
+            memory = RemoteProcessMemory.Open(process).Unwrap();
 
             var module = memory.GetModule(Path.GetFileName(path)).Unwrap();
             var tick = memory.FindExport(module, "Tick").Unwrap();

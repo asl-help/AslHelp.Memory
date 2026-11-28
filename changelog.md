@@ -8,11 +8,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/2.0.0/),
 
 ### Added
 - `Address.TryToHostPointer` for converting an address to a `nint` without the `OverflowException` of the cast.
-- `UnreadableError` and `UnwritableError` in `AslHelp.Memory.Errors`, the errors of a failed read or write, with the error the memory gave as `Reason`.
+- `UnreadableError` and `UnwritableError` in `AslHelp.Memory.Errors`, the errors of a failed read or write, with the error the memory gave as `Reason`. `RemoteProcessMemory` returns them too, with the system message as the reason when Windows gives one.
 - `ReadRelativeAddress` and `ReadDisplacementAddress` for reading the address that the operand of an instruction references, such as at a scan match.
 
 ### Changed
 - **Breaking:** `IMemoryModuleProvider.GetMainModule()` -> the `MainModule` property. `RemoteProcessMemory` keeps the module once it found it and lists the modules again after a failure.
+- **Breaking:** The `RemoteProcessMemory` constructor -> `RemoteProcessMemory.Open(process, logger)`, which returns a `Result<RemoteProcessMemory>` instead of throwing `Win32Exception` when Windows refuses the process.
 - **Breaking:** `MemoryLayout` is a class and only takes a pointer size of 4 or 8 bytes, so a pointer read doesn't have to check the size.
 - **Breaking:** `ReadString(address, length, type)` -> `ReadFixedString(address, type, length)`. `ReadString(address, type, maxLength)` still reads up to the terminator.
 - `ReadString` up to a terminator reads up to each page border. After a failed read it goes on unit by unit, so an unreadable address costs 2 reads.
@@ -23,6 +24,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/2.0.0/),
 - `MemoryWatcher<T>` and `ArrayWatcher<T>` compare a struct without `IEquatable<T>` by its bytes, so a tick doesn't box it.
 - `ArrayWatcher<T>` and `StringWatcher` keep the array or string of the read before when the value didn't change, so the tick allocates nothing.
 - **Breaking:** `MergeReadable` is internal.
+- A failed read, write or listing of `RemoteProcessMemory` writes the system message after a colon, as in `Couldn't read 4 bytes at 0x10: Access is denied.` Its log lines read `label: value`, as in `read failed: <error>`.
+- After Windows refuses `RemoteProcessMemory` a handle with the rights to write, each later write returns that refusal without asking again.
 - The log lines of `MemoryLocator.Locate` read `label: value`, as in `route located: release: 0x400008`.
 - **Breaking:** `Scan` -> `MemoryScan`, so it doesn't clash with a member named `Scan`.
 - **Breaking:** `GetExport` -> `FindExport`.

@@ -20,7 +20,7 @@ public partial class PeReaderExtensionsTests
     public void SetUp()
     {
         _process = Process.GetCurrentProcess();
-        _memory = new(_process);
+        _memory = RemoteProcessMemory.Open(_process).Unwrap();
         _kernel32 = _memory.GetModule("kernel32.dll").Unwrap();
     }
 

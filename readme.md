@@ -16,19 +16,22 @@ dotnet add package AslHelp.Memory.Remote
 
 ### Reading
 
-`RemoteProcessMemory` opens a process. Every read returns a `Result<T>` from `AslHelp.Shared`, so a failed read doesn't throw:
+`RemoteProcessMemory.Open` opens a process. Opening and every read return a `Result<T>` from `AslHelp.Shared`, so a failure doesn't throw:
 
 ```cs
-using var memory = new RemoteProcessMemory(process);
-
-if (!memory.MainModule.TryUnwrap(out var module, out var error))
+if (!RemoteProcessMemory.Open(process).TryUnwrap(out var memory, out var error))
 {
     return error;
 }
 
-var level = memory.Read<int>(module.Range.Start + 0x1234);
-var name = memory.ReadString(module.Range.Start + 0x2000, StringType.Utf8);
-var player = memory.Deref(module.Range.Start + 0x3000, 0x10, 0x8);
+using (memory)
+{
+    var module = memory.MainModule.Unwrap();
+
+    var level = memory.Read<int>(module.Range.Start + 0x1234);
+    var name = memory.ReadString(module.Range.Start + 0x2000, StringType.Utf8, 32);
+    var player = memory.Deref(module.Range.Start + 0x3000, 0x10, 0x8);
+}
 ```
 
 `StringType` is `Auto`, `Ascii`, `Utf8` or `Utf16`. `ReadString` reads up to the terminator, with at most the given number of units before it. `ReadFixedString` reads a fixed length and cuts the string at its terminator. `ReadArray` reads several values at once and `ReadPointer` reads one pointer in the target's pointer size, which is 4 or 8 bytes.
