@@ -2,72 +2,53 @@ using AslHelp.Logging;
 using AslHelp.Memory.Locating.Errors;
 using System;
 using System.Collections.Generic;
-using System.Text;
 using System.Text.Json.Serialization;
 
 namespace AslHelp.Memory.Locating;
 
 /// <summary>
-///     Represents named routes to 1 address, tried until 1 of them locates it.
+///     Represents named routes to one address, tried in order until one of them locates it.
 /// </summary>
 /// <remarks>
-///     A game that ships in more than 1 build often needs a different pattern per build, so each build gets a route of
-///     its own. In JSON a locator is an object whose keys are the route names and whose values are arrays of steps.
+///     <para>
+///         A game that ships in more than one build often needs a different pattern per build, so each build gets a
+///         route of its own. A locator is read from JSON: an object whose keys are the route names and whose values are
+///         arrays of steps, as in <c>{ "release": [ { "forward": "48 8B 05 ????????", "offset": 3 }, { "read": "global" } ] }</c>.
+///     </para>
+///     <para>
+///         A step is an object with one key that names what it does. <c>forward</c> and <c>backward</c> search for a
+///         signature, in the whole module or, with <c>within</c>, in a window of up to 16 MiB that starts or ends at
+///         the address before. <c>export</c> finds a named export of the module. <c>read</c> reads the next address as
+///         a <c>global</c>, a <c>displacement</c> or a <c>pointer</c>, with <c>size</c> as the number of bytes from the
+///         operand to the end of its instruction. Every step takes an <c>offset</c>. A step with only an <c>offset</c>
+///         adds it to the address before. A number is a JSON number or a <c>0x</c> hex string.
+///     </para>
+///     <para>
+///         A locator can't be written to JSON.
+///     </para>
 /// </remarks>
 [JsonConverter(typeof(MemoryLocatorConverter))]
 public sealed class MemoryLocator
 {
-    private readonly Dictionary<string, LocatorRoute> _routes;
+    private readonly LocatorRoute[] _routes;
 
     /// <summary>
     ///     Initializes a new instance of the <see cref="MemoryLocator"/> class.
     /// </summary>
-    /// <param name="routes">The routes to try.</param>
-    /// <exception cref="ArgumentNullException">
-    ///     <paramref name="routes"/> or 1 of the routes is <see langword="null"/>.
-    /// </exception>
-    /// <exception cref="ArgumentException">
-    ///     <paramref name="routes"/> is empty. 2 routes have the same name.
-    /// </exception>
-    public MemoryLocator(params LocatorRoute[] routes)
+    /// <param name="routes">The routes to try in order, each with its own name.</param>
+    internal MemoryLocator(params LocatorRoute[] routes)
     {
-        ArgumentNullException.ThrowIfNull(routes);
-
-        if (routes.Length == 0)
-        {
-            throw new ArgumentException(SR.LocatorNeedsRoute, nameof(routes));
-        }
-
-        _routes = new(routes.Length, StringComparer.Ordinal);
-
-        // Routes are looked up by name and an error includes the name of the route that failed, so names must be unique.
-        foreach (var route in routes)
-        {
-            ArgumentNullException.ThrowIfNull(route, nameof(routes));
-
-            if (!_routes.TryAdd(route.Name, route))
-            {
-                throw new ArgumentException(SR.FormatRouteNameDuplicate(route.Name), nameof(routes));
-            }
-        }
+        _routes = routes;
     }
 
     /// <summary>
-    ///     Gets the routes by name.
-    /// </summary>
-    /// <remarks>
-    ///     <c>Routes["name"].Locate(reader, module)</c> runs only that route.
-    /// </remarks>
-    public IReadOnlyDictionary<string, LocatorRoute> Routes => _routes;
-
-    /// <summary>
-    ///     Tries the routes until 1 of them succeeds and returns its address.
+    ///     Tries the routes until one of them locates the address.
     /// </summary>
     /// <param name="reader">The memory to read from.</param>
     /// <param name="module">The module the routes start at.</param>
-    /// <param name="logger">The logger to write which route located the address to, if any.</param>
+    /// <param name="logger">The logger to write the outcome of each route to, or <see langword="null"/> to write nothing.</param>
     /// <returns>
-    ///     The address on success, otherwise a failed result that lists each route with its error.
+    ///     The address, or an error that lists each route with its failure.
     /// </returns>
     /// <exception cref="ArgumentNullException">
     ///     <paramref name="reader"/> or <paramref name="module"/> is <see langword="null"/>.
@@ -77,38 +58,21 @@ public sealed class MemoryLocator
         ArgumentNullException.ThrowIfNull(reader);
         ArgumentNullException.ThrowIfNull(module);
 
-        StringBuilder failures = new();
+        List<string> failures = [with(_routes.Length)];
 
-        foreach (var route in _routes.Values)
+        foreach (var route in _routes)
         {
             if (route.Locate(reader, module).TryUnwrap(out var address, out var error))
             {
                 // Interpolates the message, because the handler skips the lookup when the level is off.
-                logger?.LogDebug($"{SR.FormatRouteLocated(route.Name, address)}");
+                logger?.LogDebug($"{SR.FormatLogRouteLocated(route.Name, address)}");
                 return address;
             }
 
-            logger?.LogTrace($"{SR.FormatRouteFailed(route.Name, error.Message)}");
-
-            if (failures.Length > 0)
-            {
-                _ = failures.Append(' ');
-            }
-
-            _ = failures.Append(SR.FormatRouteFailure(route.Name, error.Message));
+            logger?.LogTrace($"{SR.FormatLogRouteFailed(route.Name, error.Message)}");
+            failures.Add(SR.FormatRouteFailure(route.Name, error.Message));
         }
 
-        return LocatorError.NoRouteLocated(failures.ToString());
-    }
-
-    /// <summary>
-    ///     Formats the locator as its route names joined by <c>or</c>.
-    /// </summary>
-    /// <returns>
-    ///     The formatted locator.
-    /// </returns>
-    public override string ToString()
-    {
-        return string.Join(" or ", _routes.Keys);
+        return LocatorError.NoRouteLocated(failures);
     }
 }

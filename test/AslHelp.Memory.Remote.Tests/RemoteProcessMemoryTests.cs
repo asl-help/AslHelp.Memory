@@ -225,7 +225,9 @@ public class RemoteProcessMemoryTests
             {
                 Assert.That(_memory.Read(address, read).IsOk, Is.True);
                 Assert.That(read, Is.EqualTo(new byte[] { 0xC3, 0x5A }));
-                Assert.That(Scan.ScanRegions(_memory, new MemoryRange(address, 0x1000), ScanPattern.Parse("C3 5A")).Unwrap(), Is.EqualTo([address]));
+                Assert.That(
+                    MemoryScan.ScanRegions(_memory, new MemoryRange(address, 0x1000), ScanPattern.Parse("C3 5A")).Unwrap(),
+                    Is.EqualTo([address]));
             }
         }
         finally

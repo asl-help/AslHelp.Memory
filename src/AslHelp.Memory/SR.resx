@@ -12,9 +12,6 @@
   <resheader name="writer">
     <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
   </resheader>
-  <data name="ChainedScanNeedsStep" xml:space="preserve">
-    <value>A chained scan needs at least 1 step.</value>
-  </data>
   <data name="HostSizedType" xml:space="preserve">
     <value>The pointer {0} doesn't fit in '{1}' on this host. Use ReadPointer instead.</value>
   </data>
@@ -57,8 +54,17 @@
   <data name="LocatorNotObject" xml:space="preserve">
     <value>A locator is an object whose keys are route names and whose values are arrays of steps.</value>
   </data>
+  <data name="LocatorNotWritable" xml:space="preserve">
+    <value>A locator can only be read from JSON, not written to it.</value>
+  </data>
   <data name="LocatorStepFailed" xml:space="preserve">
-    <value>Step {0} ({1}) failed. {2}</value>
+    <value>Step {0} failed. {1}</value>
+  </data>
+  <data name="LogRouteFailed" xml:space="preserve">
+    <value>route failed: {0}: {1}</value>
+  </data>
+  <data name="LogRouteLocated" xml:space="preserve">
+    <value>route located: {0}: {1}</value>
   </data>
   <data name="ModuleNotFound" xml:space="preserve">
     <value>No module named '{0}' is loaded.</value>
@@ -105,23 +111,14 @@
   <data name="PointerWidthOutOfRange" xml:space="preserve">
     <value>A pointer is 1 to 8 bytes wide.</value>
   </data>
-  <data name="ReadKindOutOfRange" xml:space="preserve">
-    <value>A read is a global, a displacement or a pointer.</value>
-  </data>
   <data name="ReadKindUnknown" xml:space="preserve">
     <value>'{0}' isn't a read. Use global, displacement or pointer.</value>
-  </data>
-  <data name="RouteFailed" xml:space="preserve">
-    <value>Route '{0}' failed. {1}</value>
   </data>
   <data name="RouteFailure" xml:space="preserve">
     <value>'{0}': {1}</value>
   </data>
   <data name="RouteInvalid" xml:space="preserve">
     <value>The route '{0}' is invalid. {1}</value>
-  </data>
-  <data name="RouteLocated" xml:space="preserve">
-    <value>Route '{0}' located {1}.</value>
   </data>
   <data name="RouteNameDuplicate" xml:space="preserve">
     <value>2 routes are named '{0}'. Give each route its own name.</value>
@@ -133,19 +130,7 @@
     <value>The route '{0}' is an array of steps.</value>
   </data>
   <data name="RouteStepNotFirst" xml:space="preserve">
-    <value>Step {0} of the route '{1}' ({2}) starts from the module, so it has to be the first step.</value>
-  </data>
-  <data name="RouteStepNull" xml:space="preserve">
-    <value>Step {0} of the route '{1}' is null.</value>
-  </data>
-  <data name="ScanUnsupportedPointerSize" xml:space="preserve">
-    <value>A relative reference is followed at a pointer size of 4 or 8 bytes, not {0}.</value>
-  </data>
-  <data name="SearchScanWithoutPattern" xml:space="preserve">
-    <value>The scan step doesn't have a pattern. Make it with Scan.Create or with Create on a ScanWindow.Forward or ScanWindow.Backward window.</value>
-  </data>
-  <data name="SearchScanWithResolver" xml:space="preserve">
-    <value>The scan step of a search step can't have a resolver. Add a read step after it instead.</value>
+    <value>Step {0} of the route '{1}' doesn't use the address before it, so it has to be the first step.</value>
   </data>
   <data name="SignatureEmpty" xml:space="preserve">
     <value>The signature is empty. Write the bytes to search for as hex pairs, as in '48 8B ?? 05'.</value>
@@ -173,6 +158,9 @@
   </data>
   <data name="StepWithinInvalid" xml:space="preserve">
     <value>'within' of the '{0}' step is {1}. Write a positive size, or leave it out to search the whole module.</value>
+  </data>
+  <data name="StepWithinTooLarge" xml:space="preserve">
+    <value>'within' of the '{0}' step is {1}. Write at most {2} bytes, or leave it out to search the whole module.</value>
   </data>
   <data name="StringTypeNotDefined" xml:space="preserve">
     <value>The string type isn't defined.</value>

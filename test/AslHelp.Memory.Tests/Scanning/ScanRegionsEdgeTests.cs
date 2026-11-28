@@ -15,7 +15,7 @@ public class ScanRegionsEdgeTests
         var memory = NewMemory([0xAB, 0xAB, 0xAB, 0xAB]);
         memory.Regions.Add(new(new(_base, 4), MemoryProtection.Read));
 
-        var found = Scan.ScanRegions(memory, new(_base + 1, 0), ScanPattern.Parse("AB")).Unwrap();
+        var found = MemoryScan.ScanRegions(memory, new(_base + 1, 0), ScanPattern.Parse("AB")).Unwrap();
 
         Assert.That(found, Is.Empty);
     }
@@ -28,7 +28,7 @@ public class ScanRegionsEdgeTests
         memory.Regions.Add(new(new(_base, 2), MemoryProtection.Read));
         memory.Regions.Add(new(new(_base + 4, 2), MemoryProtection.Read));
 
-        var found = Scan.ScanRegions(memory, new(_base + 2, 2), ScanPattern.Parse("AB")).Unwrap();
+        var found = MemoryScan.ScanRegions(memory, new(_base + 2, 2), ScanPattern.Parse("AB")).Unwrap();
 
         Assert.That(found, Is.Empty);
     }
@@ -40,7 +40,7 @@ public class ScanRegionsEdgeTests
         var memory = NewMemory([0xAB, 0xCD, 0xAB, 0xCD, 0x00, 0xAB, 0xCD, 0xAB, 0xCD]);
         memory.Regions.Add(new(new(_base, 9), MemoryProtection.Read));
 
-        var found = Scan.ScanRegions(memory, new(_base + 2, 5), ScanPattern.Parse("AB CD")).Unwrap();
+        var found = MemoryScan.ScanRegions(memory, new(_base + 2, 5), ScanPattern.Parse("AB CD")).Unwrap();
 
         Assert.That(found, Is.EqualTo([_base + 2, _base + 5]));
     }
@@ -52,7 +52,7 @@ public class ScanRegionsEdgeTests
         var memory = NewMemory([0xAB, 0xAB, 0xAB, 0xAB, 0xAB, 0xAB]);
         memory.Regions.Add(new(new(_base + 2, 4), MemoryProtection.Read));
 
-        var found = Scan.ScanRegions(memory, new(_base, 4), ScanPattern.Parse("AB")).Unwrap();
+        var found = MemoryScan.ScanRegions(memory, new(_base, 4), ScanPattern.Parse("AB")).Unwrap();
 
         Assert.That(found, Is.EqualTo([_base + 2, _base + 3]));
     }
@@ -67,24 +67,9 @@ public class ScanRegionsEdgeTests
         memory.Regions.Add(new(new(_base + 4, 2), MemoryProtection.Read));
         memory.Regions.Add(new(new(_base + 6, 2), MemoryProtection.Read | MemoryProtection.Write));
 
-        var found = Scan.ScanRegions(memory, new(_base, 8), ScanPattern.Parse("AB")).Unwrap();
+        var found = MemoryScan.ScanRegions(memory, new(_base, 8), ScanPattern.Parse("AB")).Unwrap();
 
         Assert.That(found, Is.EqualTo([_base, _base + 4, _base + 6]));
-    }
-
-    // A range over all memory finds the same matches as the overload without a range.
-    [Test]
-    public void ScanRegions_RangeOverAllMemory_MatchesTheOverloadWithoutARange()
-    {
-        var memory = NewMemory([0xAB, 0x00, 0xAB, 0x00, 0xAB, 0x00]);
-        memory.Regions.Add(new(new(_base, 2), MemoryProtection.Read));
-        memory.Regions.Add(new(new(_base + 2, 2), MemoryProtection.None));
-        memory.Regions.Add(new(new(_base + 4, 2), MemoryProtection.Read));
-
-        var all = Scan.ScanRegions(memory, ScanPattern.Parse("AB")).Unwrap();
-        var ranged = Scan.ScanRegions(memory, new(Address.Zero, ulong.MaxValue), ScanPattern.Parse("AB")).Unwrap();
-
-        Assert.That(ranged, Is.EqualTo(all));
     }
 
     private static ProviderMemory NewMemory(byte[] bytes)

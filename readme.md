@@ -41,18 +41,23 @@ var player = memory.Deref(module.Range.Start + 0x3000, 0x10, 0x8);
 
 ### Scanning
 
-`Scan` searches memory for a signature, where `??` matches any byte. `WithResolver` turns each match into the address it points to:
+`MemoryScan.ScanRegions` searches the readable memory in a range for a signature, where `??` matches any byte. `ReadRelativeAddress` reads the address that the operand of the matched instruction references:
 
 ```cs
-var step = Scan.Create("E8 ?? ?? ?? ??").WithResolver(AddressResolver.FromDisplacement(1));
+var pattern = ScanPattern.Parse("48 8B 05 ?? ?? ?? ??");
 
-foreach (var address in Scan.ScanRange(memory, module.Range, step))
+if (!MemoryScan.ScanRegions(memory, module.Range, pattern).TryUnwrap(out var matches, out var error))
 {
-    Console.WriteLine(address);
+    return error;
+}
+
+foreach (var match in matches)
+{
+    Console.WriteLine(memory.ReadRelativeAddress(match + 3));
 }
 ```
 
-`Scan.ScanRegions` searches every readable region of the process. With a range it only searches the regions inside it. `ScanWindow.Forward(n)` and `ScanWindow.Backward(n)` make a window of n bytes around the previous step's match. `Create` on that window makes the step. `Scan.ScanBuffer` searches bytes you already have and returns the offsets of the matches.
+`ReadDisplacementAddress` does the same for a call or a jump. `MemoryScan.ScanBuffer` searches bytes you already have and returns the offsets of the matches.
 
 ### Exports
 
@@ -64,7 +69,7 @@ var getDomain = memory.FindExport(module, "mono_get_root_domain");
 
 ### Locating
 
-A `MemoryLocator` finds an address in a module through named routes. Each route is a different way to the same address. `Locate` tries them until 1 of them works. A locator reads from JSON:
+A `MemoryLocator` finds an address in a module through named routes, one for each build of a game. `Locate` tries them in order until one of them works. A locator reads from JSON:
 
 ```jsonc
 {
@@ -84,7 +89,7 @@ var locator = JsonSerializer.Deserialize<MemoryLocator>(json, options);
 var sceneManager = locator.Locate(memory, module);
 ```
 
-`Routes["name"]` runs only 1 route. `GlobalPointer` locates a global once and reads the pointer in it on each access.
+`GlobalPointer` locates a global once and reads the pointer in it on each `ReadPointer`.
 
 ### Watching a value
 

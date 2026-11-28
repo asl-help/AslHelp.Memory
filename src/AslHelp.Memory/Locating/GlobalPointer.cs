@@ -9,14 +9,24 @@ namespace AslHelp.Memory.Locating;
 /// </summary>
 /// <remarks>
 ///     A failed locate is tried again once <paramref name="retryAfter"/> has passed, so a game that sets the code up
-///     late is still found. The wait is measured in time, so reading the global many times in 1 tick doesn't search
-///     again. Once the global is located, <see cref="Read"/> doesn't allocate anything.
+///     late is still found. The wait is measured in time, so reading the global many times in one tick doesn't search
+///     again. Once the global is located, <see cref="ReadPointer"/> doesn't allocate anything. This type is not thread
+///     safe.
 /// </remarks>
 /// <param name="reader">The memory to read from.</param>
 /// <param name="module">The module the routes start at.</param>
 /// <param name="locator">The routes to the global.</param>
-/// <param name="retryAfter">The time to wait after a failed locate before the next one.</param>
-/// <param name="logger">The logger to write the outcome of each locate to, if any.</param>
+/// <param name="retryAfter">
+///     The time to wait after a failed locate before the next one. <see cref="TimeSpan.Zero"/> locates again on each
+///     access, and <see cref="TimeSpan.MaxValue"/> never locates again.
+/// </param>
+/// <param name="logger">The logger to write the outcome of each locate to, or <see langword="null"/> to write nothing.</param>
+/// <exception cref="ArgumentNullException">
+///     <paramref name="reader"/>, <paramref name="module"/> or <paramref name="locator"/> is <see langword="null"/>.
+/// </exception>
+/// <exception cref="ArgumentOutOfRangeException">
+///     <paramref name="retryAfter"/> is negative.
+/// </exception>
 public sealed class GlobalPointer(
     IMemoryReader reader,
     MemoryModule module,
@@ -27,7 +37,7 @@ public sealed class GlobalPointer(
     private readonly MemoryLocator _locator = locator ?? throw new ArgumentNullException(nameof(locator));
     private readonly MemoryModule _module = module ?? throw new ArgumentNullException(nameof(module));
     private readonly IMemoryReader _reader = reader ?? throw new ArgumentNullException(nameof(reader));
-    private readonly long _retryTicks = (long)(retryAfter.TotalSeconds * Stopwatch.Frequency);
+    private readonly long _retryTicks = ToTimestampTicks(retryAfter);
 
     private ResultError? _error;
     private Address _global;
@@ -35,10 +45,10 @@ public sealed class GlobalPointer(
     private long _retryAt;
 
     /// <summary>
-    ///     Gets the address of the global, locating it when it isn't located yet and the wait has passed.
+    ///     Returns the address of the global, and locates it first when it isn't located yet and the wait has passed.
     /// </summary>
     /// <returns>
-    ///     The address of the global on success, otherwise the error of the last locate.
+    ///     The address of the global, or the error of the last locate.
     /// </returns>
     public Result<Address> Locate()
     {
@@ -54,7 +64,8 @@ public sealed class GlobalPointer(
 
         if (!_locator.Locate(_reader, _module, logger).TryUnwrap(out _global, out _error))
         {
-            _retryAt = Stopwatch.GetTimestamp() + _retryTicks;
+            long now = Stopwatch.GetTimestamp();
+            _retryAt = _retryTicks > long.MaxValue - now ? long.MaxValue : now + _retryTicks;
             return _error;
         }
 
@@ -63,19 +74,27 @@ public sealed class GlobalPointer(
     }
 
     /// <summary>
-    ///     Reads the pointer in the global now.
+    ///     Reads the pointer in the global.
     /// </summary>
     /// <returns>
-    ///     The pointer on success, otherwise a failed result.
+    ///     The pointer, or the error of the locate or the read.
     /// </returns>
-    public Result<Address> Read()
+    public Result<Address> ReadPointer()
     {
-        var located = Locate();
-        if (!located.TryUnwrap(out var address, out var error))
+        if (!Locate().TryUnwrap(out var address, out var error))
         {
             return error;
         }
 
         return _reader.ReadPointer(address);
+    }
+
+    // Converts to Stopwatch ticks and caps the result, because a wait of TimeSpan.MaxValue doesn't fit them.
+    private static long ToTimestampTicks(TimeSpan retryAfter)
+    {
+        ArgumentOutOfRangeException.ThrowIfLessThan(retryAfter, TimeSpan.Zero);
+
+        double ticks = retryAfter.TotalSeconds * Stopwatch.Frequency;
+        return ticks >= long.MaxValue ? long.MaxValue : (long)ticks;
     }
 }

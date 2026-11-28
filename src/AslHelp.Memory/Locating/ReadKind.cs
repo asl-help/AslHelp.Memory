@@ -5,18 +5,17 @@ namespace AslHelp.Memory.Locating;
 /// <summary>
 ///     Specifies how a <see cref="ReadStep"/> turns the bytes at an address into the next address.
 /// </summary>
-public enum ReadKind
+internal enum ReadKind
 {
     /// <summary>
-    ///     The bytes are an operand that references a global, as
-    ///     <see cref="Scanning.AddressResolverExtensions"/> reads it with <c>AddressResolver.FromRelative</c>. At a
+    ///     The bytes are an operand that references a global, as <c>ReadRelativeAddress</c> reads it. At a
     ///     pointer size of 4 the operand is the absolute address.
     /// </summary>
     Global,
 
     /// <summary>
-    ///     The bytes are the signed 32-bit distance of a near call or jump, as <c>AddressResolver.FromDisplacement</c>
-    ///     reads it.
+    ///     The bytes are the signed 32-bit distance of a near call or jump, as <c>ReadDisplacementAddress</c> reads
+    ///     it.
     /// </summary>
     Displacement,
 

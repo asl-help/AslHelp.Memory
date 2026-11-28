@@ -10,6 +10,9 @@ namespace AslHelp.Memory;
 /// </summary>
 public static partial class MemoryReaderExtensions
 {
+    // The size memory is readable in, so a read that stops at a multiple of it doesn't cross into another page.
+    internal const int PageSize = 4 * 1024;
+
     // The number of pointers a read keeps on the stack.
     private const int StackPointers = 8;
 

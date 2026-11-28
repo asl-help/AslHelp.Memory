@@ -6,15 +6,31 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/2.0.0/),
 
 ## [Unreleased]
 
+### Added
+- `ReadRelativeAddress` and `ReadDisplacementAddress` for reading the address that the operand of an instruction references, such as at a scan match.
+
 ### Changed
 - **Breaking:** `IMemoryModuleProvider.GetMainModule()` -> the `MainModule` property. `RemoteProcessMemory` keeps the module once it found it and lists the modules again after a failure.
+- **Breaking:** `MergeReadable` is internal.
+- The log lines of `MemoryLocator.Locate` read `label: value`, as in `route located: release: 0x400008`.
+- **Breaking:** `Scan` -> `MemoryScan`, so it doesn't clash with a member named `Scan`.
 - **Breaking:** `GetExport` -> `FindExport`.
+- **Breaking:** `GlobalPointer.Read` -> `ReadPointer`.
+- **Breaking:** Writing a `MemoryLocator` to JSON throws `NotSupportedException`. A locator only reads from JSON.
+- A failed route step gives its number and its reason, as in `Step 1 failed. '90' isn't in 'game.exe'.`, instead of a description of the step.
+- A search of the whole module, a `forward` or `backward` window and `MemoryScan.ScanRegions` read in chunks and skip only the pages of a chunk that can't be read.
+- **Breaking:** `within` in a route document takes at most 16 MiB.
 - `FindExport` reads the export directory once, so a missing export costs no read for each name.
 - `FindExport` fails for a function outside the module.
+- `GlobalPointer` throws `ArgumentOutOfRangeException` for a negative `retryAfter`. `TimeSpan.MaxValue` never locates again.
 
 ### Removed
 - **Breaking:** Everything in `AslHelp.Memory.Patching`, with `RemotePatchWriter` and `RemoteThreadSuspension` in `AslHelp.Memory.Remote`.
 - **Breaking:** `MemoryModule.GetFileHash`, `MemoryModule.GetFileVersion` and `ModuleFileVersion`. A module has its name, path and range, so a caller hashes or reads the module file the way it needs.
+- **Breaking:** `ScanStep`, `ScanWindow`, `Scan.Create`, `ScanStep.WithResolver` and the scan overloads that take `ScanStep`s. A caller scans for a pattern with `MemoryScan.ScanRegions`.
+- **Breaking:** `AddressResolver` with `FromRelative`, `FromDisplacement` and `FromOffset`. `ReadRelativeAddress` and `ReadDisplacementAddress` read the address at a match.
+- **Breaking:** `Scan.ScanRange`, `Scan.ScanRanges`, `Scan.ScanRegions` without a range and `Scan.ChunkSize`.
+- **Breaking:** `LocatorRoute`, `RouteStep`, `ExportStep`, `SearchStep`, `ReadStep`, `OffsetStep`, `ReadKind`, `MemoryLocator.Routes`, the `MemoryLocator` constructor and `MemoryLocator.ToString`. A locator comes from JSON, which still has every step.
 - **Breaking:** `GetDataDirectory`, `PeDirectory` and `PeDataDirectory`.
 
 ## [0.1.0-alpha.2] - 2026-11-21
