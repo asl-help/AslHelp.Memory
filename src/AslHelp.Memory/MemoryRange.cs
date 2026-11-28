@@ -19,8 +19,8 @@ public readonly record struct MemoryRange(
     /// </summary>
     /// <param name="address">The address to check.</param>
     /// <returns>
-    ///     <see langword="true"/> when <paramref name="address"/> is at or above <see cref="Start"/> and below
-    ///     <see cref="End"/>.
+    ///     <see langword="true"/> if <paramref name="address"/> is at or above <see cref="Start"/> and below
+    ///     <see cref="End"/>; otherwise, <see langword="false"/>.
     /// </returns>
     public bool Contains(Address address)
     {

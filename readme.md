@@ -3,7 +3,7 @@
 [![AslHelp.Memory on NuGet](https://img.shields.io/nuget/vpre/AslHelp.Memory?label=AslHelp.Memory)](https://www.nuget.org/packages/AslHelp.Memory)
 [![AslHelp.Memory.Remote on NuGet](https://img.shields.io/nuget/vpre/AslHelp.Memory.Remote?label=AslHelp.Memory.Remote)](https://www.nuget.org/packages/AslHelp.Memory.Remote)
 
-AslHelp.Memory is a .NET library for reading another process's memory in any pointer size and byte order. The `AslHelp.Memory.Remote` package reads a running Windows process.
+AslHelp.Memory is a .NET library for reading another process's memory with 4-byte or 8-byte pointers in either byte order. The `AslHelp.Memory.Remote` package reads a running Windows process.
 
 ## Install
 
@@ -31,11 +31,7 @@ var name = memory.ReadString(module.Range.Start + 0x2000, StringType.Utf8);
 var player = memory.Deref(module.Range.Start + 0x3000, 0x10, 0x8);
 ```
 
-`StringType` is `Auto`, `Ascii`, `Utf8` or `Utf16`. With a length, `Auto` picks UTF-16 when the first 2 chars look like Latin text in UTF-16 and UTF-8 otherwise. Up to a terminator, it reads UTF-8.
-
-`ReadArray` reads several values at once and `ReadPointer` reads 1 pointer in the target's pointer size.
-
-`(nint)address` and `(Address)pointer` convert between an `Address` and a native pointer. `(nint)address` throws `OverflowException` when the address doesn't fit the host's pointer size.
+`StringType` is `Auto`, `Ascii`, `Utf8` or `Utf16`. `ReadString` reads up to the terminator, with at most the given number of units before it. `ReadFixedString` reads a fixed length and cuts the string at its terminator. `ReadArray` reads several values at once and `ReadPointer` reads one pointer in the target's pointer size, which is 4 or 8 bytes.
 
 `GetModule` finds a module by name. A `MemoryModule` has the name, the path and the address range of the module.
 

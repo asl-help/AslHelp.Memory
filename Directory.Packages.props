@@ -47,6 +47,7 @@
       T:System.Range;
       T:System.Runtime.CompilerServices.CallerArgumentExpressionAttribute;
       T:System.Runtime.CompilerServices.IsExternalInit;
+      T:System.Runtime.CompilerServices.SkipLocalsInitAttribute;
       T:System.Runtime.Versioning.SupportedOSPlatformAttribute;
     </MeziantouPolyfill_IncludedPolyfills>
   </PropertyGroup>

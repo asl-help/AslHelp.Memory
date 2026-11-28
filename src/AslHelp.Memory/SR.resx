@@ -69,9 +69,6 @@
   <data name="ModuleNotFound" xml:space="preserve">
     <value>No module named '{0}' is loaded.</value>
   </data>
-  <data name="ObjectNotAddress" xml:space="preserve">
-    <value>The object isn't an Address.</value>
-  </data>
   <data name="PeBadDosSignature" xml:space="preserve">
     <value>'{0}' doesn't start with the DOS signature 'MZ'.</value>
   </data>
@@ -106,10 +103,7 @@
     <value>A 'pointer' read uses the target's pointer size, so it doesn't take 'size'. Only 'global' and 'displacement' do.</value>
   </data>
   <data name="PointerSizeOutOfRange" xml:space="preserve">
-    <value>A pointer size of {0} bytes is outside 1 to 8 bytes.</value>
-  </data>
-  <data name="PointerWidthOutOfRange" xml:space="preserve">
-    <value>A pointer is 1 to 8 bytes wide.</value>
+    <value>A pointer has to be 4 or 8 bytes.</value>
   </data>
   <data name="ReadKindUnknown" xml:space="preserve">
     <value>'{0}' isn't a read. Use global, displacement or pointer.</value>
@@ -165,13 +159,16 @@
   <data name="StringTypeNotDefined" xml:space="preserve">
     <value>The string type isn't defined.</value>
   </data>
-  <data name="TextNotAddress" xml:space="preserve">
-    <value>'{0}' isn't an address. An address is 0x followed by hex or a decimal number.</value>
-  </data>
   <data name="Unreadable" xml:space="preserve">
     <value>Couldn't read {0} bytes at {1}.</value>
   </data>
+  <data name="UnreadableWithReason" xml:space="preserve">
+    <value>Couldn't read {0} bytes at {1}: {2}</value>
+  </data>
   <data name="Unwritable" xml:space="preserve">
     <value>Couldn't write {0} bytes at {1}.</value>
+  </data>
+  <data name="UnwritableWithReason" xml:space="preserve">
+    <value>Couldn't write {0} bytes at {1}: {2}</value>
   </data>
 </root>

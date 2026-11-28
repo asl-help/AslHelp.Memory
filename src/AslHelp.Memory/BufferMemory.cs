@@ -4,7 +4,7 @@ using System;
 namespace AslHelp.Memory;
 
 /// <summary>
-///     Provides reads and writes over a byte array mapped at a base address.
+///     Represents a byte array mapped at a base address as a target's memory.
 /// </summary>
 /// <remarks>
 ///     The array isn't copied, so a write through this memory changes the caller's array. A read or write that
@@ -13,6 +13,9 @@ namespace AslHelp.Memory;
 /// <param name="baseAddress">The address of the first byte.</param>
 /// <param name="bytes">The bytes the memory consists of.</param>
 /// <param name="layout">The pointer size and byte order of the memory.</param>
+/// <exception cref="ArgumentNullException">
+///     <paramref name="bytes"/> or <paramref name="layout"/> is <see langword="null"/>.
+/// </exception>
 public sealed class BufferMemory(
     Address baseAddress,
     byte[] bytes,
@@ -21,7 +24,7 @@ public sealed class BufferMemory(
     private readonly byte[] _bytes = bytes ?? throw new ArgumentNullException(nameof(bytes));
 
     /// <inheritdoc/>
-    public MemoryLayout Layout { get; } = layout;
+    public MemoryLayout Layout { get; } = layout ?? throw new ArgumentNullException(nameof(layout));
 
     /// <summary>
     ///     Gets the bytes the memory is mapped at.
@@ -45,20 +48,20 @@ public sealed class BufferMemory(
     {
         if (!TryFindOffset(address, buffer.Length, out int offset))
         {
-            return MemoryError.Unwritable(address, buffer.Length);
+            return new UnwritableError(address, buffer.Length);
         }
 
         buffer.CopyTo(_bytes.AsSpan(offset));
         return Result.Ok();
     }
 
-    private bool TryFindOffset(Address address, int length, out int offset)
+    private bool TryFindOffset(Address address, int size, out int offset)
     {
         offset = 0;
 
         ulong start = Range.Start.Value;
-        ulong size = (ulong)_bytes.Length;
-        if (address.Value < start || (ulong)length > size || address.Value - start > size - (ulong)length)
+        ulong mapped = (ulong)_bytes.Length;
+        if (address.Value < start || (ulong)size > mapped || address.Value - start > mapped - (ulong)size)
         {
             return false;
         }

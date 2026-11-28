@@ -14,7 +14,7 @@ internal sealed class ProviderMemory(
     public MemoryLayout Layout => memory.Layout;
 
     // Return the first listed module, because Windows lists the executable first.
-    public Result<MemoryModule> MainModule => Modules is [var main, ..] ? main : MemoryError.ModuleNotFound("main");
+    public Result<MemoryModule> MainModule => Modules is [var main, ..] ? main : new ModuleNotFoundError("main");
 
     public List<MemoryModule> Modules { get; } = [];
 

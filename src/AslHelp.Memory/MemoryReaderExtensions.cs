@@ -32,7 +32,7 @@ public static partial class MemoryReaderExtensions
         /// <typeparam name="T">The unmanaged type to read.</typeparam>
         /// <param name="address">The address of the value.</param>
         /// <returns>
-        ///     The value on success, otherwise a failed result.
+        ///     The value, or the error of the read.
         /// </returns>
         /// <exception cref="ArgumentNullException">
         ///     The reader is <see langword="null"/>.
@@ -71,7 +71,7 @@ public static partial class MemoryReaderExtensions
         /// <param name="address">The address of the first element.</param>
         /// <param name="count">The number of elements.</param>
         /// <returns>
-        ///     The elements on success, otherwise a failed result.
+        ///     The elements, or the error of the read.
         /// </returns>
         /// <exception cref="ArgumentNullException">
         ///     The reader is <see langword="null"/>.
@@ -106,7 +106,7 @@ public static partial class MemoryReaderExtensions
         /// </summary>
         /// <param name="address">The address of the pointer.</param>
         /// <returns>
-        ///     The zero-extended pointer on success, otherwise a failed result.
+        ///     The zero-extended pointer, or the error of the read.
         /// </returns>
         /// <exception cref="ArgumentNullException">
         ///     The reader is <see langword="null"/>.
@@ -133,7 +133,7 @@ public static partial class MemoryReaderExtensions
         /// <param name="address">The address of the first pointer.</param>
         /// <param name="offsets">The offset to add after each pointer read.</param>
         /// <returns>
-        ///     The final address on success, otherwise a failed result.
+        ///     The final address, or the error of the first read that failed.
         /// </returns>
         /// <exception cref="ArgumentNullException">
         ///     The reader or <paramref name="offsets"/> is <see langword="null"/>.
@@ -209,13 +209,8 @@ public static partial class MemoryReaderExtensions
     private static Result ReadPointers(IMemoryReader reader, Address address, Span<Address> pointers)
     {
         var layout = reader.Layout;
-        if (layout.PointerSize is < MemoryLayout.MinPointerSize or > MemoryLayout.MaxPointerSize)
-        {
-            return new PointerSizeError(layout.PointerSize);
-        }
-
         int size = layout.PointerSize;
-        using var scratch = new Scratch<byte>(stackalloc byte[StackPointers * MemoryLayout.MaxPointerSize], checked(size * pointers.Length));
+        using var scratch = new Scratch<byte>(stackalloc byte[StackPointers * sizeof(ulong)], checked(size * pointers.Length));
         var bytes = scratch.Buffer;
 
         var read = reader.Read(address, bytes);
@@ -235,13 +230,12 @@ public static partial class MemoryReaderExtensions
     private static Result<T> ToHostSized<T>(Address pointer)
         where T : unmanaged
     {
-        if (IntPtr.Size == sizeof(uint) && pointer.Value > uint.MaxValue)
+        if (!pointer.TryToHostPointer(out nint value))
         {
             return new HostSizedTypeError(typeof(T), pointer);
         }
 
-        nuint value = (nuint)pointer.Value;
-        return Unsafe.As<nuint, T>(ref value);
+        return Unsafe.As<nint, T>(ref value);
     }
 
     private static bool IsHostSized<T>()

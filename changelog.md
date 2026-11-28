@@ -7,10 +7,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/2.0.0/),
 ## [Unreleased]
 
 ### Added
+- `Address.TryToHostPointer` for converting an address to a `nint` without the `OverflowException` of the cast.
+- `UnreadableError` and `UnwritableError` in `AslHelp.Memory.Errors`, the errors of a failed read or write, with the error the memory gave as `Reason`.
 - `ReadRelativeAddress` and `ReadDisplacementAddress` for reading the address that the operand of an instruction references, such as at a scan match.
 
 ### Changed
 - **Breaking:** `IMemoryModuleProvider.GetMainModule()` -> the `MainModule` property. `RemoteProcessMemory` keeps the module once it found it and lists the modules again after a failure.
+- **Breaking:** `MemoryLayout` is a class and only takes a pointer size of 4 or 8 bytes, so a pointer read doesn't have to check the size.
 - **Breaking:** `ReadString(address, length, type)` -> `ReadFixedString(address, type, length)`. `ReadString(address, type, maxLength)` still reads up to the terminator.
 - `ReadString` up to a terminator reads up to each page border. After a failed read it goes on unit by unit, so an unreadable address costs 2 reads.
 - **Breaking:** `new StringWatcher(ticks, reader, length, type, address, offsets)` -> `new StringWatcher(ticks, reader, type, length, address, offsets)`.
@@ -35,6 +38,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/2.0.0/),
 ### Removed
 - **Breaking:** Everything in `AslHelp.Memory.Patching`, with `RemotePatchWriter` and `RemoteThreadSuspension` in `AslHelp.Memory.Remote`.
 - **Breaking:** `FailAction.Throw`. A watcher keeps a failed read in `Error` under `Clear` and `KeepOld`.
+- **Breaking:** `MemoryLayout.BigEndian32`, `MinPointerSize` and `MaxPointerSize`. `new MemoryLayout(4, ByteOrder.BigEndian)` makes the big-endian layout.
+- **Breaking:** `Address.Parse`, `Address.TryParse`, the explicit conversions between `Address` and `ulong` and the non-generic `IComparable` on `Address`. `new Address(value)` and `Value` convert the number.
 - **Breaking:** `MemoryModule.GetFileHash`, `MemoryModule.GetFileVersion` and `ModuleFileVersion`. A module has its name, path and range, so a caller hashes or reads the module file the way it needs.
 - **Breaking:** `ScanStep`, `ScanWindow`, `Scan.Create`, `ScanStep.WithResolver` and the scan overloads that take `ScanStep`s. A caller scans for a pattern with `MemoryScan.ScanRegions`.
 - **Breaking:** `AddressResolver` with `FromRelative`, `FromDisplacement` and `FromOffset`. `ReadRelativeAddress` and `ReadDisplacementAddress` read the address at a match.

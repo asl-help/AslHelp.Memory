@@ -11,15 +11,15 @@ namespace AslHelp.Memory;
 /// </remarks>
 /// <param name="Value">The address as an unsigned 64-bit number.</param>
 public readonly record struct Address(
-    ulong Value) : IComparable<Address>, IComparable, IFormattable
+    ulong Value) : IComparable<Address>, IFormattable
 {
     /// <summary>
-    ///     Gets the address 0.
+    ///     Gets the address zero.
     /// </summary>
     public static Address Zero { get; }
 
     /// <summary>
-    ///     Moves <paramref name="address"/> by <paramref name="offset"/> bytes.
+    ///     Moves an address forward by a number of bytes.
     /// </summary>
     /// <param name="address">The address to move.</param>
     /// <param name="offset">The number of bytes to move by, negative to move back.</param>
@@ -32,7 +32,7 @@ public readonly record struct Address(
     }
 
     /// <summary>
-    ///     Moves <paramref name="address"/> back by <paramref name="offset"/> bytes.
+    ///     Moves an address back by a number of bytes.
     /// </summary>
     /// <param name="address">The address to move.</param>
     /// <param name="offset">The number of bytes to move back by, negative to move forward.</param>
@@ -45,7 +45,7 @@ public readonly record struct Address(
     }
 
     /// <summary>
-    ///     Gets the number of bytes from <paramref name="right"/> to <paramref name="left"/>.
+    ///     Returns the number of bytes from one address to another.
     /// </summary>
     /// <param name="left">The address to measure to.</param>
     /// <param name="right">The address to measure from.</param>
@@ -58,12 +58,13 @@ public readonly record struct Address(
     }
 
     /// <summary>
-    ///     Compares <paramref name="left"/> to <paramref name="right"/> by value.
+    ///     Determines whether one address is lower than another.
     /// </summary>
-    /// <param name="left">The first address.</param>
-    /// <param name="right">The second address.</param>
+    /// <param name="left">The first address to compare.</param>
+    /// <param name="right">The second address to compare.</param>
     /// <returns>
-    ///     <see langword="true"/> when <paramref name="left"/> is lower than <paramref name="right"/>.
+    ///     <see langword="true"/> if <paramref name="left"/> is lower than <paramref name="right"/>; otherwise,
+    ///     <see langword="false"/>.
     /// </returns>
     public static bool operator <(Address left, Address right)
     {
@@ -71,12 +72,13 @@ public readonly record struct Address(
     }
 
     /// <summary>
-    ///     Compares <paramref name="left"/> to <paramref name="right"/> by value.
+    ///     Determines whether one address is higher than another.
     /// </summary>
-    /// <param name="left">The first address.</param>
-    /// <param name="right">The second address.</param>
+    /// <param name="left">The first address to compare.</param>
+    /// <param name="right">The second address to compare.</param>
     /// <returns>
-    ///     <see langword="true"/> when <paramref name="left"/> is higher than <paramref name="right"/>.
+    ///     <see langword="true"/> if <paramref name="left"/> is higher than <paramref name="right"/>; otherwise,
+    ///     <see langword="false"/>.
     /// </returns>
     public static bool operator >(Address left, Address right)
     {
@@ -84,12 +86,13 @@ public readonly record struct Address(
     }
 
     /// <summary>
-    ///     Compares <paramref name="left"/> to <paramref name="right"/> by value.
+    ///     Determines whether one address is lower than or equal to another.
     /// </summary>
-    /// <param name="left">The first address.</param>
-    /// <param name="right">The second address.</param>
+    /// <param name="left">The first address to compare.</param>
+    /// <param name="right">The second address to compare.</param>
     /// <returns>
-    ///     <see langword="true"/> when <paramref name="left"/> is lower than or equal to <paramref name="right"/>.
+    ///     <see langword="true"/> if <paramref name="left"/> is lower than or equal to <paramref name="right"/>;
+    ///     otherwise, <see langword="false"/>.
     /// </returns>
     public static bool operator <=(Address left, Address right)
     {
@@ -97,12 +100,13 @@ public readonly record struct Address(
     }
 
     /// <summary>
-    ///     Compares <paramref name="left"/> to <paramref name="right"/> by value.
+    ///     Determines whether one address is higher than or equal to another.
     /// </summary>
-    /// <param name="left">The first address.</param>
-    /// <param name="right">The second address.</param>
+    /// <param name="left">The first address to compare.</param>
+    /// <param name="right">The second address to compare.</param>
     /// <returns>
-    ///     <see langword="true"/> when <paramref name="left"/> is higher than or equal to <paramref name="right"/>.
+    ///     <see langword="true"/> if <paramref name="left"/> is higher than or equal to <paramref name="right"/>;
+    ///     otherwise, <see langword="false"/>.
     /// </returns>
     public static bool operator >=(Address left, Address right)
     {
@@ -110,37 +114,13 @@ public readonly record struct Address(
     }
 
     /// <summary>
-    ///     Converts <paramref name="value"/> to an address.
-    /// </summary>
-    /// <param name="value">The address as a number.</param>
-    /// <returns>
-    ///     The address.
-    /// </returns>
-    public static explicit operator Address(ulong value)
-    {
-        return new(value);
-    }
-
-    /// <summary>
-    ///     Converts <paramref name="address"/> to its value.
-    /// </summary>
-    /// <param name="address">The address.</param>
-    /// <returns>
-    ///     The value of the address.
-    /// </returns>
-    public static explicit operator ulong(Address address)
-    {
-        return address.Value;
-    }
-
-    /// <summary>
-    ///     Converts <paramref name="value"/> to an address.
+    ///     Converts a native pointer to an address.
     /// </summary>
     /// <remarks>
-    ///     Keeps the bits as an unsigned number of the host's pointer size, so <c>-1</c> is <c>0xFFFFFFFF</c> on a 32-bit
-    ///     host.
+    ///     The bits are kept as an unsigned number of the host's pointer size, so <c>-1</c> is <c>0xFFFFFFFF</c> on a
+    ///     32-bit host.
     /// </remarks>
-    /// <param name="value">The address as a native pointer.</param>
+    /// <param name="value">The native pointer to convert.</param>
     /// <returns>
     ///     The address.
     /// </returns>
@@ -150,54 +130,41 @@ public readonly record struct Address(
     }
 
     /// <summary>
-    ///     Converts <paramref name="address"/> to a native pointer.
+    ///     Converts an address to a native pointer.
     /// </summary>
     /// <remarks>
-    ///     Keeps the bits, so an address in the upper half of the host's pointer range becomes a negative number.
+    ///     The bits are kept, so an address in the upper half of the host's pointer range becomes a negative number.
     /// </remarks>
-    /// <param name="address">The address.</param>
+    /// <param name="address">The address to convert.</param>
     /// <returns>
-    ///     The address as a native pointer.
+    ///     The native pointer.
     /// </returns>
     /// <exception cref="OverflowException">
     ///     <paramref name="address"/> doesn't fit the host's pointer size.
     /// </exception>
     public static explicit operator nint(Address address)
     {
-        return unchecked((nint)checked((nuint)address.Value));
+        return address.TryToHostPointer(out nint pointer) ? pointer : throw new OverflowException();
     }
 
     /// <summary>
-    ///     Compares this address to <paramref name="other"/> by value.
+    ///     Compares this address to another address by value.
     /// </summary>
     /// <param name="other">The address to compare to.</param>
     /// <returns>
-    ///     A negative number, 0 or a positive number when this address is lower, equal or higher.
+    ///     A negative number, zero or a positive number if this address is lower than, equal to or higher than
+    ///     <paramref name="other"/>.
     /// </returns>
     public int CompareTo(Address other)
     {
         return Value.CompareTo(other.Value);
     }
 
-    /// <inheritdoc/>
-    /// <exception cref="ArgumentException">
-    ///     <paramref name="obj"/> isn't an <see cref="Address"/>.
-    /// </exception>
-    int IComparable.CompareTo(object? obj)
-    {
-        return obj switch
-        {
-            null => 1,
-            Address other => CompareTo(other),
-            _ => throw new ArgumentException(SR.ObjectNotAddress, nameof(obj)),
-        };
-    }
-
     /// <summary>
-    ///     Formats the address as <c>0x</c> followed by uppercase hex, as in <c>0x7FF6A000</c>.
+    ///     Converts the address to its string representation.
     /// </summary>
     /// <returns>
-    ///     The formatted address.
+    ///     <c>0x</c> followed by the value in uppercase hex, as in <c>0x7FF6A000</c>.
     /// </returns>
     public override string ToString()
     {
@@ -205,14 +172,17 @@ public readonly record struct Address(
     }
 
     /// <summary>
-    ///     Formats the address's value with <paramref name="format"/>, as in <c>X8</c> for <c>7FF6A000</c>.
+    ///     Converts the value of the address to its string representation in a numeric format.
     /// </summary>
     /// <param name="format">
-    ///     A numeric format for the value. <see langword="null"/> or empty formats as <see cref="ToString()"/> does.
+    ///     A numeric format string, as in <c>X8</c> for <c>7FF6A000</c>. <see langword="null"/> or empty formats as
+    ///     <see cref="ToString()"/> does.
     /// </param>
-    /// <param name="formatProvider">The culture information. <see langword="null"/> uses the invariant culture.</param>
+    /// <param name="formatProvider">
+    ///     The culture-specific format information, or <see langword="null"/> for the invariant culture.
+    /// </param>
     /// <returns>
-    ///     The formatted address.
+    ///     The string representation of the address.
     /// </returns>
     public string ToString(string? format, IFormatProvider? formatProvider)
     {
@@ -224,50 +194,24 @@ public readonly record struct Address(
     }
 
     /// <summary>
-    ///     Parses <paramref name="text"/> as an address written as <c>0x</c> hex or as a decimal number.
+    ///     Converts the address to a native pointer when it fits the host's pointer size.
     /// </summary>
-    /// <param name="text">The text to parse, such as <c>0x7FF6A000</c>.</param>
+    /// <param name="result">
+    ///     When this method returns, contains the native pointer with the bits of the address, or zero if the address
+    ///     doesn't fit.
+    /// </param>
     /// <returns>
-    ///     The address.
+    ///     <see langword="true"/> if the address fits the host's pointer size; otherwise, <see langword="false"/>.
     /// </returns>
-    /// <exception cref="ArgumentNullException">
-    ///     <paramref name="text"/> is <see langword="null"/>.
-    /// </exception>
-    /// <exception cref="FormatException">
-    ///     <paramref name="text"/> isn't an address.
-    /// </exception>
-    public static Address Parse(string text)
+    public bool TryToHostPointer(out nint result)
     {
-        ArgumentNullException.ThrowIfNull(text);
-
-        return TryParse(text, out var address)
-            ? address
-            : throw new FormatException(SR.FormatTextNotAddress(text));
-    }
-
-    /// <summary>
-    ///     Tries to parse <paramref name="text"/> as an address written as <c>0x</c> hex or as a decimal number.
-    /// </summary>
-    /// <param name="text">The text to parse, such as <c>0x7FF6A000</c>.</param>
-    /// <param name="address">The address, when <paramref name="text"/> is one.</param>
-    /// <returns>
-    ///     <see langword="true"/> when <paramref name="text"/> is an address and <see langword="false"/> otherwise.
-    /// </returns>
-    public static bool TryParse(string? text, out Address address)
-    {
-        address = default;
-
-        if (text is null)
+        if (IntPtr.Size == sizeof(uint) && Value > uint.MaxValue)
         {
+            result = 0;
             return false;
         }
 
-        bool parsed = text.StartsWith("0x", StringComparison.OrdinalIgnoreCase)
-            ? ulong.TryParse(text[2..], NumberStyles.AllowHexSpecifier, CultureInfo.InvariantCulture, out ulong value)
-            : ulong.TryParse(text, NumberStyles.None, CultureInfo.InvariantCulture, out value);
-
-        address = new(value);
-
-        return parsed;
+        result = unchecked((nint)(nuint)Value);
+        return true;
     }
 }

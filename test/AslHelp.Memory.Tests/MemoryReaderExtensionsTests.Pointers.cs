@@ -4,24 +4,24 @@ namespace AslHelp.Memory.Tests;
 
 public partial class MemoryReaderExtensionsTests
 {
-    private static readonly MemoryLayout _bigEndian24 = new(3, ByteOrder.BigEndian);
+    private static readonly MemoryLayout _bigEndian32 = new(4, ByteOrder.BigEndian);
 
-    // A 3-byte big-endian pointer is read with its highest byte first and zero-extended.
+    // A 4-byte big-endian pointer is read with its highest byte first and zero-extended.
     [Test]
-    public void ReadPointer_ThreeBytesBigEndian_ZeroExtends()
+    public void ReadPointer_FourBytesBigEndian_ZeroExtends()
     {
-        BufferMemory memory = new(new Address(Base), [0x80, 0x10, 0x20, 0xFF], _bigEndian24);
+        BufferMemory memory = new(new Address(Base), [0x80, 0x10, 0x20, 0x30, 0xFF], _bigEndian32);
 
-        Assert.That(memory.ReadPointer(new Address(Base)).Unwrap(), Is.EqualTo(new Address(0x801020)));
+        Assert.That(memory.ReadPointer(new Address(Base)).Unwrap(), Is.EqualTo(new Address(0x80102030)));
     }
 
-    // A 3-byte little-endian pointer is read with its lowest byte first.
+    // A 4-byte little-endian pointer is read with its lowest byte first.
     [Test]
-    public void ReadPointer_ThreeBytesLittleEndian_ReadsLowByteFirst()
+    public void ReadPointer_FourBytesLittleEndian_ReadsLowByteFirst()
     {
-        BufferMemory memory = new(new Address(Base), [0x20, 0x10, 0x80], new MemoryLayout(3, ByteOrder.LittleEndian));
+        BufferMemory memory = new(new Address(Base), [0x30, 0x20, 0x10, 0x80], MemoryLayout.X86);
 
-        Assert.That(memory.ReadPointer(new Address(Base)).Unwrap(), Is.EqualTo(new Address(0x801020)));
+        Assert.That(memory.ReadPointer(new Address(Base)).Unwrap(), Is.EqualTo(new Address(0x80102030)));
     }
 
     // An 8-byte pointer is read whole.
@@ -33,28 +33,18 @@ public partial class MemoryReaderExtensionsTests
         Assert.That(memory.ReadPointer(new Address(Base)).Unwrap(), Is.EqualTo(new Address(0x8102030405060708)));
     }
 
-    // A default layout has a pointer size of 0, which ReadPointer refuses.
-    [Test]
-    public void ReadPointer_DefaultLayout_ReturnsAnError()
-    {
-        BufferMemory memory = new(new Address(Base), new byte[8], default);
-
-        Assert.That(memory.ReadPointer(new Address(Base)).IsErr, Is.True);
-    }
-
     // Deref reads a pointer at each step and adds the next offset to it.
     [Test]
-    public void Deref_ThreeBytePointers_FollowsTheChain()
+    public void Deref_BigEndianPointers_FollowsTheChain()
     {
         BufferMemory memory = new(new Address(Base),
         [
-            0x00, 0x10, 0x04,
-            0x00,
-            0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
-            0x00, 0x10, 0x02,
-        ], _bigEndian24);
+            0x00, 0x00, 0x10, 0x04,
+            0x00, 0x00, 0x00, 0x00,
+            0x00, 0x00, 0x10, 0x02,
+        ], _bigEndian32);
 
-        Assert.That(memory.Deref(new Address(Base), 6, 1).Unwrap(), Is.EqualTo(new Address(0x1003)));
+        Assert.That(memory.Deref(new Address(Base), 4, 1).Unwrap(), Is.EqualTo(new Address(0x1003)));
     }
 
     // Deref without offsets returns the start address without reading.
