@@ -39,7 +39,6 @@
       M:System.ArgumentOutOfRangeException.ThrowIfGreaterThan``1(;
       M:System.ArgumentOutOfRangeException.ThrowIfLessThan``1(;
       M:System.ArgumentOutOfRangeException.ThrowIfNegative``1(;
-      M:System.Text.Encoding.GetString(System.ReadOnlySpan{System.Byte});
       T:System.Diagnostics.CodeAnalysis.DoesNotReturnAttribute;
       T:System.Diagnostics.CodeAnalysis.NotNullAttribute;
       T:System.Diagnostics.CodeAnalysis.NotNullWhenAttribute;

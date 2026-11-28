@@ -11,6 +11,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/2.0.0/),
 
 ### Changed
 - **Breaking:** `IMemoryModuleProvider.GetMainModule()` -> the `MainModule` property. `RemoteProcessMemory` keeps the module once it found it and lists the modules again after a failure.
+- **Breaking:** `ReadString(address, length, type)` -> `ReadFixedString(address, type, length)`. `ReadString(address, type, maxLength)` still reads up to the terminator.
+- `ReadString` up to a terminator reads up to each page border. After a failed read it goes on unit by unit, so an unreadable address costs 2 reads.
+- **Breaking:** `new StringWatcher(ticks, reader, length, type, address, offsets)` -> `new StringWatcher(ticks, reader, type, length, address, offsets)`.
+- `StringWatcher` throws `ArgumentOutOfRangeException` for an undefined `StringType` or a length above `int.MaxValue` / 2 when it's created, instead of on each read.
+- **Breaking:** The `length` parameter of `ArrayWatcher<T>` -> `count`.
+- **Breaking:** The `Watcher<T>` constructor only takes the tick counter. A derived watcher compares 2 reads with the default comparer.
+- `MemoryWatcher<T>` and `ArrayWatcher<T>` compare a struct without `IEquatable<T>` by its bytes, so a tick doesn't box it.
+- `ArrayWatcher<T>` and `StringWatcher` keep the array or string of the read before when the value didn't change, so the tick allocates nothing.
 - **Breaking:** `MergeReadable` is internal.
 - The log lines of `MemoryLocator.Locate` read `label: value`, as in `route located: release: 0x400008`.
 - **Breaking:** `Scan` -> `MemoryScan`, so it doesn't clash with a member named `Scan`.
@@ -26,6 +34,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/2.0.0/),
 
 ### Removed
 - **Breaking:** Everything in `AslHelp.Memory.Patching`, with `RemotePatchWriter` and `RemoteThreadSuspension` in `AslHelp.Memory.Remote`.
+- **Breaking:** `FailAction.Throw`. A watcher keeps a failed read in `Error` under `Clear` and `KeepOld`.
 - **Breaking:** `MemoryModule.GetFileHash`, `MemoryModule.GetFileVersion` and `ModuleFileVersion`. A module has its name, path and range, so a caller hashes or reads the module file the way it needs.
 - **Breaking:** `ScanStep`, `ScanWindow`, `Scan.Create`, `ScanStep.WithResolver` and the scan overloads that take `ScanStep`s. A caller scans for a pattern with `MemoryScan.ScanRegions`.
 - **Breaking:** `AddressResolver` with `FromRelative`, `FromDisplacement` and `FromOffset`. `ReadRelativeAddress` and `ReadDisplacementAddress` read the address at a match.

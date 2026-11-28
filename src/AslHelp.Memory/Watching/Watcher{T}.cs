@@ -9,31 +9,52 @@ namespace AslHelp.Memory.Watching;
 /// </summary>
 /// <remarks>
 ///     Derive from it and override <see cref="Read"/> for a watcher over any source, such as a delegate or another
-///     watcher. A read that makes a new object each time needs a comparer, because the default comparer compares
-///     such objects by reference and reports a change on every read.
+///     watcher. Two reads are compared with the default comparer of <typeparamref name="T"/>.
 /// </remarks>
 /// <typeparam name="T">The type of the value.</typeparam>
-/// <param name="ticks">The tick counter that limits the watcher to 1 read per tick.</param>
-/// <param name="comparer">The comparer for 2 reads, or <see langword="null"/> for the type's default comparer.</param>
-public abstract class Watcher<T>(
-    ITickCounter ticks,
-    IEqualityComparer<T?>? comparer = null) : Watcher(ticks)
+public abstract class Watcher<T> : Watcher
 {
     // Reads IsValueType once, because it's a reflection call on .NET Framework.
     private static readonly bool _isValueType = typeof(T).IsValueType;
 
-    private readonly IEqualityComparer<T?> _comparer = comparer ?? EqualityComparer<T?>.Default;
-
-    // Marks a struct whose equal values can keep 1 box though their bits differ, like 2 equal strings in a struct. A
+    // Marks a struct whose equal values can keep one box though their bits differ, like two equal strings in a struct. A
     // primitive keeps its box only with equal bits, because -0.0 equals 0.0 but has to box as -0.0.
-    private readonly bool _boxesEqualValues = (comparer is null || comparer == EqualityComparer<T?>.Default)
-        && typeof(T).IsValueType && !typeof(T).IsPrimitive && !typeof(T).IsEnum;
+    private readonly bool _boxesEqualValues;
+    private readonly IEqualityComparer<T?> _comparer;
 
     private T? _current;
     private object? _currentBox;
     private bool _filled;
     private T? _old;
     private object? _oldBox;
+
+    /// <summary>
+    ///     Initializes a new instance of the <see cref="Watcher{T}"/> class.
+    /// </summary>
+    /// <param name="ticks">The tick counter that limits the watcher to one read per tick.</param>
+    /// <exception cref="ArgumentNullException">
+    ///     <paramref name="ticks"/> is <see langword="null"/>.
+    /// </exception>
+    protected Watcher(ITickCounter ticks)
+        : this(ticks, EqualityComparer<T?>.Default)
+    {
+    }
+
+    /// <summary>
+    ///     Initializes a new instance of the <see cref="Watcher{T}"/> class with a comparer for two reads.
+    /// </summary>
+    /// <param name="ticks">The tick counter that limits the watcher to one read per tick.</param>
+    /// <param name="comparer">The comparer for two reads.</param>
+    /// <exception cref="ArgumentNullException">
+    ///     <paramref name="ticks"/> is <see langword="null"/>.
+    /// </exception>
+    private protected Watcher(ITickCounter ticks, IEqualityComparer<T?> comparer)
+        : base(ticks)
+    {
+        _comparer = comparer;
+        _boxesEqualValues = comparer == EqualityComparer<T?>.Default
+            && typeof(T).IsValueType && !typeof(T).IsPrimitive && !typeof(T).IsEnum;
+    }
 
     /// <summary>
     ///     Gets the value from the latest read.
@@ -60,11 +81,12 @@ public abstract class Watcher<T>(
     }
 
     /// <summary>
-    ///     Returns whether the value changed and the latest one equals <paramref name="value"/>.
+    ///     Determines whether the value changed to a given value.
     /// </summary>
     /// <param name="value">The value to compare the latest one to.</param>
     /// <returns>
-    ///     <see langword="true"/> when the value changed to <paramref name="value"/>.
+    ///     <see langword="true"/> if the value changed and the latest one equals <paramref name="value"/>; otherwise,
+    ///     <see langword="false"/>.
     /// </returns>
     public bool ChangedTo(T value)
     {
@@ -72,11 +94,12 @@ public abstract class Watcher<T>(
     }
 
     /// <summary>
-    ///     Returns whether the value changed and the previous one equals <paramref name="value"/>.
+    ///     Determines whether the value changed from a given value.
     /// </summary>
     /// <param name="value">The value to compare the previous one to.</param>
     /// <returns>
-    ///     <see langword="true"/> when the value changed from <paramref name="value"/>.
+    ///     <see langword="true"/> if the value changed and the previous one equals <paramref name="value"/>; otherwise,
+    ///     <see langword="false"/>.
     /// </returns>
     public bool ChangedFrom(T value)
     {
@@ -84,7 +107,7 @@ public abstract class Watcher<T>(
     }
 
     /// <summary>
-    ///     Runs <paramref name="compare"/> on the previous and the latest value.
+    ///     Runs a comparison on the previous and the latest value.
     /// </summary>
     /// <param name="compare">The comparison, which gets the previous value and then the latest one.</param>
     /// <returns>
@@ -105,7 +128,7 @@ public abstract class Watcher<T>(
     ///     Reads the value.
     /// </summary>
     /// <returns>
-    ///     The value on success, otherwise a failed result.
+    ///     The value, or the error of the read.
     /// </returns>
     protected abstract Result<T> Read();
 
@@ -137,35 +160,28 @@ public abstract class Watcher<T>(
             throw;
         }
 
-        if (result.TryUnwrap(out var value, out var error))
+        if (!result.TryUnwrap(out var value, out var error))
         {
-            bool filled = _filled;
-            _old = _current;
-            _oldBox = _currentBox;
-            _current = value;
-
-            // Keep the box of an equal value, because untyped access would box it again. A custom comparer can take
-            // different values as equal, so only equal bits or the default comparer on a struct keep the box.
-            bool keepsBox = HasSameBits(_old, _current) || (_boxesEqualValues && filled && !changed);
-            if (!keepsBox)
-            {
-                _currentBox = null;
-            }
-
-            Changed = changed;
-            _filled = true;
-            Error = null;
-
+            Fail(error);
             return;
         }
 
-        Fail(error);
+        bool filled = _filled;
+        _old = _current;
+        _oldBox = _currentBox;
+        _current = value;
 
-        if (FailAction == FailAction.Throw)
+        // Keeps the box of an equal struct, because untyped access would box it again. A custom comparer can take
+        // different values as equal, so only equal bits or the default comparer on a struct keep the box.
+        bool keepsBox = _isValueType && (HasSameBits(_old, _current) || (_boxesEqualValues && filled && !changed));
+        if (!keepsBox)
         {
-            throw new InvalidOperationException(
-                SR.FormatWatcherReadFailed(this, error.Message));
+            _currentBox = null;
         }
+
+        Changed = changed;
+        _filled = true;
+        Error = null;
     }
 
     private static bool HasSameBits(T? x, T? y)

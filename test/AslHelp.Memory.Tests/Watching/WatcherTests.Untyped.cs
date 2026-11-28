@@ -101,7 +101,7 @@ public partial class WatcherTests
         byte[] bytes = "hello\0"u8.ToArray();
         BufferMemory memory = new(Address.Zero, bytes, MemoryLayout.X64);
         ManualTicks ticks = new();
-        StringWatcher watcher = new(ticks, memory, bytes.Length, StringType.Utf8, Address.Zero);
+        StringWatcher watcher = new(ticks, memory, StringType.Utf8, bytes.Length, Address.Zero);
 
         Assert.That(((Watcher)watcher).Current, Is.SameAs(watcher.Current));
 
@@ -170,12 +170,12 @@ public partial class WatcherTests
         }
     }
 
-    // Untyped access reads, so a failed read under Throw throws there too.
+    // Untyped access reads, so a read that throws throws there too.
     [Test]
-    public void UntypedCurrent_AFailedReadUnderThrow_Throws()
+    public void UntypedCurrent_AReadThatThrows_Throws()
     {
-        SwitchableMemory memory = new(Memory(5)) { Fail = true };
-        Watcher watcher = new MemoryWatcher<int>(new ManualTicks(), memory, Address.Zero) { FailAction = FailAction.Throw };
+        SwitchableMemory memory = new(Memory(5)) { Throw = true };
+        Watcher watcher = new MemoryWatcher<int>(new ManualTicks(), memory, Address.Zero);
 
         using (Assert.EnterMultipleScope())
         {

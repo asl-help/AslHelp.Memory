@@ -90,21 +90,14 @@ public static partial class MemoryReaderExtensions
                 return Array.Empty<T>();
             }
 
-            if (IsHostSized<T>())
-            {
-                return ReadHostSized<T>(reader, address, count);
-            }
-
             var values = new T[count];
-            var bytes = MemoryMarshal.AsBytes(values.AsSpan());
 
-            var read = reader.Read(address, bytes);
+            var read = ReadArrayInto(reader, address, values.AsSpan());
             if (read.IsErr)
             {
                 return read.Error;
             }
 
-            ApplyByteOrder<T>(bytes, reader.Layout.ByteOrder);
             return values;
         }
 
@@ -165,11 +158,34 @@ public static partial class MemoryReaderExtensions
         }
     }
 
-    // Reads pointers of the layout's size, because nint and nuint follow the host and not the target.
-    private static Result<T[]> ReadHostSized<T>(IMemoryReader reader, Address address, int count)
+    /// <summary>
+    ///     Reads consecutive values as <c>ReadArray</c> does, into <paramref name="values"/>.
+    /// </summary>
+    internal static Result ReadArrayInto<T>(IMemoryReader reader, Address address, Span<T> values)
         where T : unmanaged
     {
-        using var scratch = new Scratch<Address>(stackalloc Address[StackPointers], count);
+        if (IsHostSized<T>())
+        {
+            return ReadHostSized(reader, address, values);
+        }
+
+        var bytes = MemoryMarshal.AsBytes(values);
+
+        var read = reader.Read(address, bytes);
+        if (read.IsErr)
+        {
+            return read.Error;
+        }
+
+        ApplyByteOrder<T>(bytes, reader.Layout.ByteOrder);
+        return Result.Ok();
+    }
+
+    // Reads pointers of the layout's size, because nint and nuint follow the host and not the target.
+    private static Result ReadHostSized<T>(IMemoryReader reader, Address address, Span<T> values)
+        where T : unmanaged
+    {
+        using var scratch = new Scratch<Address>(stackalloc Address[StackPointers], values.Length);
         var pointers = scratch.Buffer;
 
         var read = ReadPointers(reader, address, pointers);
@@ -178,8 +194,7 @@ public static partial class MemoryReaderExtensions
             return read.Error;
         }
 
-        var values = new T[count];
-        for (int i = 0; i < count; i++)
+        for (int i = 0; i < values.Length; i++)
         {
             if (!ToHostSized<T>(pointers[i]).TryUnwrap(out values[i], out var error))
             {
@@ -187,10 +202,10 @@ public static partial class MemoryReaderExtensions
             }
         }
 
-        return values;
+        return Result.Ok();
     }
 
-    // Reads all pointers in 1 read, each zero-extended from the layout's pointer size.
+    // Reads all pointers in one read, each zero-extended from the layout's pointer size.
     private static Result ReadPointers(IMemoryReader reader, Address address, Span<Address> pointers)
     {
         var layout = reader.Layout;

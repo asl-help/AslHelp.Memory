@@ -18,7 +18,7 @@ public abstract class Watcher
     /// <summary>
     ///     Initializes a new instance of the <see cref="Watcher"/> class.
     /// </summary>
-    /// <param name="ticks">The tick counter that limits the watcher to 1 read per tick.</param>
+    /// <param name="ticks">The tick counter that limits the watcher to one read per tick.</param>
     /// <exception cref="ArgumentNullException">
     ///     <paramref name="ticks"/> is <see langword="null"/>.
     /// </exception>
@@ -30,9 +30,11 @@ public abstract class Watcher
     }
 
     /// <summary>
-    ///     Gets a value indicating whether the latest read differs from the one before it. The first successful read
-    ///     only fills the values and isn't a change.
+    ///     Gets a value indicating whether the latest read differs from the one before it.
     /// </summary>
+    /// <remarks>
+    ///     The first successful read only fills the values and isn't a change.
+    /// </remarks>
     public bool Changed
     {
         get
@@ -47,8 +49,8 @@ public abstract class Watcher
     ///     Gets the value from the latest read as an object.
     /// </summary>
     /// <remarks>
-    ///     Boxes a value type on the first access and reuses the box while the value keeps the same bits, so an unchanged
-    ///     value doesn't allocate on each tick.
+    ///     A value type is boxed on the first access, and the box is reused while the value keeps the same bits, so an
+    ///     unchanged value doesn't allocate on each tick.
     /// </remarks>
     public object? Current
     {
@@ -60,11 +62,11 @@ public abstract class Watcher
     }
 
     /// <summary>
-    ///     Gets or sets a value indicating whether the watcher reads. A disabled watcher keeps its values and reports
-    ///     no change.
+    ///     Gets or sets a value indicating whether the watcher reads.
     /// </summary>
     /// <remarks>
-    ///     Enabling a watcher drops this tick's read, so the next access reads in the same tick.
+    ///     A disabled watcher keeps its values and reports no change. Enabling a watcher drops this tick's read, so the
+    ///     next access reads in the same tick.
     /// </remarks>
     public bool Enabled
     {
@@ -81,19 +83,21 @@ public abstract class Watcher
     } = true;
 
     /// <summary>
-    ///     Gets the error of the latest read, or <see langword="null"/> when the read succeeded.
+    ///     Gets the error of the latest read, or <see langword="null"/> if the read succeeded.
     /// </summary>
     /// <remarks>
-    ///     Doesn't read, so a check can look at a watcher without moving its values. A read that threw sets it to an
-    ///     <see cref="ExceptionError"/> with the exception. A disabled watcher keeps the error of its latest read.
+    ///     Getting it doesn't read, so a check can look at a watcher without moving its values. A read that threw sets
+    ///     it to an <see cref="ExceptionError"/> with the exception. A disabled watcher keeps the error of its latest
+    ///     read.
     /// </remarks>
     public ResultError? Error { get; private protected set; }
 
     /// <summary>
-    ///     Gets or sets what happens to the values when a read fails. The default is <see cref="FailAction.Clear"/>.
+    ///     Gets or sets what happens to the values when a read fails.
     /// </summary>
     /// <remarks>
-    ///     A read that throws fails too. Under <see cref="FailAction.Throw"/> its own exception comes back out.
+    ///     The default is <see cref="FailAction.Clear"/>. A read that throws fails too and throws its exception again
+    ///     under every action.
     /// </remarks>
     public FailAction FailAction { get; set; }
 
@@ -101,7 +105,7 @@ public abstract class Watcher
     ///     Gets the value from the read before the latest one as an object, however many ticks ago it was.
     /// </summary>
     /// <remarks>
-    ///     Is the same object <see cref="Current"/> returned before the change.
+    ///     The object is the same one <see cref="Current"/> returned before the change.
     /// </remarks>
     public object? Old
     {
@@ -113,17 +117,17 @@ public abstract class Watcher
     }
 
     /// <summary>
-    ///     Gets the tick counter that limits the watcher to 1 read per tick.
+    ///     Gets the tick counter that limits the watcher to one read per tick.
     /// </summary>
     protected ITickCounter Ticks { get; }
 
     /// <summary>
-    ///     Reads the value on the first call in the current tick. Later calls in the same tick reuse that read, and a
-    ///     disabled watcher skips it.
+    ///     Reads the value on the first call in the current tick.
     /// </summary>
     /// <remarks>
-    ///     A read that threw throws again on every later call in the same tick while the watcher is enabled, because
-    ///     each access in 1 tick has to get the same answer.
+    ///     Later calls in the same tick reuse that read. A disabled watcher skips it. A read that threw throws again on
+    ///     every later call in the same tick while the watcher is enabled, because each access in one tick has to get
+    ///     the same answer.
     /// </remarks>
     protected void EnsureFresh()
     {
@@ -164,8 +168,8 @@ public abstract class Watcher
     ///     Drops this tick's read, so the next access reads again in the same tick.
     /// </summary>
     /// <remarks>
-    ///     Use it for a watcher whose read can start to work partway through a tick, such as a hook written in the
-    ///     middle of one.
+    ///     Use it for a watcher whose read can start to work partway through a tick, such as one over memory that is
+    ///     written in the middle of a tick.
     /// </remarks>
     protected void Invalidate()
     {

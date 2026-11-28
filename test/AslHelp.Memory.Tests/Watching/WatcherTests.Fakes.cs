@@ -28,8 +28,15 @@ public partial class WatcherTests
 
         public MemoryLayout Layout => inner.Layout;
 
+        public bool Throw { get; set; }
+
         public Result Read(Address address, Span<byte> buffer)
         {
+            if (Throw)
+            {
+                throw new InvalidOperationException("The memory is gone.");
+            }
+
             return Fail ? new UnreadableError(address, buffer.Length) : inner.Read(address, buffer);
         }
     }

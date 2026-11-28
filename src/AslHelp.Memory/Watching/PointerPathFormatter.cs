@@ -3,17 +3,17 @@ using System.Text;
 namespace AslHelp.Memory.Watching;
 
 /// <summary>
-///     Formats pointer paths for the memory watchers.
+///     Provides the text of a pointer path for the memory watchers.
 /// </summary>
 internal static class PointerPathFormatter
 {
     /// <summary>
-    ///     Formats a pointer path as its address followed by each offset, as in <c>0x1000 0x10 -0x8</c>.
+    ///     Converts a pointer path to its string representation.
     /// </summary>
     /// <param name="address">The address the path starts at.</param>
     /// <param name="offsets">The offsets after each pointer read.</param>
     /// <returns>
-    ///     The formatted path.
+    ///     The address followed by each offset, as in <c>0x1000 0x10 -0x8</c>.
     /// </returns>
     public static string Format(Address address, long[] offsets)
     {

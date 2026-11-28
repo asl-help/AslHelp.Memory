@@ -117,13 +117,9 @@ sealed class Ticks : ITickCounter
 }
 ```
 
-The first read only fills the values, so `Changed` can only be `true` from the second read on.
+The first read only fills the values, so `Changed` can only be `true` from the second read on. `StringWatcher` and `ArrayWatcher<T>` work the same way for a string and for a fixed number of values. When the value didn't change, they keep the string or array of the read before, so the tick allocates nothing.
 
-`ChangedTo` and `ChangedFrom` check what the value changed to or from. `StringWatcher` and `ArrayWatcher<T>` work the same way for a string and for a fixed number of values.
-
-When a read fails, `FailAction` picks what happens. `Clear` resets the values, so the next good read only fills them again. `KeepOld` keeps them and `Throw` throws with the error from the read. `Error` has the error of the latest read under every action and is `null` after a good read. It doesn't read itself.
-
-`Watcher` gives `Current` and `Old` as `object` too, for code that only has a `Watcher`. An unchanged value keeps its box, so it doesn't allocate on each tick.
+When a read fails, `FailAction.Clear` resets the values and `FailAction.KeepOld` keeps them. `Error` has the error of the latest read either way.
 
 Derive from `Watcher<T>` and override `Read` to watch a value that doesn't come from memory:
 
@@ -137,8 +133,6 @@ sealed class DoubledWatcher(ITickCounter ticks, Watcher<int> source) : Watcher<i
     }
 }
 ```
-
-`Ticks` is the tick counter the watcher got. It reads at most once per tick like the others and `FailAction` and `Enabled` work the same. A `Read` that throws sets `Error` to an `ExceptionError` and its exception comes back out under every `FailAction`, which only decides what happens to the values. A disabled watcher keeps its last `Error`.
 
 ## Contributing
 

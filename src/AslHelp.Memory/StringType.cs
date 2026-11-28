@@ -6,14 +6,17 @@ namespace AslHelp.Memory;
 public enum StringType
 {
     /// <summary>
-    ///     UTF-16 when the first 2 chars look like Latin text in UTF-16, otherwise UTF-8. A read of a given length looks
-    ///     at its first 4 bytes and counts the length in the units of the encoding it picks. When fewer than 4 bytes are
-    ///     readable, it reads the length as UTF-8. A read up to a terminator reads UTF-8.
+    ///     UTF-16 when the first two chars look like Latin text in UTF-16; otherwise, UTF-8.
     /// </summary>
+    /// <remarks>
+    ///     A read of a fixed length looks at its first four bytes and counts the length in the units of the encoding it
+    ///     picks. When fewer than four bytes are readable, it reads the length as UTF-8. A read up to a terminator reads
+    ///     UTF-8.
+    /// </remarks>
     Auto,
 
     /// <summary>
-    ///     One byte per character, ASCII.
+    ///     ASCII, with one byte per character.
     /// </summary>
     Ascii,
 
