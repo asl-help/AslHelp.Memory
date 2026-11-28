@@ -138,7 +138,7 @@ internal sealed class FixtureChild : IDisposable
             memory = new RemoteProcessMemory(process);
 
             var module = memory.GetModule(Path.GetFileName(path)).Unwrap();
-            var tick = memory.GetExport(module, "Tick").Unwrap();
+            var tick = memory.FindExport(module, "Tick").Unwrap();
 
             var child = new FixtureChild(process, memory, tick);
             memory = null;

@@ -56,10 +56,10 @@ foreach (var address in Scan.ScanRange(memory, module.Range, step))
 
 ### Exports
 
-`GetExport` finds a function that a module exports by name:
+`FindExport` finds a function that a module exports by name:
 
 ```cs
-var getDomain = memory.GetExport(module, "mono_get_root_domain");
+var getDomain = memory.FindExport(module, "mono_get_root_domain");
 ```
 
 ### Locating

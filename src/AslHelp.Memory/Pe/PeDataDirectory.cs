@@ -8,7 +8,7 @@ namespace AslHelp.Memory.Pe;
 /// </remarks>
 /// <param name="VirtualAddress">The offset of the table from the module's base address.</param>
 /// <param name="Size">The number of bytes the table spans.</param>
-public readonly record struct PeDataDirectory(
+internal readonly record struct PeDataDirectory(
     uint VirtualAddress,
     uint Size)
 {
@@ -17,8 +17,7 @@ public readonly record struct PeDataDirectory(
     /// </summary>
     /// <param name="rva">The offset from the module's base address.</param>
     /// <returns>
-    ///     <see langword="true"/> when <paramref name="rva"/> is at or above <see cref="VirtualAddress"/> and below the
-    ///     end of the table.
+    ///     <see langword="true"/> if <paramref name="rva"/> is inside the table; otherwise, <see langword="false"/>.
     /// </returns>
     public bool Contains(uint rva)
     {

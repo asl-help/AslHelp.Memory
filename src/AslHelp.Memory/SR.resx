@@ -15,9 +15,6 @@
   <data name="ChainedScanNeedsStep" xml:space="preserve">
     <value>A chained scan needs at least 1 step.</value>
   </data>
-  <data name="DataDirectoryOutOfRange" xml:space="preserve">
-    <value>A data directory has 16 entries.</value>
-  </data>
   <data name="HostSizedType" xml:space="preserve">
     <value>The pointer {0} doesn't fit in '{1}' on this host. Use ReadPointer instead.</value>
   </data>
@@ -80,6 +77,9 @@
   </data>
   <data name="PeForwardedExport" xml:space="preserve">
     <value>'{0}' in '{1}' is a forwarded export. Its code is in another module.</value>
+  </data>
+  <data name="PeFunctionOutsideImage" xml:space="preserve">
+    <value>'{0}' in '{1}' points at 0x{2}, outside the image.</value>
   </data>
   <data name="PeNoExportDirectory" xml:space="preserve">
     <value>'{0}' doesn't have an export table.</value>

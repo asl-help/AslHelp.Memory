@@ -33,6 +33,6 @@ public sealed record ExportStep(
 
     private protected override Result<Address> Resolve(IMemoryReader reader, MemoryModule module, Address from)
     {
-        return reader.GetExport(module, Name);
+        return reader.FindExport(module, Name);
     }
 }

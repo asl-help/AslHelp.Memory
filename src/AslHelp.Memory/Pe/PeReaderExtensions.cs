@@ -1,6 +1,7 @@
 using AslHelp.Memory.Pe.Errors;
 using AslHelp.Memory.Pe.Native;
 using System;
+using System.Buffers;
 using System.Buffers.Binary;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
@@ -18,75 +19,44 @@ namespace AslHelp.Memory.Pe;
 /// </remarks>
 public static class PeReaderExtensions
 {
+    private const int MaxAscii = 0x7F;
+
+    // No real image has a larger export directory, so a larger one is only read up to this size.
+    private const int MaxExportDirectoryBytes = 8 * 1024 * 1024;
+
     // No real image has more named exports, so a longer table is treated as a torn read.
     private const int MaxExportNames = 0x10000;
-
-    // Fits the name table of a module with up to 256 named exports.
-    private const int NameTableStackBytes = 256 * sizeof(uint);
 
     // Fits an export name of up to 255 characters with its terminator.
     private const int NameStackBytes = 256;
 
-    private const int MaxAscii = 0x7F;
+    // Fits the name table of a module with up to 256 named exports.
+    private const int NameTableStackBytes = 256 * sizeof(uint);
 
     extension(IMemoryReader reader)
     {
         /// <summary>
-        ///     Reads the entry for <paramref name="directory"/> from the data directory of <paramref name="module"/>.
-        /// </summary>
-        /// <remarks>
-        ///     An image with fewer entries than <paramref name="directory"/> needs returns an empty entry.
-        /// </remarks>
-        /// <param name="module">The loaded module to read.</param>
-        /// <param name="directory">The entry to read.</param>
-        /// <returns>
-        ///     The entry on success, otherwise a failed result.
-        /// </returns>
-        /// <exception cref="ArgumentNullException">
-        ///     The reader or <paramref name="module"/> is <see langword="null"/>.
-        /// </exception>
-        /// <exception cref="ArgumentOutOfRangeException">
-        ///     <paramref name="directory"/> is outside the 16 entries of a data directory.
-        /// </exception>
-        public Result<PeDataDirectory> GetDataDirectory(MemoryModule module, PeDirectory directory)
-        {
-            ArgumentNullException.ThrowIfNull(reader);
-            ArgumentNullException.ThrowIfNull(module);
-
-            if ((uint)directory >= IMAGE_NUMBEROF_DIRECTORY_ENTRIES)
-            {
-                throw new ArgumentOutOfRangeException(nameof(directory), directory, SR.DataDirectoryOutOfRange);
-            }
-
-            return ReadDataDirectory(reader, module, (int)directory);
-        }
-
-        /// <summary>
         ///     Finds the address of the export called <paramref name="name"/> in <paramref name="module"/>.
         /// </summary>
         /// <remarks>
-        ///     The linker sorts the name table, so a binary search finds the name. When it misses, each name is
-        ///     compared in turn, for an image whose table isn't sorted. Names compare as ASCII bytes with case. A
-        ///     found export doesn't allocate anything. A name table of more than 256 names is read into a pooled
-        ///     array. A table that claims more than 65536 names fails.
+        ///     Names compare as ASCII bytes with case. A forwarded export fails, because its code is in another module,
+        ///     and so does a function outside the image.
         /// </remarks>
         /// <param name="module">The loaded module to search.</param>
         /// <param name="name">The export name, such as <c>GetProcAddress</c>.</param>
         /// <returns>
-        ///     The address of the export on success, otherwise a failed result. A forwarded export fails, because its
-        ///     code is in another module.
+        ///     The address of the export, or the reason it wasn't found.
         /// </returns>
         /// <exception cref="ArgumentNullException">
         ///     The reader, <paramref name="module"/> or <paramref name="name"/> is <see langword="null"/>.
         /// </exception>
-        public Result<Address> GetExport(MemoryModule module, string name)
+        public Result<Address> FindExport(MemoryModule module, string name)
         {
             ArgumentNullException.ThrowIfNull(reader);
             ArgumentNullException.ThrowIfNull(module);
             ArgumentNullException.ThrowIfNull(name);
 
-            var exports = ReadDataDirectory(reader, module, IMAGE_DIRECTORY_ENTRY_EXPORT);
-            if (!exports.TryUnwrap(out var directory, out var error))
+            if (!ReadExportEntry(reader, module).TryUnwrap(out var directory, out var error))
             {
                 return error;
             }
@@ -96,80 +66,121 @@ public static class PeReaderExtensions
                 return PeError.NoExportDirectory(module.Name);
             }
 
-            var exportDirectory = ReadImage<ImageExportDirectory>(reader, module, directory.VirtualAddress);
-            if (!exportDirectory.TryUnwrap(out var table, out error))
-            {
-                return error;
-            }
+            // Reads the export directory once, up to 8 MiB, into a pooled array, so the name table, the names, the
+            // ordinals and the functions inside it need no read of their own. Reads at least the table, so a directory
+            // that claims to be smaller fails like a short image.
+            ulong available = directory.VirtualAddress < module.Range.Size ? module.Range.Size - directory.VirtualAddress : 0;
+            int size = (int)Math.Min(Math.Min(directory.Size, (ulong)MaxExportDirectoryBytes), available);
+            size = Math.Max(size, Unsafe.SizeOf<ImageExportDirectory>());
 
-            uint count = table.NumberOfNames;
-            if (count > MaxExportNames)
-            {
-                return PeError.TooManyExportNames(module.Name, count, MaxExportNames);
-            }
+            byte[] rented = ArrayPool<byte>.Shared.Rent(size);
 
-            // The probe has room for 1 byte past the name, so a longer export name never compares as equal.
-            using var target = new Scratch<byte>(stackalloc byte[NameStackBytes], name.Length + 1);
-            using var probe = new Scratch<byte>(stackalloc byte[NameStackBytes], name.Length + 1);
-            if (!TryEncodeAscii(name, target.Buffer))
+            try
             {
-                return PeError.ExportNotFound(module.Name, name);
-            }
+                var bytes = rented.AsSpan(0, size);
 
-            using var names = new Scratch<byte>(stackalloc byte[NameTableStackBytes], (int)count * sizeof(uint));
-            var read = ReadImage(reader, module, table.AddressOfNames, names.Buffer);
+                var read = ReadImage(reader, module, directory.VirtualAddress, bytes);
+                if (read.IsErr)
+                {
+                    return read.Error;
+                }
+
+                return FindExport(reader, module, directory, new ExportView(directory.VirtualAddress, bytes), name);
+            }
+            finally
+            {
+                ArrayPool<byte>.Shared.Return(rented);
+            }
+        }
+    }
+
+    private static Result<Address> FindExport(
+        IMemoryReader reader,
+        MemoryModule module,
+        PeDataDirectory directory,
+        ExportView view,
+        string name)
+    {
+        var table = MemoryMarshal.Read<ImageExportDirectory>(view.Bytes);
+
+        uint count = table.NumberOfNames;
+        if (count > MaxExportNames)
+        {
+            return PeError.TooManyExportNames(module.Name, count, MaxExportNames);
+        }
+
+        // The probe has room for one byte past the name, so a longer export name never compares as equal.
+        using var target = new Scratch<byte>(stackalloc byte[NameStackBytes], name.Length + 1);
+        using var probe = new Scratch<byte>(stackalloc byte[NameStackBytes], name.Length + 1);
+        if (!TryEncodeAscii(name, target.Buffer))
+        {
+            return PeError.ExportNotFound(module.Name, name);
+        }
+
+        int namesSize = (int)count * sizeof(uint);
+        bool namesInView = view.TrySlice(table.AddressOfNames, namesSize, out var namesInDirectory);
+
+        using var namesRead = new Scratch<byte>(stackalloc byte[NameTableStackBytes], namesInView ? 0 : namesSize);
+        if (!namesInView)
+        {
+            var read = ReadImage(reader, module, table.AddressOfNames, namesRead.Buffer);
+            if (read.IsErr)
+            {
+                return read.Error;
+            }
+        }
+
+        var names = namesInView ? namesInDirectory : namesRead.Buffer;
+
+        // Searches with a binary search first, because the linker sorts the name table, and then compares each name in
+        // turn for an image whose table isn't sorted.
+        int low = 0;
+        int high = (int)count - 1;
+
+        while (low <= high)
+        {
+            int middle = low + ((high - low) / 2);
+
+            var read = CompareName(reader, module, view, NameRva(names, middle), target.Buffer, probe.Buffer, out int order);
             if (read.IsErr)
             {
                 return read.Error;
             }
 
-            int low = 0;
-            int high = (int)count - 1;
-
-            while (low <= high)
+            if (order == 0)
             {
-                int middle = low + ((high - low) / 2);
-
-                read = CompareName(reader, module, NameRva(names.Buffer, middle), target.Buffer, probe.Buffer, out int order);
-                if (read.IsErr)
-                {
-                    return read.Error;
-                }
-
-                if (order == 0)
-                {
-                    return ExportAt(reader, module, directory, table, middle, name);
-                }
-
-                if (order < 0)
-                {
-                    low = middle + 1;
-                }
-                else
-                {
-                    high = middle - 1;
-                }
+                return ExportAt(reader, module, directory, view, table, middle, name);
             }
 
-            for (int i = 0; i < count; i++)
+            if (order < 0)
             {
-                read = CompareName(reader, module, NameRva(names.Buffer, i), target.Buffer, probe.Buffer, out int order);
-                if (read.IsErr)
-                {
-                    return read.Error;
-                }
-
-                if (order == 0)
-                {
-                    return ExportAt(reader, module, directory, table, i, name);
-                }
+                low = middle + 1;
             }
-
-            return PeError.ExportNotFound(module.Name, name);
+            else
+            {
+                high = middle - 1;
+            }
         }
+
+        for (int i = 0; i < count; i++)
+        {
+            var read = CompareName(reader, module, view, NameRva(names, i), target.Buffer, probe.Buffer, out int order);
+            if (read.IsErr)
+            {
+                return read.Error;
+            }
+
+            if (order == 0)
+            {
+                return ExportAt(reader, module, directory, view, table, i, name);
+            }
+        }
+
+        return PeError.ExportNotFound(module.Name, name);
     }
 
-    private static Result<PeDataDirectory> ReadDataDirectory(IMemoryReader reader, MemoryModule module, int index)
+    // Reads the export entry of the data directory. An image with no entries returns an empty one.
+    private static Result<PeDataDirectory> ReadExportEntry(IMemoryReader reader, MemoryModule module)
     {
         var dos = ReadImage<ImageDosHeader>(reader, module, 0);
         if (!dos.TryUnwrap(out var dosHeader, out var error))
@@ -232,12 +243,12 @@ public static class PeReaderExtensions
             }
         }
 
-        if (index >= entryCount)
+        if (entryCount <= IMAGE_DIRECTORY_ENTRY_EXPORT)
         {
             return default(PeDataDirectory);
         }
 
-        ulong entryOffset = entriesOffset + ((ulong)index * (ulong)Unsafe.SizeOf<ImageDataDirectory>());
+        ulong entryOffset = entriesOffset + (IMAGE_DIRECTORY_ENTRY_EXPORT * (ulong)Unsafe.SizeOf<ImageDataDirectory>());
 
         var entry = ReadImage<ImageDataDirectory>(reader, module, entryOffset);
         if (!entry.TryUnwrap(out var data, out error))
@@ -252,11 +263,12 @@ public static class PeReaderExtensions
         IMemoryReader reader,
         MemoryModule module,
         PeDataDirectory directory,
+        ExportView view,
         in ImageExportDirectory table,
         int index,
         string name)
     {
-        var ordinalRead = ReadImage<ushort>(reader, module, table.AddressOfNameOrdinals + ((ulong)index * sizeof(ushort)));
+        var ordinalRead = ReadUInt16(reader, module, view, table.AddressOfNameOrdinals + ((ulong)index * sizeof(ushort)));
         if (!ordinalRead.TryUnwrap(out ushort ordinal, out var error))
         {
             return error;
@@ -267,7 +279,7 @@ public static class PeReaderExtensions
             return PeError.OrdinalOutOfRange(module.Name, name, ordinal);
         }
 
-        var functionRead = ReadImage<uint>(reader, module, table.AddressOfFunctions + ((ulong)ordinal * sizeof(uint)));
+        var functionRead = ReadUInt32(reader, module, view, table.AddressOfFunctions + ((ulong)ordinal * sizeof(uint)));
         if (!functionRead.TryUnwrap(out uint function, out error))
         {
             return error;
@@ -279,19 +291,34 @@ public static class PeReaderExtensions
             return PeError.ForwardedExport(module.Name, name);
         }
 
+        if (function == 0 || function >= module.Range.Size)
+        {
+            return PeError.FunctionOutsideImage(module.Name, name, function);
+        }
+
         return module.Range.Start + function;
     }
 
-    // Compares the export name at `rva` to `target` the way an ordinal string comparison does, reading only as many
-    // bytes as `target` spans.
+    // Compares the export name at `rva` to `target` the way an ordinal string comparison does, looking at only as many
+    // bytes as `target` spans. Takes the name from the export directory when it's inside and reads it otherwise.
     private static Result CompareName(
         IMemoryReader reader,
         MemoryModule module,
+        ExportView view,
         uint rva,
         ReadOnlySpan<byte> target,
         Span<byte> probe,
         out int order)
     {
+        // A name that ends with the directory is still whole in it when its terminator is inside.
+        var inDirectory = view.From(rva);
+        inDirectory = inDirectory[..Math.Min(inDirectory.Length, target.Length)];
+        if (inDirectory.Length == target.Length || inDirectory.IndexOf((byte)0) >= 0)
+        {
+            order = Compare(inDirectory, target);
+            return Result.Ok();
+        }
+
         order = 0;
 
         // A name close to the end of the image is read only up to the end.
@@ -304,18 +331,24 @@ public static class PeReaderExtensions
             return read;
         }
 
-        for (int i = 0; i < length; i++)
+        order = Compare(probe[..length], target);
+        return Result.Ok();
+    }
+
+    // Compares up to the first terminator. A name that ends before it reaches one runs to the end of the image, so it's
+    // longer than the target, which ends with its terminator.
+    private static int Compare(ReadOnlySpan<byte> name, ReadOnlySpan<byte> target)
+    {
+        for (int i = 0; i < name.Length; i++)
         {
-            order = probe[i] - target[i];
-            if (order != 0 || probe[i] == 0)
+            int order = name[i] - target[i];
+            if (order != 0 || name[i] == 0)
             {
-                return Result.Ok();
+                return order;
             }
         }
 
-        // The name runs to the end of the image without a terminator, so it's longer than the target.
-        order = 1;
-        return Result.Ok();
+        return 1;
     }
 
     private static Result ReadImage(IMemoryReader reader, MemoryModule module, ulong rva, Span<byte> buffer)
@@ -362,11 +395,20 @@ public static class PeReaderExtensions
 
     private static uint NameRva(ReadOnlySpan<byte> names, int index)
     {
-        return ReadUInt32(names, index * sizeof(uint));
+        return BinaryPrimitives.ReadUInt32LittleEndian(names[(index * sizeof(uint))..]);
     }
 
-    private static uint ReadUInt32(ReadOnlySpan<byte> bytes, int offset)
+    private static Result<ushort> ReadUInt16(IMemoryReader reader, MemoryModule module, ExportView view, ulong rva)
     {
-        return BinaryPrimitives.ReadUInt32LittleEndian(bytes[offset..]);
+        return view.TrySlice(rva, sizeof(ushort), out var bytes)
+            ? BinaryPrimitives.ReadUInt16LittleEndian(bytes)
+            : ReadImage<ushort>(reader, module, rva);
+    }
+
+    private static Result<uint> ReadUInt32(IMemoryReader reader, MemoryModule module, ExportView view, ulong rva)
+    {
+        return view.TrySlice(rva, sizeof(uint), out var bytes)
+            ? BinaryPrimitives.ReadUInt32LittleEndian(bytes)
+            : ReadImage<uint>(reader, module, rva);
     }
 }

@@ -10,11 +10,6 @@ namespace AslHelp.Memory.Pe;
 internal static class PeFormat
 {
     /// <summary>
-    ///     The index of the debug records in the data directory.
-    /// </summary>
-    public const int IMAGE_DIRECTORY_ENTRY_DEBUG = 6;
-
-    /// <summary>
     ///     The index of the export table in the data directory.
     /// </summary>
     public const int IMAGE_DIRECTORY_ENTRY_EXPORT = 0;
@@ -38,9 +33,4 @@ internal static class PeFormat
     ///     The signature at the start of the NT headers, <c>PE\0\0</c>.
     /// </summary>
     public const uint IMAGE_NT_SIGNATURE = 0x00004550;
-
-    /// <summary>
-    ///     The largest number of entries in the data directory.
-    /// </summary>
-    public const int IMAGE_NUMBEROF_DIRECTORY_ENTRIES = 16;
 }
