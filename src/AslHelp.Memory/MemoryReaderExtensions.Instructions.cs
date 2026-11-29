@@ -92,10 +92,4 @@ public static partial class MemoryReaderExtensions
 
         return new Address(address);
     }
-
-    // Wraps an address at 4 GB for 4-byte pointers, as the target's own arithmetic does.
-    private static Address Wrap(Address address, MemoryLayout layout)
-    {
-        return layout.PointerSize == sizeof(uint) ? new(address.Value & uint.MaxValue) : address;
-    }
 }

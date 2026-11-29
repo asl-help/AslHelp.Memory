@@ -130,6 +130,9 @@ public static partial class MemoryReaderExtensions
         ///     Follows a pointer chain from <paramref name="address"/>, reading a pointer and adding the next offset to
         ///     it at each step.
         /// </summary>
+        /// <remarks>
+        ///     At a pointer size of 4 each address wraps at 4 GB, as the target computes it.
+        /// </remarks>
         /// <param name="address">The address of the first pointer.</param>
         /// <param name="offsets">The offset to add after each pointer read.</param>
         /// <returns>
@@ -151,7 +154,7 @@ public static partial class MemoryReaderExtensions
                     return error;
                 }
 
-                address += offset;
+                address = Wrap(address + offset, reader.Layout);
             }
 
             return address;
@@ -225,6 +228,12 @@ public static partial class MemoryReaderExtensions
         }
 
         return Result.Ok();
+    }
+
+    // Wraps an address at 4 GB for 4-byte pointers, as the target's own arithmetic does.
+    private static Address Wrap(Address address, MemoryLayout layout)
+    {
+        return layout.PointerSize == sizeof(uint) ? new(address.Value & uint.MaxValue) : address;
     }
 
     private static Result<T> ToHostSized<T>(Address pointer)

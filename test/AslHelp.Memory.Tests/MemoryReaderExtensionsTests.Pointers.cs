@@ -64,4 +64,23 @@ public partial class MemoryReaderExtensionsTests
 
         Assert.That(memory.Deref(new Address(Base), 0, 0).IsErr, Is.True);
     }
+
+    // On X86 an offset that leads below 0 or past 4 GB wraps, as a 32-bit CPU computes the address.
+    [TestCase(new byte[] { 0x00, 0x00, 0x00, 0x00 }, -8L, 0xFFFF_FFF8UL)]
+    [TestCase(new byte[] { 0xF0, 0xFF, 0xFF, 0xFF }, 0x20L, 0x10UL)]
+    public void Deref_X86PastTheAddressSpace_WrapsAt4Gb(byte[] bytes, long offset, ulong expected)
+    {
+        BufferMemory memory = new(new Address(Base), bytes, MemoryLayout.X86);
+
+        Assert.That(memory.Deref(new Address(Base), offset).Unwrap(), Is.EqualTo(new Address(expected)));
+    }
+
+    // On X64 the same offset leads past 4 GB.
+    [Test]
+    public void Deref_X64PastFourGigabytes_DoesNotWrap()
+    {
+        BufferMemory memory = new(new Address(Base), [0xF0, 0xFF, 0xFF, 0xFF, 0x00, 0x00, 0x00, 0x00], MemoryLayout.X64);
+
+        Assert.That(memory.Deref(new Address(Base), 0x20).Unwrap(), Is.EqualTo(new Address(0x1_0000_0010)));
+    }
 }
