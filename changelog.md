@@ -58,6 +58,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/2.0.0/),
 - `FindExport` returns an error instead of throwing `OverflowException` when the `e_lfanew` of a module is above 0x7FFFFFFF.
 - `Deref` on a layout with 4-byte pointers wraps an address that an offset leads below 0 or past 4 GB, as the target computes it.
 - A watcher that is disabled in the tick of a change reports no change right away, instead of from the next tick on.
+- A route document fails when a step has a key twice or a `read` has a `size` below 4, instead of taking the last key or a size that no instruction has.
 
 ## [0.1.0-alpha.2] - 2026-11-21
 

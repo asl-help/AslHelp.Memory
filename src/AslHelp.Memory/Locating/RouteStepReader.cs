@@ -67,17 +67,17 @@ internal static class RouteStepReader
                 }
                 case "within":
                 {
-                    within = ReadNumber(ref reader, key);
+                    within = SetNumberOnce(within, ReadNumber(ref reader, key), key);
                     break;
                 }
                 case "size":
                 {
-                    size = ReadNumber(ref reader, key);
+                    size = SetNumberOnce(size, ReadNumber(ref reader, key), key);
                     break;
                 }
                 case "offset":
                 {
-                    offset = ReadNumber(ref reader, key);
+                    offset = SetNumberOnce(offset, ReadNumber(ref reader, key), key);
                     break;
                 }
                 default:
@@ -103,6 +103,11 @@ internal static class RouteStepReader
 
     private static string SetKindOnce(string? kind, string key)
     {
+        if (kind == key)
+        {
+            throw new JsonException(SR.FormatStepKeyRepeated(key));
+        }
+
         return kind is null
             ? key
             : throw new JsonException(SR.FormatStepHasTwoKinds(kind, key));
@@ -187,6 +192,13 @@ internal static class RouteStepReader
         return true;
     }
 
+    private static int SetNumberOnce(int? number, int value, string key)
+    {
+        return number is null
+            ? value
+            : throw new JsonException(SR.FormatStepKeyRepeated(key));
+    }
+
     private static void ThrowIfPresent(string kind, string key, bool present)
     {
         if (present)
@@ -236,6 +248,12 @@ internal static class RouteStepReader
         if (kind == ReadKind.Pointer && size is not null)
         {
             throw new JsonException(SR.PointerReadTakesNoSize);
+        }
+
+        // Refuses a size below the operand, because the instruction ends after its 4-byte operand.
+        if (size < DefaultSize)
+        {
+            throw new JsonException(SR.FormatStepSizeTooSmall(value, size));
         }
 
         return kind;

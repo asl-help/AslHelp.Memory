@@ -141,6 +141,9 @@
   <data name="StepKeyNotTaken" xml:space="preserve">
     <value>The '{0}' step doesn't take '{1}'.</value>
   </data>
+  <data name="StepKeyRepeated" xml:space="preserve">
+    <value>The step has '{0}' twice. Write each key once.</value>
+  </data>
   <data name="StepKeyUnknown" xml:space="preserve">
     <value>'{0}' isn't a step or a step setting. Use export, forward, backward, read and offset, with within, size and offset.</value>
   </data>
@@ -152,6 +155,9 @@
   </data>
   <data name="StepSignatureInvalid" xml:space="preserve">
     <value>'{0}' of the '{1}' step isn't a signature. Write hex pairs, as in '48 8B ?? 05'.</value>
+  </data>
+  <data name="StepSizeTooSmall" xml:space="preserve">
+    <value>'size' of the '{0}' read is {1}. Write at least 4, because the instruction ends after its 4-byte operand.</value>
   </data>
   <data name="StepWithinInvalid" xml:space="preserve">
     <value>'within' of the '{0}' step is {1}. Write a positive size, or leave it out to search the whole module.</value>
