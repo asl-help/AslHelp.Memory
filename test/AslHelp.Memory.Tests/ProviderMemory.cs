@@ -13,9 +13,12 @@ internal sealed class ProviderMemory(
 {
     public MemoryLayout Layout => memory.Layout;
 
-    public List<MemoryRegion> Regions { get; } = [];
+    // Return the first listed module, because Windows lists the executable first.
+    public Result<MemoryModule> MainModule => Modules is [var main, ..] ? main : new ModuleNotFoundError("main");
 
     public List<MemoryModule> Modules { get; } = [];
+
+    public List<MemoryRegion> Regions { get; } = [];
 
     public Result Read(Address address, Span<byte> buffer)
     {
@@ -31,11 +34,5 @@ internal sealed class ProviderMemory(
     public Result<IReadOnlyList<MemoryModule>> GetModules()
     {
         return Modules;
-    }
-
-    public Result<MemoryModule> GetMainModule()
-    {
-        // Returns the 1st listed module, as Windows lists the executable 1st.
-        return Modules is [var main, ..] ? main : MemoryError.ModuleNotFound("main");
     }
 }

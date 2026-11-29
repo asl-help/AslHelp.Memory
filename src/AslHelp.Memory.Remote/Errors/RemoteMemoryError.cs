@@ -1,11 +1,14 @@
+using System.ComponentModel;
+
 namespace AslHelp.Memory.Remote.Errors;
 
 /// <summary>
-///     Represents a failed call on another process, like a write, a module listing or any call after the handle closed.
+///     Represents a failed call on another process, such as an open, a module listing or any call after the handle
+///     closed.
 /// </summary>
 internal sealed record RemoteMemoryError : ResultError
 {
-    // Keep 1 instance, because a watcher can read a disposed instance every tick.
+    // Serves every call after Dispose with one instance, because a watcher can read a disposed instance every tick.
     private static readonly RemoteMemoryError _processClosed = new(SR.ProcessClosed);
 
     private RemoteMemoryError(string message)
@@ -17,88 +20,63 @@ internal sealed record RemoteMemoryError : ResultError
     public override string Message { get; }
 
     /// <summary>
-    ///     Creates the error for <paramref name="size"/> bytes at <paramref name="address"/> that couldn't be written.
+    ///     Creates the error for a process whose module list doesn't start with a module Windows can describe.
     /// </summary>
-    /// <param name="address">The address of the first byte.</param>
-    /// <param name="size">The number of bytes.</param>
-    /// <returns>
-    ///     The error.
-    /// </returns>
-    public static RemoteMemoryError Unwritable(Address address, int size)
+    public static RemoteMemoryError MainModuleNotListed()
     {
-        return new(SR.FormatUnwritable(size, address));
+        return new(SR.MainModuleNotListed);
     }
 
     /// <summary>
-    ///     Gets the error for a call after <see cref="RemoteProcessMemory.Dispose"/>.
+    ///     Creates the error for a module list Windows refused.
     /// </summary>
-    /// <returns>
-    ///     The error.
-    /// </returns>
+    public static RemoteMemoryError ModulesUnavailable(int win32Error)
+    {
+        return new(SR.FormatModulesUnavailable(Reason(win32Error)));
+    }
+
+    /// <summary>
+    ///     Returns the error for a call after <see cref="RemoteProcessMemory.Dispose"/>.
+    /// </summary>
     public static RemoteMemoryError ProcessClosed()
     {
         return _processClosed;
     }
 
     /// <summary>
-    ///     Creates the error for a process that refused a handle with the rights to write.
+    ///     Creates the error for a process Windows refused to open for reads.
     /// </summary>
-    /// <param name="reason">The system message for the failure.</param>
-    /// <returns>
-    ///     The error.
-    /// </returns>
-    public static RemoteMemoryError WriteHandleRefused(string reason)
+    public static RemoteMemoryError ProcessNotOpened(int processId, int win32Error)
     {
-        return new(SR.FormatWriteHandleRefused(reason));
-    }
-
-    /// <summary>
-    ///     Creates the error for a write Windows refused after the pages were made writable.
-    /// </summary>
-    /// <param name="address">The address of the first byte.</param>
-    /// <param name="size">The number of bytes.</param>
-    /// <param name="reason">The system message for the failure.</param>
-    /// <returns>
-    ///     The error.
-    /// </returns>
-    public static RemoteMemoryError WriteRefused(Address address, int size, string reason)
-    {
-        return new(SR.FormatWriteRefused(size, address, reason));
+        return new(SR.FormatProcessNotOpened(processId, Reason(win32Error)));
     }
 
     /// <summary>
     ///     Creates the error for a region query Windows refused.
     /// </summary>
-    /// <param name="address">The address of the refused query.</param>
-    /// <param name="reason">The system message for the failure.</param>
-    /// <returns>
-    ///     The error.
-    /// </returns>
-    public static RemoteMemoryError RegionsUnavailable(Address address, string reason)
+    public static RemoteMemoryError RegionsUnavailable(Address address, int win32Error)
     {
-        return new(SR.FormatRegionsUnavailable(address, reason));
+        return new(SR.FormatRegionsUnavailable(address, Reason(win32Error)));
     }
 
     /// <summary>
-    ///     Creates the error for a module list that couldn't be read from the process.
+    ///     Creates the error for a process whose bitness Windows refused to report.
     /// </summary>
-    /// <param name="reason">The system message for the failure.</param>
-    /// <returns>
-    ///     The error.
-    /// </returns>
-    public static RemoteMemoryError ModulesUnavailable(string reason)
+    public static RemoteMemoryError Wow64NotFound(int processId, int win32Error)
     {
-        return new(SR.FormatModulesUnavailable(reason));
+        return new(SR.FormatWow64NotFound(processId, Reason(win32Error)));
     }
 
     /// <summary>
-    ///     Creates the error for a process whose module list doesn't start with a module Windows can describe.
+    ///     Creates the error for a process that refused a handle with the rights to write.
     /// </summary>
-    /// <returns>
-    ///     The error.
-    /// </returns>
-    public static RemoteMemoryError MainModuleNotListed()
+    public static RemoteMemoryError WriteHandleRefused(int win32Error)
     {
-        return new(SR.MainModuleNotListed);
+        return new(SR.FormatWriteHandleRefused(Reason(win32Error)));
+    }
+
+    private static string Reason(int win32Error)
+    {
+        return new Win32Exception(win32Error).Message;
     }
 }

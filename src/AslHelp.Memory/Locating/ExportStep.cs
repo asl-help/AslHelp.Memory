@@ -1,5 +1,4 @@
 using AslHelp.Memory.Pe;
-using System;
 
 namespace AslHelp.Memory.Locating;
 
@@ -7,32 +6,17 @@ namespace AslHelp.Memory.Locating;
 ///     Represents the step that finds a named export of the module the route starts at.
 /// </summary>
 /// <remarks>
-///     The step ignores the address before it, so it's only allowed as the first step of a route.
+///     The step ignores the address before it, so it can only run first.
 /// </remarks>
 /// <param name="Name">The name of the export, such as <c>mono_get_root_domain</c>.</param>
-/// <param name="Offset">The number of bytes to add to the export's address.</param>
-public sealed record ExportStep(
+/// <param name="Offset">The number of bytes to add to the address of the export.</param>
+internal sealed record ExportStep(
     string Name,
-    int Offset = 0) : RouteStep(Offset)
+    int Offset) : AddressStep(Offset)
 {
-    /// <summary>
-    ///     Gets the name of the export.
-    /// </summary>
-    public string Name { get; } = Name ?? throw new ArgumentNullException(nameof(Name));
-
-    /// <summary>
-    ///     Formats the step as in <c>export 'mono_get_root_domain' plus 0x3</c>.
-    /// </summary>
-    /// <returns>
-    ///     The formatted step.
-    /// </returns>
-    public override string ToString()
+    /// <inheritdoc/>
+    public override Result<Address> Resolve(IMemoryReader reader, MemoryModule module, Address from)
     {
-        return $"export '{Name}'{OffsetSuffix}";
-    }
-
-    private protected override Result<Address> Resolve(IMemoryReader reader, MemoryModule module, Address from)
-    {
-        return reader.GetExport(module, Name);
+        return reader.FindExport(module, Name);
     }
 }

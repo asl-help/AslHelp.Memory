@@ -32,10 +32,14 @@
     <AssemblyMetadata Include="FixtureExe32" Value="$(FixtureExe32)" />
   </ItemGroup>
 
-  <!-- Fixture publish, net11.0 only. The win-x64 call reuses the solution build. -->
+  <!-- Fixture publish, net11.0 only. The fixture isn't referenced, so it's restored here first. The win-x64 call reuses the solution build. -->
   <Target Name="PublishFixture"
           AfterTargets="Build"
           Condition="$([MSBuild]::IsOSPlatform('Windows')) And '$(TargetFramework)' == 'net11.0'">
+    <MSBuild Projects="$(FixtureProject)"
+             Properties="MSBuildRestoreSessionId=$([System.Guid]::NewGuid())"
+             RemoveProperties="TargetFramework;RuntimeIdentifier"
+             Targets="Restore" />
     <MSBuild Projects="$(FixtureProject)"
              RemoveProperties="TargetFramework;RuntimeIdentifier"
              Targets="Publish" />

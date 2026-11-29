@@ -10,8 +10,13 @@ permissions:
   contents: read
 
 jobs:
-  windows:
-    runs-on: windows-latest
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        package: [Memory, Memory.Remote]
+        os: [windows-latest, ubuntu-latest]
+    runs-on: ${{ matrix.os }}
 
     steps:
       - name: checkout
@@ -26,77 +31,34 @@ jobs:
       - name: restore
         run: >
           dotnet restore
+          test/AslHelp.${{ matrix.package }}.Tests/AslHelp.${{ matrix.package }}.Tests.csproj
 
       - name: build
         run: >
           dotnet build
+          test/AslHelp.${{ matrix.package }}.Tests/AslHelp.${{ matrix.package }}.Tests.csproj
           --no-restore
-          --binaryLogger:${{ github.run_id }}-${{ github.run_attempt }}-windows.binlog
+          --binaryLogger:${{ github.run_id }}-${{ github.run_attempt }}-${{ matrix.package }}-${{ matrix.os }}.binlog
 
       - name: upload binlog
         if: always()
         uses: actions/upload-artifact@v7
         with:
-          name: binlog-windows
+          name: binlog-${{ matrix.package }}-${{ matrix.os }}
           path: "*.binlog"
 
       - name: test
         run: >
           dotnet test
+          test/AslHelp.${{ matrix.package }}.Tests/AslHelp.${{ matrix.package }}.Tests.csproj
           --no-build
 
       - name: test x86
+        if: matrix.package == 'Memory' && runner.os == 'Windows'
         run: >
-          dotnet test test/AslHelp.Memory.Tests
+          dotnet test test/AslHelp.Memory.Tests/AslHelp.Memory.Tests.csproj
           --framework net4.8.1
           --arch x86
-
-  linux:
-    runs-on: ubuntu-latest
-
-    steps:
-      - name: checkout
-        uses: actions/checkout@v7
-
-      - name: setup dotnet
-        uses: actions/setup-dotnet@v6
-        with:
-          dotnet-version: |
-            11.0.x
-
-      - name: restore
-        run: >
-          dotnet restore
-
-      - name: build
-        run: >
-          dotnet build
-          --no-restore
-          --binaryLogger:${{ github.run_id }}-${{ github.run_attempt }}-linux.binlog
-
-      - name: upload binlog
-        if: always()
-        uses: actions/upload-artifact@v7
-        with:
-          name: binlog-linux
-          path: "*.binlog"
-
-      - name: test
-        run: >
-          dotnet test
-          --no-build
-
-      - name: run samples
-        shell: bash
-        run: >
-          for sample in samples/*/; do
-          [ -d "$sample" ] || continue;
-          (cd "$sample" && bash expected.sh) || exit 1;
-          done
-
-      - name: check sample output
-        run: >
-          git diff --exit-code -- samples
 
   style-checks:
     runs-on: ubuntu-latest
@@ -125,12 +87,3 @@ jobs:
           --no-restore
           --severity info
           --verify-no-changes
-
-      - name: format samples
-        shell: bash
-        run: >
-          for entry in samples/*/*.cs; do
-          [ -f "$entry" ] || continue;
-          head -1 "$entry" | grep -q '^#!' || continue;
-          dotnet format "$entry" --severity info --verify-no-changes || exit 1;
-          done

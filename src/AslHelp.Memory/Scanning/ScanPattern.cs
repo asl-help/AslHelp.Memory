@@ -13,10 +13,10 @@ public readonly struct ScanPattern : IEquatable<ScanPattern>
 {
     private const string HexDigits = "0123456789ABCDEF";
 
-    private readonly byte[]? _values;
-    private readonly byte[]? _masks;
     private readonly int _anchor;
     private readonly bool _hasWildcards;
+    private readonly byte[]? _masks;
+    private readonly byte[]? _values;
 
     private ScanPattern(byte[] values, byte[] masks, int anchor, bool hasWildcards)
     {
@@ -32,11 +32,6 @@ public readonly struct ScanPattern : IEquatable<ScanPattern>
     public int Length => _values?.Length ?? 0;
 
     /// <summary>
-    ///     Gets the value of each byte, with 0 in each wildcard nibble.
-    /// </summary>
-    public ReadOnlySpan<byte> Values => _values;
-
-    /// <summary>
     ///     Gets the mask of each byte, with 0xF in each fixed nibble and 0 in each wildcard nibble.
     /// </summary>
     /// <remarks>
@@ -45,12 +40,17 @@ public readonly struct ScanPattern : IEquatable<ScanPattern>
     public ReadOnlySpan<byte> Masks => _masks;
 
     /// <summary>
-    ///     Determines whether 2 patterns match the same bytes.
+    ///     Gets the value of each byte, with 0 in each wildcard nibble.
     /// </summary>
-    /// <param name="left">The first pattern.</param>
-    /// <param name="right">The second pattern.</param>
+    public ReadOnlySpan<byte> Values => _values;
+
+    /// <summary>
+    ///     Determines whether two patterns match the same bytes.
+    /// </summary>
+    /// <param name="left">The first pattern to compare.</param>
+    /// <param name="right">The second pattern to compare.</param>
     /// <returns>
-    ///     <see langword="true"/> when the patterns are equal.
+    ///     <see langword="true"/> if the patterns are equal; otherwise, <see langword="false"/>.
     /// </returns>
     public static bool operator ==(ScanPattern left, ScanPattern right)
     {
@@ -58,12 +58,12 @@ public readonly struct ScanPattern : IEquatable<ScanPattern>
     }
 
     /// <summary>
-    ///     Determines whether 2 patterns match different bytes.
+    ///     Determines whether two patterns match different bytes.
     /// </summary>
-    /// <param name="left">The first pattern.</param>
-    /// <param name="right">The second pattern.</param>
+    /// <param name="left">The first pattern to compare.</param>
+    /// <param name="right">The second pattern to compare.</param>
     /// <returns>
-    ///     <see langword="true"/> when the patterns aren't equal.
+    ///     <see langword="true"/> if the patterns aren't equal; otherwise, <see langword="false"/>.
     /// </returns>
     public static bool operator !=(ScanPattern left, ScanPattern right)
     {
@@ -71,7 +71,7 @@ public readonly struct ScanPattern : IEquatable<ScanPattern>
     }
 
     /// <summary>
-    ///     Parses <paramref name="signature"/> as pairs of hex digits, as in <c>48 8B 05 ????????</c>.
+    ///     Converts a signature of hex digit pairs, as in <c>48 8B 05 ????????</c>, to a pattern.
     /// </summary>
     /// <remarks>
     ///     Whitespace is ignored. Any other character that isn't a hex digit is a wildcard nibble. <c>??</c>,
@@ -79,7 +79,7 @@ public readonly struct ScanPattern : IEquatable<ScanPattern>
     /// </remarks>
     /// <param name="signature">The signature to parse.</param>
     /// <returns>
-    ///     The pattern.
+    ///     The pattern that <paramref name="signature"/> spells.
     /// </returns>
     /// <exception cref="ArgumentNullException">
     ///     <paramref name="signature"/> is <see langword="null"/>.
@@ -102,15 +102,18 @@ public readonly struct ScanPattern : IEquatable<ScanPattern>
     }
 
     /// <summary>
-    ///     Tries to parse <paramref name="signature"/> as pairs of hex digits, as in <c>48 8B 05 ????????</c>.
+    ///     Tries to convert a signature of hex digit pairs, as in <c>48 8B 05 ????????</c>, to a pattern.
     /// </summary>
     /// <remarks>
     ///     The accepted forms match <see cref="Parse(string)"/>.
     /// </remarks>
     /// <param name="signature">The signature to parse.</param>
-    /// <param name="pattern">The pattern, when <paramref name="signature"/> is one.</param>
+    /// <param name="pattern">
+    ///     When this method returns, the pattern that <paramref name="signature"/> spells, or the default pattern if the
+    ///     conversion failed.
+    /// </param>
     /// <returns>
-    ///     <see langword="true"/> when <paramref name="signature"/> is a pattern and <see langword="false"/> otherwise.
+    ///     <see langword="true"/> if <paramref name="signature"/> was converted; otherwise, <see langword="false"/>.
     /// </returns>
     public static bool TryParse(string? signature, out ScanPattern pattern)
     {
@@ -160,10 +163,10 @@ public readonly struct ScanPattern : IEquatable<ScanPattern>
     }
 
     /// <summary>
-    ///     Formats the pattern as uppercase hex pairs with <c>?</c> for each wildcard nibble, as in <c>48 8B ?? 05</c>.
+    ///     Returns the pattern as uppercase hex pairs with <c>?</c> for each wildcard nibble, as in <c>48 8B ?? 05</c>.
     /// </summary>
     /// <returns>
-    ///     The formatted pattern.
+    ///     The pattern as text, or an empty string for the default pattern.
     /// </returns>
     public override string ToString()
     {
@@ -189,11 +192,11 @@ public readonly struct ScanPattern : IEquatable<ScanPattern>
     }
 
     /// <summary>
-    ///     Determines whether <paramref name="other"/> matches the same bytes.
+    ///     Determines whether this pattern and <paramref name="other"/> match the same bytes.
     /// </summary>
-    /// <param name="other">The pattern to compare to.</param>
+    /// <param name="other">The pattern to compare with this pattern.</param>
     /// <returns>
-    ///     <see langword="true"/> when the patterns are equal.
+    ///     <see langword="true"/> if the patterns are equal; otherwise, <see langword="false"/>.
     /// </returns>
     public bool Equals(ScanPattern other)
     {
@@ -210,15 +213,26 @@ public readonly struct ScanPattern : IEquatable<ScanPattern>
     /// <inheritdoc/>
     public override int GetHashCode()
     {
-        return StringComparer.Ordinal.GetHashCode(ToString());
+        HashCode hash = default;
+        foreach (byte value in _values.AsSpan())
+        {
+            hash.Add(value);
+        }
+
+        foreach (byte mask in _masks.AsSpan())
+        {
+            hash.Add(mask);
+        }
+
+        return hash.ToHashCode();
     }
 
     /// <summary>
-    ///     Finds the first offset in <paramref name="data"/> the whole pattern matches at.
+    ///     Returns the first offset in <paramref name="data"/> the whole pattern matches at.
     /// </summary>
     /// <param name="data">The bytes to search.</param>
     /// <returns>
-    ///     The offset of the match. -1 when the pattern matches nowhere.
+    ///     The offset of the first match, or -1 if the pattern matches nowhere.
     /// </returns>
     internal int IndexOf(ReadOnlySpan<byte> data)
     {

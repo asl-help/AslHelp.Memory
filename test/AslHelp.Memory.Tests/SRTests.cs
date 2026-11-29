@@ -1,5 +1,4 @@
 using AslHelp.Memory.Errors;
-using AslHelp.Memory.Patching.Errors;
 using NUnit.Framework;
 using System;
 using System.Linq;
@@ -23,7 +22,7 @@ public class SRTests
     [Test]
     public void Property_AMessage_ReadsItsText()
     {
-        Assert.That(SR.CaptureNoRegisters, Is.EqualTo("A 32-bit target passes every argument on the stack, so there's no register to capture."));
+        Assert.That(SR.StringTypeNotDefined, Is.EqualTo("The string type isn't defined."));
     }
 
     // Every message in the resx loads at run time.
@@ -51,17 +50,8 @@ public class SRTests
     public void Message_AnErrorWithValues_FormatsItsText()
     {
         Assert.That(
-            MemoryError.ModuleNotFound("game.dll").Message,
+            new ModuleNotFoundError("game.dll").Message,
             Is.EqualTo("No module named 'game.dll' is loaded."));
-    }
-
-    // A placeholder after 0x gets its digits as text, because the generator counts only plain placeholders.
-    [Test]
-    public void Message_AHexValue_WritesItsDigits()
-    {
-        Assert.That(
-            CaptureError.OverlappingCaptures(0x30, 0x34).Message,
-            Is.EqualTo("The captures at 0x30 and 0x34 overlap, so 1 would be read as the other."));
     }
 
     // Braces and angle brackets in a message survive the resx unformatted.
@@ -75,11 +65,11 @@ public class SRTests
 
     // A thrown exception reads its text from the resources too.
     [Test]
-    public void Parse_NotAnAddress_ThrowsWithTheText()
+    public void Constructor_AnOddPointerSize_ThrowsWithTheText()
     {
         Assert.That(
-            () => Address.Parse("text"),
-            Throws.InstanceOf<FormatException>().With.Message.EqualTo("'text' isn't an address. An address is 0x followed by hex or a decimal number."));
+            () => new MemoryLayout(3, ByteOrder.LittleEndian),
+            Throws.InstanceOf<ArgumentOutOfRangeException>().With.Message.StartsWith("A pointer has to be 4 or 8 bytes."));
     }
 
     // A failed read formats its message when something reads it.
@@ -100,6 +90,24 @@ public class SRTests
         Assert.That(memory.Write(_missing, new byte[4]).Error!.Message, Is.EqualTo("Couldn't write 4 bytes at 0x10."));
     }
 
+    // A failed read with a reason has the reason's message after a colon, with no text that depends on the host.
+    [Test]
+    public void Message_AReadWithAReason_HasTheReason()
+    {
+        Assert.That(
+            new UnreadableError(_base, 8, new ReasonError()).Message,
+            Is.EqualTo("Couldn't read 8 bytes at 0x1000: The page is gone."));
+    }
+
+    // A failed write with a reason has the reason's message after a colon, with no text that depends on the host.
+    [Test]
+    public void Message_AWriteWithAReason_HasTheReason()
+    {
+        Assert.That(
+            new UnwritableError(_base, 8, new ReasonError()).Message,
+            Is.EqualTo("Couldn't write 8 bytes at 0x1000: The page is gone."));
+    }
+
     // A pointer too wide for a host-sized type has the pointer and the type's name in its text.
     [Test]
     public void Read_APointerTooWideForTheHost_HasTheText()
@@ -109,7 +117,7 @@ public class SRTests
             Is.EqualTo("The pointer 0x100000000 doesn't fit in 'IntPtr' on this host. Use ReadPointer instead."));
     }
 
-    // 2 failed reads of the same bytes compare equal, as they did when the message was the value.
+    // Two failed reads of the same bytes compare equal.
     [Test]
     public void Read_SameBytesTwice_ComparesEqual()
     {
@@ -126,7 +134,7 @@ public class SRTests
     [SetUICulture("de-DE")]
     public void Message_AnotherUiCulture_FallsBackToTheNeutralText()
     {
-        Assert.That(MemoryError.ModuleNotFound("game.dll").Message, Is.EqualTo("No module named 'game.dll' is loaded."));
+        Assert.That(new ModuleNotFoundError("game.dll").Message, Is.EqualTo("No module named 'game.dll' is loaded."));
     }
 
     // A script's reads run per tick and fail often, so a failed read must not format its message.
@@ -157,4 +165,9 @@ public class SRTests
 
         return failures;
     }
+}
+
+file sealed record ReasonError : ResultError
+{
+    public override string Message => "The page is gone.";
 }

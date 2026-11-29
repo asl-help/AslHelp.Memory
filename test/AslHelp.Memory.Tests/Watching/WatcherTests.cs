@@ -198,19 +198,6 @@ public partial class WatcherTests
         Assert.That(watcher.Error, Is.Not.Null);
     }
 
-    // Throw sets the error before it throws.
-    [Test]
-    public void Error_AfterAThrowingRead_IsTheError()
-    {
-        SwitchableMemory memory = new(Memory(5)) { Fail = true };
-        ManualTicks ticks = new();
-
-        MemoryWatcher<int> watcher = new(ticks, memory, Address.Zero) { FailAction = FailAction.Throw };
-        var thrown = Assert.Throws<InvalidOperationException>(() => _ = watcher.Current);
-
-        Assert.That(thrown.Message, Does.Contain(watcher.Error!.Message));
-    }
-
     // A disabled watcher doesn't read, so the error of its last read stays.
     [Test]
     public void Error_Disabled_KeepsTheErrorOfTheLastRead()
@@ -234,37 +221,19 @@ public partial class WatcherTests
         }
     }
 
-    // Throw puts the watcher and the error of the read in the message.
+    // A read that throws throws again on every access in the tick, so no access gets the last good value.
     [Test]
-    public void FailedRead_Throw_Throws()
-    {
-        SwitchableMemory memory = new(Memory(0)) { Fail = true };
-        ManualTicks ticks = new();
-
-        MemoryWatcher<int> watcher = new(ticks, memory, Address.Zero) { FailAction = FailAction.Throw };
-
-        var exception = Assert.Throws<InvalidOperationException>(() => _ = watcher.Current);
-
-        Assert.That(
-            exception.Message,
-            Is.EqualTo(
-                "Couldn't read Int32 at 0x0. Couldn't read 4 bytes at 0x0. "
-                + "Set FailAction to Clear or KeepOld when the value isn't always there."));
-    }
-
-    // A failed read throws on every access in the tick, so no access gets the last good value.
-    [Test]
-    public void FailedRead_Throw_ThrowsOnEveryAccessInTheTick()
+    public void ThrowingRead_EveryAccessInTheTick_Throws()
     {
         SwitchableMemory memory = new(Memory(99));
         ManualTicks ticks = new();
 
-        MemoryWatcher<int> watcher = new(ticks, memory, Address.Zero) { FailAction = FailAction.Throw };
+        MemoryWatcher<int> watcher = new(ticks, memory, Address.Zero) { FailAction = FailAction.KeepOld };
 
         Assert.That(watcher.Current, Is.EqualTo(99));
 
         ticks.Value++;
-        memory.Fail = true;
+        memory.Throw = true;
 
         using (Assert.EnterMultipleScope())
         {
@@ -275,7 +244,7 @@ public partial class WatcherTests
         }
 
         ticks.Value++;
-        memory.Fail = false;
+        memory.Throw = false;
 
         Assert.That(watcher.Current, Is.EqualTo(99));
     }
@@ -321,11 +290,34 @@ public partial class WatcherTests
                 () => new MemoryWatcher<int>(ticks, null!, Address.Zero),
                 Throws.ArgumentNullException.With.Property("ParamName").EqualTo("reader"));
             Assert.That(
-                () => new StringWatcher(ticks, null!, 1, StringType.Utf8, Address.Zero),
+                () => new StringWatcher(ticks, null!, StringType.Utf8, 1, Address.Zero),
                 Throws.ArgumentNullException.With.Property("ParamName").EqualTo("reader"));
             Assert.That(
                 () => new ArrayWatcher<int>(ticks, null!, 1, Address.Zero),
                 Throws.ArgumentNullException.With.Property("ParamName").EqualTo("reader"));
+        }
+    }
+
+    // Disabling a watcher in the tick of a change ends the change right away, because a disabled watcher reports none.
+    [Test]
+    public void Changed_DisabledInTheTickOfAChange_IsFalse()
+    {
+        var memory = Memory(5);
+        ManualTicks ticks = new();
+
+        MemoryWatcher<int> watcher = new(ticks, memory, Address.Zero);
+        _ = watcher.Current;
+
+        ticks.Value++;
+        Write(memory, 9);
+        Assert.That(watcher.Changed, Is.True);
+
+        watcher.Enabled = false;
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(watcher.Changed, Is.False);
+            Assert.That(watcher.Current, Is.EqualTo(9));
         }
     }
 
@@ -507,7 +499,7 @@ public partial class WatcherTests
         BufferMemory memory = new(Address.Zero, bytes, MemoryLayout.X64);
         ManualTicks ticks = new();
 
-        StringWatcher watcher = new(ticks, memory, bytes.Length, StringType.Utf8, Address.Zero);
+        StringWatcher watcher = new(ticks, memory, StringType.Utf8, bytes.Length, Address.Zero);
 
         using (Assert.EnterMultipleScope())
         {
@@ -534,7 +526,7 @@ public partial class WatcherTests
         BufferMemory memory = new(Address.Zero, bytes, MemoryLayout.X64);
         ManualTicks ticks = new();
 
-        StringWatcher watcher = new(ticks, memory, 3, StringType.Auto, Address.Zero);
+        StringWatcher watcher = new(ticks, memory, StringType.Auto, 3, Address.Zero);
 
         Assert.That(watcher.Current, Is.EqualTo("hi"));
 

@@ -30,6 +30,11 @@
     <InternalsVisibleTo Include="$(MSBuildProjectName).Tests" />
   </ItemGroup>
 
+  <!-- Versioning. -->
+  <PropertyGroup>
+    <MinVerDefaultPreReleaseIdentifiers>preview.0</MinVerDefaultPreReleaseIdentifiers>
+  </PropertyGroup>
+
   <!-- Packaging. -->
   <PropertyGroup Condition="Exists('$(_PackageProps)')">
     <IsPackable>true</IsPackable>

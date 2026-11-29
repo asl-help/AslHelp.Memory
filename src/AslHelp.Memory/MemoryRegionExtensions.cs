@@ -6,7 +6,7 @@ namespace AslHelp.Memory;
 /// <summary>
 ///     Provides merges over sequences of <see cref="MemoryRegion"/>.
 /// </summary>
-public static class MemoryRegionExtensions
+internal static class MemoryRegionExtensions
 {
     extension(IEnumerable<MemoryRegion> regions)
     {
@@ -15,7 +15,7 @@ public static class MemoryRegionExtensions
         /// </summary>
         /// <remarks>
         ///     The regions must be in ascending order without overlaps, as
-        ///     <see cref="IMemoryRegionProvider.GetRegions(MemoryRange)"/> returns them. A gap between 2 regions ends a
+        ///     <see cref="IMemoryRegionProvider.GetRegions(MemoryRange)"/> returns them. A gap between two regions ends a
         ///     range. A region without the read and execute rights also ends a range and is left out. An execute-only
         ///     region counts as readable, because a read from another process still gets its bytes.
         /// </remarks>

@@ -7,12 +7,12 @@ namespace AslHelp.Memory.Tests.Watching;
 [TestFixture]
 public class ArrayWatcherTests
 {
-    private static readonly int[] _before = [1, 2];
     private static readonly int[] _after = [1, 7];
+    private static readonly int[] _before = [1, 2];
 
-    // A negative length throws when the watcher is created, not on every tick.
+    // A negative count throws when the watcher is created, not on every tick.
     [Test]
-    public void Constructor_ANegativeLength_Throws()
+    public void Constructor_ANegativeCount_Throws()
     {
         Assert.That(
             () => new ArrayWatcher<int>(new ManualTicks(), Memory(), -1, new Address(0x1000)),
@@ -74,9 +74,9 @@ public class ArrayWatcherTests
         }
     }
 
-    // A value past the length isn't read, because the length belongs to the watcher.
+    // A value past the count isn't read, because the count belongs to the watcher.
     [Test]
-    public void Changed_AValuePastTheLength_IsFalse()
+    public void Changed_AValuePastTheCount_IsFalse()
     {
         var memory = Memory(3, 5, 8, 13);
         ManualTicks ticks = new();
@@ -126,9 +126,75 @@ public class ArrayWatcherTests
         }
     }
 
-    // The format has the element type, the length and the path.
+    // A read with the same elements hands out the array of the read before, so Old and Current are the same array.
     [Test]
-    public void ToString_APath_FormatsTypeLengthAndPath()
+    public void Current_SameContents_KeepsTheSameArray()
+    {
+        ManualTicks ticks = new();
+        ArrayWatcher<int> watcher = new(ticks, Memory(3, 5), 2, Address.Zero);
+
+        int[]? first = watcher.Current;
+        ticks.Value++;
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(watcher.Current, Is.SameAs(first));
+            Assert.That(watcher.Old, Is.SameAs(first));
+        }
+    }
+
+    // A later read never writes into an array the watcher handed out, so the old value keeps its elements.
+    [Test]
+    public void Old_AfterTwoMoreChanges_KeepsItsElements()
+    {
+        ManualTicks ticks = new();
+        var memory = Memory(1, 2);
+        ArrayWatcher<int> watcher = new(ticks, memory, 2, Address.Zero);
+
+        int[]? first = watcher.Current;
+        ticks.Value++;
+        memory.Write(new Address(sizeof(int)), BitConverter.GetBytes(7)).Unwrap();
+        int[]? second = watcher.Current;
+        ticks.Value++;
+        memory.Write(Address.Zero, BitConverter.GetBytes(9)).Unwrap();
+        _ = watcher.Current;
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(first, Is.EqualTo(_before));
+            Assert.That(second, Is.EqualTo(_after));
+            Assert.That(watcher.Old, Is.SameAs(second));
+            Assert.That(watcher.Current, Is.EqualTo([9, 7]));
+        }
+    }
+
+#if NET
+    // A tick with the same elements allocates nothing.
+    [Test]
+    public void Current_SameContents_AllocatesNothing()
+    {
+        ManualTicks ticks = new();
+        ArrayWatcher<Pair> watcher = new(ticks, Memory(3, 5, 8, 13), 2, Address.Zero);
+        _ = watcher.Current;
+        ticks.Value++;
+        _ = watcher.Current;
+
+        long before = GC.GetAllocatedBytesForCurrentThread();
+        for (int i = 0; i < 100; i++)
+        {
+            ticks.Value++;
+            _ = watcher.Current;
+        }
+
+        long allocated = GC.GetAllocatedBytesForCurrentThread() - before;
+
+        Assert.That(allocated, Is.Zero);
+    }
+#endif
+
+    // The format has the element type, the count and the path.
+    [Test]
+    public void ToString_APath_FormatsTypeCountAndPath()
     {
         ArrayWatcher<int> watcher = new(new ManualTicks(), Memory(), 4, new Address(0x1000), 0x10);
 
@@ -145,4 +211,11 @@ public class ArrayWatcherTests
 
         return new(Address.Zero, bytes, MemoryLayout.X64);
     }
+}
+
+// A struct without IEquatable<T>, which the watcher compares by its bytes.
+file readonly struct Pair
+{
+    public readonly int First;
+    public readonly int Second;
 }

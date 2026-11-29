@@ -11,59 +11,59 @@ public class GlobalPointerTests
 {
     private static readonly Address _base = new(0x400000);
 
-    private static readonly MemoryLocator _locator = new(new LocatorRoute("release", new SearchStep(Scan.Create("90 AB"), 2)));
+    private static readonly MemoryLocator _locator = new(new LocatorRoute("release", new ModuleSearchStep(ScanPattern.Parse("90 AB"), 2)));
 
     // The global is located once and the pointer in it is read fresh on each access.
     [Test]
-    public void Read_GlobalRewritten_ReadsTheNewPointer()
+    public void ReadPointer_GlobalRewritten_ReadsTheNewPointer()
     {
         byte[] bytes = Code();
         BufferMemory memory = new(_base, bytes, MemoryLayout.X64);
         GlobalPointer pointer = new(memory, Module(memory), _locator, TimeSpan.Zero);
 
         BinaryPrimitives.WriteUInt64LittleEndian(bytes.AsSpan(0x0A), 0x1000);
-        var first = pointer.Read().Unwrap();
+        var first = pointer.ReadPointer().Unwrap();
         BinaryPrimitives.WriteUInt64LittleEndian(bytes.AsSpan(0x0A), 0x2000);
 
         using (Assert.EnterMultipleScope())
         {
             Assert.That(first, Is.EqualTo(new Address(0x1000)));
-            Assert.That(pointer.Read().Unwrap(), Is.EqualTo(new Address(0x2000)));
+            Assert.That(pointer.ReadPointer().Unwrap(), Is.EqualTo(new Address(0x2000)));
             Assert.That(pointer.Locate().Unwrap(), Is.EqualTo(_base + 0x0A));
         }
     }
 
     // A failed locate doesn't search again before the wait has passed.
     [Test]
-    public void Read_WithinTheWait_DoesNotSearchAgain()
+    public void ReadPointer_WithinTheWait_DoesNotSearchAgain()
     {
         CountingMemory memory = new(new(_base, new byte[0x40], MemoryLayout.X64));
         GlobalPointer pointer = new(memory, Module(memory.Inner), _locator, TimeSpan.FromHours(1));
 
-        _ = pointer.Read();
+        _ = pointer.ReadPointer();
         int reads = memory.Reads;
 
         for (int i = 0; i < 50; i++)
         {
-            _ = pointer.Read();
+            _ = pointer.ReadPointer();
         }
 
         using (Assert.EnterMultipleScope())
         {
-            Assert.That(pointer.Read().IsErr, Is.True);
+            Assert.That(pointer.ReadPointer().IsErr, Is.True);
             Assert.That(memory.Reads, Is.EqualTo(reads));
         }
     }
 
     // A failed locate is tried again once the wait has passed.
     [Test]
-    public void Read_CodeWrittenAfterAFailure_IsFoundOnTheRetry()
+    public void ReadPointer_CodeWrittenAfterAFailure_IsFoundOnTheRetry()
     {
         byte[] bytes = new byte[0x40];
         BufferMemory memory = new(_base, bytes, MemoryLayout.X64);
         GlobalPointer pointer = new(memory, Module(memory), _locator, TimeSpan.Zero);
 
-        var before = pointer.Read();
+        var before = pointer.ReadPointer();
         Code().CopyTo(bytes, 0);
 
         using (Assert.EnterMultipleScope())
@@ -73,17 +73,45 @@ public class GlobalPointerTests
         }
     }
 
+    // A negative wait throws when the pointer is created.
+    [Test]
+    public void Constructor_ANegativeWait_Throws()
+    {
+        BufferMemory memory = new(_base, Code(), MemoryLayout.X64);
+
+        Assert.That(
+            () => new GlobalPointer(memory, Module(memory), _locator, TimeSpan.FromSeconds(-1)),
+            Throws.TypeOf<ArgumentOutOfRangeException>());
+    }
+
+    // The longest wait never searches again after a failure, instead of overflowing the time of the next try.
+    [Test]
+    public void ReadPointer_TheLongestWait_DoesNotSearchAgain()
+    {
+        CountingMemory memory = new(new(_base, new byte[0x40], MemoryLayout.X64));
+        GlobalPointer pointer = new(memory, Module(memory.Inner), _locator, TimeSpan.MaxValue);
+
+        _ = pointer.ReadPointer();
+        int reads = memory.Reads;
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(pointer.ReadPointer().IsErr, Is.True);
+            Assert.That(memory.Reads, Is.EqualTo(reads));
+        }
+    }
+
 #if NET
     // Reading a located global doesn't allocate anything.
     [Test]
-    public void Read_LocatedGlobal_DoesNotAllocate()
+    public void ReadPointer_LocatedGlobal_DoesNotAllocate()
     {
         BufferMemory memory = new(_base, Code(), MemoryLayout.X64);
         GlobalPointer pointer = new(memory, Module(memory), _locator, TimeSpan.Zero);
-        _ = pointer.Read();
+        _ = pointer.ReadPointer();
 
         long before = GC.GetAllocatedBytesForCurrentThread();
-        var value = pointer.Read();
+        var value = pointer.ReadPointer();
         long allocated = GC.GetAllocatedBytesForCurrentThread() - before;
 
         using (Assert.EnterMultipleScope())
@@ -114,9 +142,9 @@ file sealed class CountingMemory(
 {
     public BufferMemory Inner => inner;
 
-    public int Reads { get; private set; }
-
     public MemoryLayout Layout => inner.Layout;
+
+    public int Reads { get; private set; }
 
     public Result Read(Address address, Span<byte> buffer)
     {

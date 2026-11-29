@@ -6,29 +6,25 @@ namespace AslHelp.Memory.Tests;
 [TestFixture]
 public class MemoryLayoutTests
 {
-    // A pointer size of 0 is refused.
-    [Test]
-    public void Constructor_PointerSizeZero_Throws()
+    // A pointer is 4 or 8 bytes, so every other size is refused.
+    [TestCase(0)]
+    [TestCase(2)]
+    [TestCase(3)]
+    [TestCase(9)]
+    public void Constructor_ASizeOtherThan4Or8_Throws(byte pointerSize)
     {
-        Assert.That(() => new MemoryLayout(0, ByteOrder.LittleEndian), Throws.TypeOf<ArgumentOutOfRangeException>());
+        Assert.That(() => new MemoryLayout(pointerSize, ByteOrder.LittleEndian), Throws.TypeOf<ArgumentOutOfRangeException>());
     }
 
-    // A pointer size above 8 is refused.
+    // A big-endian layout keeps its byte order.
     [Test]
-    public void Constructor_PointerSizeNine_Throws()
+    public void Constructor_BigEndian_KeepsTheByteOrder()
     {
-        Assert.That(() => new MemoryLayout(9, ByteOrder.LittleEndian), Throws.TypeOf<ArgumentOutOfRangeException>());
-    }
-
-    // An odd pointer size between 1 and 8 is accepted.
-    [Test]
-    public void Constructor_PointerSizeThree_KeepsIt()
-    {
-        MemoryLayout layout = new(3, ByteOrder.BigEndian);
+        MemoryLayout layout = new(4, ByteOrder.BigEndian);
 
         using (Assert.EnterMultipleScope())
         {
-            Assert.That(layout.PointerSize, Is.EqualTo(3));
+            Assert.That(layout.PointerSize, Is.EqualTo(4));
             Assert.That(layout.ByteOrder, Is.EqualTo(ByteOrder.BigEndian));
         }
     }
@@ -41,7 +37,6 @@ public class MemoryLayoutTests
         {
             Assert.That(MemoryLayout.X86, Is.EqualTo(new MemoryLayout(4, ByteOrder.LittleEndian)));
             Assert.That(MemoryLayout.X64, Is.EqualTo(new MemoryLayout(8, ByteOrder.LittleEndian)));
-            Assert.That(MemoryLayout.BigEndian32, Is.EqualTo(new MemoryLayout(4, ByteOrder.BigEndian)));
         }
     }
 }

@@ -85,23 +85,12 @@ public class DerivedWatcherTests
         }
     }
 
-    // Throw on the watcher over a failed source throws with the error of the source.
-    [Test]
-    public void Current_OverAFailedWatcherUnderThrow_ThrowsWithTheReasonOfTheSource()
-    {
-        ManualTicks ticks = new();
-        CallWatcher source = new(ticks, () => new GoneError());
-        DoubledWatcher watcher = new(ticks, source) { FailAction = FailAction.Throw };
-
-        Assert.That(() => watcher.Current, Throws.InvalidOperationException.With.Message.Contains("The value is gone."));
-    }
-
     // A source that throws sets Error on the watcher over it to an ExceptionError.
     [Test]
     public void Error_OverAWatcherThatThrows_IsTheException()
     {
         ManualTicks ticks = new();
-        CallWatcher source = new(ticks, () => new GoneError()) { FailAction = FailAction.Throw };
+        CallWatcher source = new(ticks, () => throw new InvalidOperationException("The value is gone."));
         DoubledWatcher watcher = new(ticks, source);
 
         using (Assert.EnterMultipleScope())

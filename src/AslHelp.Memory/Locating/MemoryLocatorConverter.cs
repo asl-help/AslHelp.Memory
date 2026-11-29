@@ -6,8 +6,8 @@ using System.Text.Json.Serialization;
 namespace AslHelp.Memory.Locating;
 
 /// <summary>
-///     Provides the JSON form of a <see cref="MemoryLocator"/>: an object whose keys are the route names and whose
-///     values are arrays of steps.
+///     Reads a <see cref="MemoryLocator"/> from JSON: an object whose keys are the route names and whose values are
+///     arrays of steps.
 /// </summary>
 internal sealed class MemoryLocatorConverter : JsonConverter<MemoryLocator>
 {
@@ -25,57 +25,80 @@ internal sealed class MemoryLocatorConverter : JsonConverter<MemoryLocator>
         }
 
         List<LocatorRoute> routes = [];
+        HashSet<string> names = [with(StringComparer.Ordinal)];
 
         while (reader.Read() && reader.TokenType == JsonTokenType.PropertyName)
         {
             string name = reader.GetString()!;
             _ = reader.Read();
 
-            routes.Add(ReadRoute(ref reader, name, options));
+            // Routes are logged by name and an error includes the name of the route that failed, so names are unique.
+            if (!names.Add(name))
+            {
+                throw new JsonException(SR.FormatRouteNameDuplicate(name));
+            }
+
+            routes.Add(ReadRoute(ref reader, name));
         }
 
-        try
+        if (routes.Count == 0)
         {
-            return new MemoryLocator([.. routes]);
+            throw new JsonException(SR.LocatorNeedsRoute);
         }
-        catch (ArgumentException ex)
-        {
-            throw new JsonException(ex.Message, ex);
-        }
+
+        return new MemoryLocator([.. routes]);
     }
 
-    /// <inheritdoc/>
+    /// <summary>
+    ///     Throws, because a locator can't be written to JSON.
+    /// </summary>
+    /// <exception cref="NotSupportedException">
+    ///     Always.
+    /// </exception>
     public override void Write(Utf8JsonWriter writer, MemoryLocator value, JsonSerializerOptions options)
     {
-        ArgumentNullException.ThrowIfNull(writer);
-        ArgumentNullException.ThrowIfNull(value);
-
-        writer.WriteStartObject();
-
-        foreach (var route in value.Routes.Values)
-        {
-            writer.WritePropertyName(route.Name);
-            JsonSerializer.Serialize(writer, route.Steps, options);
-        }
-
-        writer.WriteEndObject();
+        throw new NotSupportedException(SR.LocatorNotWritable);
     }
 
-    private static LocatorRoute ReadRoute(ref Utf8JsonReader reader, string name, JsonSerializerOptions options)
+    private static LocatorRoute ReadRoute(ref Utf8JsonReader reader, string name)
     {
         if (reader.TokenType != JsonTokenType.StartArray)
         {
             throw new JsonException(SR.FormatRouteNotArray(name));
         }
 
+        List<RouteStep> steps = [];
+
+        while (reader.Read() && reader.TokenType != JsonTokenType.EndArray)
+        {
+            var step = ReadStep(ref reader, name);
+
+            // A whole-module search and an export ignore the address before them, so they only run first.
+            if (steps.Count > 0 && step is ModuleSearchStep or ExportStep)
+            {
+                throw new JsonException(SR.FormatRouteStepNotFirst(steps.Count + 1, name));
+            }
+
+            steps.Add(step);
+        }
+
+        if (steps.Count == 0)
+        {
+            throw new JsonException(SR.FormatRouteNeedsStep(name));
+        }
+
+        return new LocatorRoute(name, [.. steps]);
+    }
+
+    private static RouteStep ReadStep(ref Utf8JsonReader reader, string routeName)
+    {
         try
         {
-            var steps = JsonSerializer.Deserialize<RouteStep[]>(ref reader, options);
-            return new LocatorRoute(name, steps!);
+            return RouteStepReader.Read(ref reader);
         }
-        catch (Exception ex) when (ex is JsonException or ArgumentException)
+        catch (JsonException ex)
         {
-            throw new JsonException(SR.FormatRouteInvalid(name, ex.Message), ex);
+            throw new JsonException(SR.FormatRouteInvalid(routeName, ex.Message), ex);
         }
     }
 }

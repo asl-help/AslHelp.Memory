@@ -1,4 +1,3 @@
-using AslHelp.Memory.Patching;
 using AslHelp.Memory.Pe;
 
 using NUnit.Framework;
@@ -7,23 +6,21 @@ using System.Diagnostics;
 using System.IO;
 using System.Reflection;
 using System.Runtime.Versioning;
-using System.Threading;
 
 namespace AslHelp.Memory.Remote.Tests;
 
 /// <summary>
-///     Represents the fixture exe running as a child, opened for reading and patching.
+///     Represents the fixture exe running as a child, opened for reading and writing.
 /// </summary>
 /// <remarks>
-///     The child calls its exported <c>Tick</c> every 1 ms until its stdin closes, so a patch on <c>Tick</c> counts
-///     calls from real compiled code. The child ends with the test host, so a host that dies while the child is
-///     suspended leaves no process behind to lock the published exe.
+///     The child exports <c>Tick</c> and runs until its stdin closes. It ends with the test host, so a host that dies
+///     leaves no process behind to lock the published exe.
 /// </remarks>
 [SupportedOSPlatform("windows")]
 internal sealed class FixtureChild : IDisposable
 {
-    private const string ExeKey = "FixtureExe";
     private const string Exe32Key = "FixtureExe32";
+    private const string ExeKey = "FixtureExe";
 
     private FixtureChild(
         Process process,
@@ -36,14 +33,14 @@ internal sealed class FixtureChild : IDisposable
     }
 
     /// <summary>
-    ///     Gets the running child.
-    /// </summary>
-    public Process Process { get; }
-
-    /// <summary>
     ///     Gets the child's memory.
     /// </summary>
     public RemoteProcessMemory Memory { get; }
+
+    /// <summary>
+    ///     Gets the running child.
+    /// </summary>
+    public Process Process { get; }
 
     /// <summary>
     ///     Gets the address the child's <c>Tick</c> export begins at.
@@ -55,7 +52,7 @@ internal sealed class FixtureChild : IDisposable
     /// </summary>
     /// <remarks>
     ///     Ends the calling test as inconclusive when the exe is missing or the host is 32-bit, because a 32-bit host
-    ///     can't read the thread context of the 64-bit child.
+    ///     can't list the modules of the 64-bit child.
     /// </remarks>
     /// <returns>
     ///     The running child.
@@ -88,6 +85,15 @@ internal sealed class FixtureChild : IDisposable
         return Start(ExePath(Exe32Key));
     }
 
+    /// <summary>
+    ///     Closes the child's stdin so it exits. Kills it when it is still alive after 2 s.
+    /// </summary>
+    public void Dispose()
+    {
+        Memory.Dispose();
+        Stop(Process);
+    }
+
     private static FixtureChild Start(string path)
     {
         Assume.That(File.Exists(path), Is.True, $"The fixture is not published at {path}.");
@@ -113,7 +119,7 @@ internal sealed class FixtureChild : IDisposable
             HostJob.Add(process);
 #endif
 
-            // Waits for the handshake, so the runtime is up and the main thread already loops through Tick.
+            // Waits for the handshake, so the runtime is up and the modules are loaded.
             string? line;
 
             do
@@ -129,10 +135,10 @@ internal sealed class FixtureChild : IDisposable
                 throw new InvalidOperationException($"The fixture at {path} exited with code {process.ExitCode} before it was ready.");
             }
 
-            memory = new RemoteProcessMemory(process);
+            memory = RemoteProcessMemory.Open(process).Unwrap();
 
             var module = memory.GetModule(Path.GetFileName(path)).Unwrap();
-            var tick = memory.GetExport(module, "Tick").Unwrap();
+            var tick = memory.FindExport(module, "Tick").Unwrap();
 
             var child = new FixtureChild(process, memory, tick);
             memory = null;
@@ -149,52 +155,6 @@ internal sealed class FixtureChild : IDisposable
                 Stop(process);
             }
         }
-    }
-
-    /// <summary>
-    ///     Opens a new patch writer on the child.
-    /// </summary>
-    /// <returns>
-    ///     The writer.
-    /// </returns>
-    public RemotePatchWriter NewWriter()
-    {
-        return new(Memory);
-    }
-
-    /// <summary>
-    ///     Waits until <paramref name="patch"/> has counted more than <paramref name="above"/> calls.
-    /// </summary>
-    /// <param name="patch">The patch to read the count of.</param>
-    /// <param name="above">The count to wait past.</param>
-    /// <param name="timeout">How long to wait.</param>
-    /// <returns>
-    ///     Whether the count rose past <paramref name="above"/> in time.
-    /// </returns>
-    public bool WaitForCount(CodePatch patch, ulong above, TimeSpan timeout)
-    {
-        var watch = Stopwatch.StartNew();
-
-        while (watch.Elapsed < timeout)
-        {
-            if (patch.ReadCount(Memory).TryUnwrap(out ulong count) && count > above)
-            {
-                return true;
-            }
-
-            Thread.Sleep(10);
-        }
-
-        return false;
-    }
-
-    /// <summary>
-    ///     Closes the child's stdin so it exits. Kills it when it is still alive after 2 s.
-    /// </summary>
-    public void Dispose()
-    {
-        Memory.Dispose();
-        Stop(Process);
     }
 
     private static string ExePath(string key)

@@ -67,25 +67,17 @@ public class AddressTests
         Assert.That(Address.Zero.Value, Is.Zero);
     }
 
-    // An address converts to and from its ulong value.
-    [Test]
-    public void ExplicitConversion_AUlong_RoundTrips()
-    {
-        var address = (Address)0x1234UL;
-
-        Assert.That((ulong)address, Is.EqualTo(0x1234UL));
-    }
-
     // An address converts to and from a nint.
     [Test]
     public void ExplicitConversion_ANint_RoundTrips()
     {
-        var address = (Address)(nint)0x1234;
+        nint value = 0x1234;
+        var address = (Address)value;
 
         using (Assert.EnterMultipleScope())
         {
             Assert.That(address, Is.EqualTo(new Address(0x1234)));
-            Assert.That((nint)address, Is.EqualTo((nint)0x1234));
+            Assert.That((nint)address, Is.EqualTo(value));
         }
     }
 
@@ -134,7 +126,35 @@ public class AddressTests
         Assert.That(() => (nint)address, Throws.TypeOf<OverflowException>());
     }
 
-    // The distance between 2 addresses is a signed number of bytes.
+    // An address that fits the host's pointer converts with its bits.
+    [Test]
+    public void TryToHostPointer_AnAddressThatFits_ReturnsItsBits()
+    {
+        Address address = new(_hostMaxValue);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(address.TryToHostPointer(out nint pointer), Is.True);
+            Assert.That(pointer, Is.EqualTo((nint)(-1)));
+        }
+    }
+
+    // An address past the 32-bit range doesn't fit the pointer of a 32-bit host and gives zero.
+    [Test]
+    public void TryToHostPointer_AnAddressWiderThanThePointer_ReturnsFalse()
+    {
+        Assume.That(IntPtr.Size, Is.EqualTo(4));
+
+        Address address = new(0x1_0000_0000);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(address.TryToHostPointer(out nint pointer), Is.False);
+            Assert.That(pointer, Is.EqualTo(IntPtr.Zero));
+        }
+    }
+
+    // The distance between two addresses is a signed number of bytes.
     [Test]
     public void Subtract_AnotherAddress_GivesTheDistance()
     {
@@ -153,39 +173,6 @@ public class AddressTests
         {
             Assert.That(new Address(0xABCD).ToString("X8", null), Is.EqualTo("0000ABCD"));
             Assert.That($"{new Address(0xABCD)}", Is.EqualTo("0xABCD"));
-        }
-    }
-
-    // An address parses from 0x hex in either case or from a decimal number.
-    [TestCase("0x7FF6A000", 0x7FF6A000UL)]
-    [TestCase("0X1f", 0x1FUL)]
-    [TestCase("4096", 4096UL)]
-    public void Parse_AnAddress_ReturnsIt(string text, ulong expected)
-    {
-        Assert.That(Address.Parse(text), Is.EqualTo(new Address(expected)));
-    }
-
-    // Text that isn't an address fails to parse.
-    [TestCase("")]
-    [TestCase("0x")]
-    [TestCase("1F")]
-    [TestCase("-1")]
-    public void TryParse_TextThatIsNoAddress_ReturnsFalse(string text)
-    {
-        Assert.That(Address.TryParse(text, out _), Is.False);
-    }
-
-    // The non-generic comparison orders addresses like the generic one and refuses other types.
-    [Test]
-    public void CompareTo_AnObject_OrdersAddressesAndRefusesOthers()
-    {
-        IComparable address = new Address(0x10);
-
-        using (Assert.EnterMultipleScope())
-        {
-            Assert.That(address.CompareTo(new Address(0x20)), Is.Negative);
-            Assert.That(address.CompareTo(null), Is.Positive);
-            Assert.That(() => address.CompareTo(0x20UL), Throws.ArgumentException);
         }
     }
 }

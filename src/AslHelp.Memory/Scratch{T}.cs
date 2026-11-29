@@ -4,8 +4,8 @@ using System.Buffers;
 namespace AslHelp.Memory;
 
 /// <summary>
-///     Represents scratch space of an exact length, taken from the caller's stack when it fits and from the shared pool
-///     otherwise.
+///     Represents scratch space of an exact element count, taken from the caller's stack when it fits and from the
+///     shared pool otherwise.
 /// </summary>
 /// <typeparam name="T">The type of the elements.</typeparam>
 internal readonly ref struct Scratch<T>
@@ -15,19 +15,19 @@ internal readonly ref struct Scratch<T>
     /// <summary>
     ///     Initializes a new instance of the <see cref="Scratch{T}"/> struct.
     /// </summary>
-    /// <param name="stack">The stack space to use when <paramref name="length"/> fits in it.</param>
-    /// <param name="length">The number of elements the scratch space spans.</param>
-    public Scratch(Span<T> stack, int length)
+    /// <param name="stack">The stack space to use when <paramref name="count"/> elements fit in it.</param>
+    /// <param name="count">The number of elements the scratch space spans.</param>
+    public Scratch(Span<T> stack, int count)
     {
-        if (length <= stack.Length)
+        if (count <= stack.Length)
         {
             _rented = null;
-            Buffer = stack[..length];
+            Buffer = stack[..count];
         }
         else
         {
-            _rented = ArrayPool<T>.Shared.Rent(length);
-            Buffer = _rented.AsSpan(0, length);
+            _rented = ArrayPool<T>.Shared.Rent(count);
+            Buffer = _rented.AsSpan(0, count);
         }
     }
 

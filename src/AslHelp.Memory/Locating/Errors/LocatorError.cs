@@ -1,3 +1,6 @@
+using AslHelp.Memory.Scanning;
+using System.Collections.Generic;
+
 namespace AslHelp.Memory.Locating.Errors;
 
 /// <summary>
@@ -14,69 +17,50 @@ internal sealed record LocatorError : ResultError
     public override string Message { get; }
 
     /// <summary>
-    ///     Creates the error for a step that reached nothing.
+    ///     Creates the error for a whole-module search whose matches reach different addresses.
     /// </summary>
-    /// <param name="number">The number of the step, counted from 1.</param>
-    /// <param name="step">The step.</param>
-    /// <param name="reason">The error of the step.</param>
-    /// <returns>
-    ///     The error.
-    /// </returns>
-    public static LocatorError StepFailed(int number, RouteStep step, ResultError reason)
-    {
-        return new(SR.FormatLocatorStepFailed(number, step, reason.Message));
-    }
-
-    /// <summary>
-    ///     Creates the error for a route whose steps reached more than 1 address.
-    /// </summary>
-    /// <param name="first">The first address.</param>
-    /// <param name="other">An address that differs from it.</param>
-    /// <returns>
-    ///     The error.
-    /// </returns>
     public static LocatorError Ambiguous(Address first, Address other)
     {
         return new(SR.FormatLocatorAmbiguous(first, other));
     }
 
     /// <summary>
-    ///     Creates the error for a locator whose routes all failed.
+    ///     Creates the error for a locator whose routes all failed, from each route's failure.
     /// </summary>
-    /// <param name="failures">Each route's name with its error.</param>
-    /// <returns>
-    ///     The error.
-    /// </returns>
-    public static LocatorError NoRouteLocated(string failures)
+    public static LocatorError NoRouteLocated(IEnumerable<string> failures)
     {
-        return new(SR.FormatLocatorNoRouteLocated(failures));
+        return new(SR.FormatLocatorNoRouteLocated(string.Join(" ", failures)));
     }
 
     /// <summary>
-    ///     Creates the error for a pattern that isn't in a window.
+    ///     Creates the error for a pattern that isn't in the window before an address.
     /// </summary>
-    /// <param name="step">The step that searched.</param>
-    /// <param name="anchor">The address the window starts or ends at.</param>
-    /// <returns>
-    ///     The error.
-    /// </returns>
-    public static LocatorError NotFoundNear(SearchStep step, Address anchor)
+    public static LocatorError NotFoundBefore(ScanPattern pattern, int within, Address anchor)
     {
-        return new(step.Scan.Kind == Scanning.ScanStepKind.Backward
-            ? SR.FormatLocatorNotFoundBefore(step.Scan.Pattern, step.Scan.WindowSize, anchor)
-            : SR.FormatLocatorNotFoundFrom(step.Scan.Pattern, step.Scan.WindowSize, anchor));
+        return new(SR.FormatLocatorNotFoundBefore(pattern, within, anchor));
+    }
+
+    /// <summary>
+    ///     Creates the error for a pattern that isn't in the window from an address.
+    /// </summary>
+    public static LocatorError NotFoundFrom(ScanPattern pattern, int within, Address anchor)
+    {
+        return new(SR.FormatLocatorNotFoundFrom(pattern, within, anchor));
     }
 
     /// <summary>
     ///     Creates the error for a pattern that isn't in a module.
     /// </summary>
-    /// <param name="step">The step that searched.</param>
-    /// <param name="module">The module that was searched.</param>
-    /// <returns>
-    ///     The error.
-    /// </returns>
-    public static LocatorError NotFoundInModule(SearchStep step, MemoryModule module)
+    public static LocatorError NotFoundInModule(ScanPattern pattern, MemoryModule module)
     {
-        return new(SR.FormatLocatorNotFoundInModule(step.Scan.Pattern, module.Name));
+        return new(SR.FormatLocatorNotFoundInModule(pattern, module.Name));
+    }
+
+    /// <summary>
+    ///     Creates the error for the step of a route that didn't reach an address.
+    /// </summary>
+    public static LocatorError StepFailed(int number, ResultError reason)
+    {
+        return new(SR.FormatLocatorStepFailed(number, reason.Message));
     }
 }

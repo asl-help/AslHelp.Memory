@@ -6,6 +6,62 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/2.0.0/),
 
 ## [Unreleased]
 
+### Added
+- `Address.TryToHostPointer` for converting an address to a `nint` without the `OverflowException` of the cast.
+- `UnreadableError` and `UnwritableError` in `AslHelp.Memory.Errors`, the errors of a failed read or write, with the error the memory gave as `Reason`. `RemoteProcessMemory` returns them too, with the system message as the reason when Windows gives one.
+- `ReadRelativeAddress` and `ReadDisplacementAddress` for reading the address that the operand of an instruction references, such as at a scan match.
+
+### Changed
+- **Breaking:** AslHelp.Memory depends on AslHelp.Results and AslHelp.Logging 0.1.0-preview.1, two of the packages AslHelp.Shared was split into, instead of AslHelp.Shared 0.1.0-alpha.2. It references System.Text.Json and System.Memory directly.
+- A number in a route document is a 32-bit integer, written as a JSON number without a fraction or an exponent, or as a `0x` or `-0x` hex string, so a hex number can be negative, as in `"-0x10"`.
+- **Breaking:** `IMemoryModuleProvider.GetMainModule()` -> the `MainModule` property. `RemoteProcessMemory` keeps the module once it found it and lists the modules again after a failure.
+- **Breaking:** the `RemoteProcessMemory` constructor -> `RemoteProcessMemory.Open(process, logger)`, which returns a `Result<RemoteProcessMemory>` instead of throwing `Win32Exception` when Windows refuses the process.
+- **Breaking:** `MemoryLayout` is a class and only takes a pointer size of 4 or 8 bytes, so a pointer read doesn't have to check the size.
+- **Breaking:** `ReadString(address, length, type)` -> `ReadFixedString(address, type, length)`. `ReadString(address, type, maxLength)` still reads up to the terminator.
+- `ReadString` up to a terminator reads up to each page border. After a failed read it goes on unit by unit, so an unreadable address costs 2 reads.
+- **Breaking:** `new StringWatcher(ticks, reader, length, type, address, offsets)` -> `new StringWatcher(ticks, reader, type, length, address, offsets)`.
+- `StringWatcher` throws `ArgumentOutOfRangeException` for an undefined `StringType` or a length above `int.MaxValue` / 2 when it's created, instead of on each read.
+- **Breaking:** the `length` parameter of `ArrayWatcher<T>` -> `count`.
+- **Breaking:** the `Watcher<T>` constructor only takes the tick counter. A derived watcher compares 2 reads with the default comparer.
+- `MemoryWatcher<T>` and `ArrayWatcher<T>` compare a struct without `IEquatable<T>` by its bytes, so a tick doesn't box it.
+- `ArrayWatcher<T>` and `StringWatcher` keep the array or string of the read before when the value didn't change, so the tick allocates nothing.
+- **Breaking:** `MergeReadable` is internal.
+- A failed read, write or listing of `RemoteProcessMemory` writes the system message after a colon, as in `Couldn't read 4 bytes at 0x10: Access is denied.` Its log lines read `label: value`, as in `read failed: <error>`.
+- After Windows refuses `RemoteProcessMemory` a handle with the rights to write, each later write returns that refusal without asking again.
+- The log lines of `MemoryLocator.Locate` read `label: value`, as in `route located: release: 0x400008`.
+- **Breaking:** `Scan` -> `MemoryScan`, so it doesn't clash with a member named `Scan`.
+- **Breaking:** `GetExport` -> `FindExport`.
+- **Breaking:** `GlobalPointer.Read` -> `ReadPointer`.
+- **Breaking:** writing a `MemoryLocator` to JSON throws `NotSupportedException`. A locator only reads from JSON.
+- A failed route step gives its number and its reason, as in `Step 1 failed. '90' isn't in 'game.exe'.`, instead of a description of the step.
+- A search of the whole module, a `forward` or `backward` window and `MemoryScan.ScanRegions` read in chunks and skip only the pages of a chunk that can't be read.
+- **Breaking:** `within` in a route document takes at most 16 MiB.
+- `FindExport` reads the export directory once, so a missing export costs no read for each name.
+- `FindExport` fails for a function outside the module.
+- `GlobalPointer` throws `ArgumentOutOfRangeException` for a negative `retryAfter`. `TimeSpan.MaxValue` never locates again.
+- **Breaking:** `Deref` takes its offsets as a `params ReadOnlySpan<long>` instead of a `params long[]`, so a call with literal offsets doesn't allocate an array.
+- The errors for a value of the wrong kind in a route document say what the value has to be, as in `'export' has to be a string.`
+- **Breaking:** `MemoryReaderExtensions.DefaultMaxChars` -> `DefaultMaxLength`, because it counts units like the `maxLength` it's the default of, which are bytes for UTF-8.
+
+### Removed
+- **Breaking:** everything in `AslHelp.Memory.Patching`, with `RemotePatchWriter` and `RemoteThreadSuspension` in `AslHelp.Memory.Remote`.
+- **Breaking:** `FailAction.Throw`. A watcher keeps a failed read in `Error` under `Clear` and `KeepOld`.
+- **Breaking:** `MemoryLayout.BigEndian32`, `MinPointerSize` and `MaxPointerSize`. `new MemoryLayout(4, ByteOrder.BigEndian)` makes the big-endian layout.
+- **Breaking:** `Address.Parse`, `Address.TryParse`, the explicit conversions between `Address` and `ulong` and the non-generic `IComparable` on `Address`. `new Address(value)` and `Value` convert the number.
+- **Breaking:** `MemoryModule.GetFileHash`, `MemoryModule.GetFileVersion` and `ModuleFileVersion`. A module has its name, path and range, so a caller hashes or reads the module file the way it needs.
+- **Breaking:** `ScanStep`, `ScanWindow`, `Scan.Create`, `ScanStep.WithResolver` and the scan overloads that take `ScanStep`s. A caller scans for a pattern with `MemoryScan.ScanRegions`.
+- **Breaking:** `AddressResolver` with `FromRelative`, `FromDisplacement` and `FromOffset`. `ReadRelativeAddress` and `ReadDisplacementAddress` read the address at a match.
+- **Breaking:** `Scan.ScanRange`, `Scan.ScanRanges`, `Scan.ScanRegions` without a range and `Scan.ChunkSize`.
+- **Breaking:** `LocatorRoute`, `RouteStep`, `ExportStep`, `SearchStep`, `ReadStep`, `OffsetStep`, `ReadKind`, `MemoryLocator.Routes`, the `MemoryLocator` constructor and `MemoryLocator.ToString`. A locator comes from JSON, which still has every step.
+- **Breaking:** `GetDataDirectory`, `PeDirectory` and `PeDataDirectory`.
+
+### Fixed
+- `RemoteProcessMemory.GetModules` lists only the 32-bit modules of a 32-bit process on 64-bit Windows, each once, so `GetModule("ntdll.dll")` finds the 32-bit ntdll instead of the 64-bit one.
+- `FindExport` returns an error instead of throwing `OverflowException` when the `e_lfanew` of a module is above 0x7FFFFFFF.
+- `Deref` on a layout with 4-byte pointers wraps an address that an offset leads below 0 or past 4 GB, as the target computes it.
+- A watcher that is disabled in the tick of a change reports no change right away, instead of from the next tick on.
+- A route document fails when a step has a key twice or a `read` has a `size` below 4, instead of taking the last key or a size that no instruction has.
+
 ## [0.1.0-alpha.2] - 2026-11-21
 
 ### Added

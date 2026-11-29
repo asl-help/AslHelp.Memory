@@ -1,6 +1,8 @@
 using AslHelp.Memory.Locating;
-using AslHelp.Memory.Scanning;
+using AslHelp.Memory.Tests.Pe;
 using NUnit.Framework;
+using System;
+using System.Buffers.Binary;
 using System.Text.Json;
 
 namespace AslHelp.Memory.Tests.Locating;
@@ -21,103 +23,139 @@ public class LocatorJsonTests
         }
         """;
 
-    private const string MonoDomain = """
-        {
-          "2021.3 release": [
-            { "export": "mono_assembly_foreach" },
-            { "forward": "48 8B 0D", "within": "0x100", "offset": "0x3" },
-            { "read": "global" }
-          ],
-          "2021.3 master": [
-            { "read": "pointer", "offset": "0x8" },
-            { "offset": "0x10" }
-          ]
-        }
-        """;
+    private static readonly Address _base = new(0x400000);
 
     private static readonly JsonSerializerOptions _options = new() { ReadCommentHandling = JsonCommentHandling.Skip };
 
-    // The readme's example reads into 1 route with a whole-module search and a global read.
+    // The readme's example joins the pieces of its signature and reads the global the instruction references.
     [Test]
-    public void Deserialize_ReadmeExample_ReadsTheSteps()
+    public void Deserialize_ReadmeExample_LocatesTheGlobal()
     {
-        var locator = Parse(SceneManager);
+        var memory = Memory(0x10, [0x48, 0x8B, 0x05, 0x20, 0x00, 0x00, 0x00, 0x8B, 0x40, 0x18, 0xC3]);
 
+        Assert.That(Locate(SceneManager, memory).Unwrap(), Is.EqualTo(_base + 0x17 + 0x20));
+    }
+
+    // The routes are tried in the order of the document, and a failure names each of them.
+    [Test]
+    public void Deserialize_SeveralRoutes_TriesEachInOrder()
+    {
+        var memory = Memory(0x10, [0x91]);
+
+        var located = Locate("""{ "2021.3 release": [ { "forward": "90" } ], "2021.3 master": [ { "forward": "92" } ] }""", memory);
+
+        Assert.That(located.Error!.Message, Does.Contain("'2021.3 release': Step 1").And.Contain("'2021.3 master': Step 1"));
+    }
+
+    // A JSON number reads the same as a hex string, which can be negative.
+    [TestCase("""{ "a": [ { "offset": 16 } ] }""")]
+    [TestCase("""{ "a": [ { "offset": "0x10" } ] }""")]
+    [TestCase("""{ "a": [ { "offset": "0x20" }, { "offset": "-0x10" } ] }""")]
+    public void Deserialize_DecimalOrHexOffset_ReadsTheSame(string json)
+    {
+        var memory = Memory(0x00, []);
+
+        Assert.That(Locate(json, memory).Unwrap(), Is.EqualTo(_base + 0x10));
+    }
+
+    // A number reaches both ends of a 32-bit integer, as a JSON number and as a hex string in either case.
+    [TestCase("2147483647")]
+    [TestCase("-2147483648")]
+    [TestCase("\"0x7fffffff\"")]
+    [TestCase("\"-0x80000000\"")]
+    public void Deserialize_AnOffsetAtTheEndOfTheRange_Reads(string offset)
+    {
+        Assert.That(() => Parse($$"""{ "a": [ { "offset": {{offset}} } ] }"""), Throws.Nothing);
+    }
+
+    // Decimal text in a string, a fraction and an exponent fail, and so does a value past a 32-bit integer.
+    [TestCase("\"16\"", "has to be a number or a '0x' or '-0x' hex string")]
+    [TestCase("\"-16\"", "has to be a number or a '0x' or '-0x' hex string")]
+    [TestCase("\"1.6e1\"", "has to be a number or a '0x' or '-0x' hex string")]
+    [TestCase("\"0X10\"", "has to be a number or a '0x' or '-0x' hex string")]
+    [TestCase("\" 0x10\"", "has to be a number or a '0x' or '-0x' hex string")]
+    [TestCase("\"0x\"", "has to be a number or a '0x' or '-0x' hex string")]
+    [TestCase("\"0x-10\"", "has to be a number or a '0x' or '-0x' hex string")]
+    [TestCase("true", "has to be a number or a '0x' or '-0x' hex string")]
+    [TestCase("16.0", "has to be written without a fraction or an exponent")]
+    [TestCase("1.6e1", "has to be written without a fraction or an exponent")]
+    [TestCase("2147483648", "doesn't fit a 32-bit integer")]
+    [TestCase("\"0xFFFFFFFF\"", "doesn't fit a 32-bit integer")]
+    [TestCase("\"-0x80000001\"", "doesn't fit a 32-bit integer")]
+    public void Deserialize_AnOffsetInAnotherForm_Throws(string offset, string message)
+    {
         Assert.That(
-            locator.Routes["SceneManager_Get_Custom_PropSceneCount"].Steps,
-            Is.EqualTo(new RouteStep[]
-            {
-                new SearchStep(Scan.Create("48 8B 05 ?? ?? ?? ?? 8B 40 18 C3"), 3),
-                new ReadStep(ReadKind.Global),
-            }));
+            () => Parse($$"""{ "a": [ { "offset": {{offset}} } ] }"""),
+            Throws.InstanceOf<JsonException>().With.Message.Contains($"'offset' {message}"));
     }
 
-    // Every route of the document can be looked up by its name.
+    // A forward step with a window takes the first match in the window and adds its offset.
     [Test]
-    public void Deserialize_SeveralRoutes_FindsEachByName()
+    public void Deserialize_ForwardWithin_SearchesTheWindow()
     {
-        var locator = Parse(MonoDomain);
+        var memory = Memory(0x08, [0x90]);
+        memory.Write(_base + 0x20, [0x90]).Unwrap();
 
-        Assert.That(locator.Routes.Keys, Is.EquivalentTo(["2021.3 release", "2021.3 master"]));
+        var located = Locate("""{ "a": [ { "offset": 4 }, { "forward": "90", "within": "0x30", "offset": 1 } ] }""", memory);
+
+        Assert.That(located.Unwrap(), Is.EqualTo(_base + 0x09));
     }
 
-    // Each step kind reads with its settings.
+    // A backward step with a window takes the last match in the window.
     [Test]
-    public void Deserialize_EachStepKind_ReadsItsSettings()
+    public void Deserialize_BackwardWithin_SearchesTheWindowBehind()
     {
-        var locator = Parse(MonoDomain);
+        var memory = Memory(0x08, [0x90]);
+        memory.Write(_base + 0x20, [0x90]).Unwrap();
 
-        using (Assert.EnterMultipleScope())
-        {
-            Assert.That(
-                locator.Routes["2021.3 release"].Steps,
-                Is.EqualTo(new RouteStep[]
-                {
-                    new ExportStep("mono_assembly_foreach"),
-                    new SearchStep(ScanWindow.Forward(0x100).Create("48 8B 0D"), 3),
-                    new ReadStep(ReadKind.Global),
-                }));
-            Assert.That(
-                locator.Routes["2021.3 master"].Steps,
-                Is.EqualTo(new RouteStep[] { new ReadStep(ReadKind.Pointer, Offset: 8), new OffsetStep(0x10) }));
-        }
+        var located = Locate("""{ "a": [ { "offset": "0x30" }, { "backward": "90", "within": "0x30" } ] }""", memory);
+
+        Assert.That(located.Unwrap(), Is.EqualTo(_base + 0x20));
     }
 
-    // Writing and reading again gives the same routes.
-    [TestCase(SceneManager)]
-    [TestCase(MonoDomain)]
-    public void Serialize_ReferenceExample_RoundTrips(string json)
-    {
-        var locator = Parse(json);
-        var again = Parse(JsonSerializer.Serialize(locator, _options));
-
-        Assert.That(again.Routes.Keys, Is.EquivalentTo(locator.Routes.Keys));
-        foreach (var route in locator.Routes.Values)
-        {
-            Assert.That(again.Routes[route.Name].Steps, Is.EqualTo(route.Steps));
-        }
-    }
-
-    // A step writes its numbers as hex, a negative one as a JSON number and a default size not at all.
+    // A backward step without a window searches the whole module.
     [Test]
-    public void Serialize_Steps_WritesTheShortForm()
+    public void Deserialize_BackwardWithoutWithin_SearchesTheModule()
     {
-        MemoryLocator locator = new(new LocatorRoute(
-            "release",
-            new SearchStep(ScanWindow.Backward(0x40).Create("48 8b ?5"), -2),
-            new ReadStep(ReadKind.Displacement, Size: 5),
-            new ReadStep(ReadKind.Global)));
+        var memory = Memory(0x08, [0x90]);
 
-        Assert.That(
-            JsonSerializer.Serialize(locator),
-            Is.EqualTo("""{"release":[{"backward":"48 8B ?5","within":"0x40","offset":-2},{"read":"displacement","size":"0x5"},{"read":"global"}]}"""));
+        Assert.That(Locate("""{ "a": [ { "backward": "90" } ] }""", memory).Unwrap(), Is.EqualTo(_base + 0x08));
     }
 
-    // A decimal number reads the same as hex.
+    // A displacement read counts from the end of an instruction of the given size.
     [Test]
-    public void Deserialize_DecimalOffset_ReadsTheSameAsHex()
+    public void Deserialize_DisplacementReadWithASize_CountsFromTheInstructionEnd()
     {
-        Assert.That(Parse("""{ "a": [ { "offset": 16 } ] }""").Routes["a"].Steps[0], Is.EqualTo(new OffsetStep(0x10)));
+        var memory = Memory(0x20, [0xE8, 0x10, 0x00, 0x00, 0x00]);
+
+        var located = Locate("""{ "a": [ { "forward": "E8", "offset": 1 }, { "read": "displacement", "size": 5 } ] }""", memory);
+
+        Assert.That(located.Unwrap(), Is.EqualTo(_base + 0x21 + 5 + 0x10));
+    }
+
+    // A pointer read takes a negative offset as a JSON number.
+    [Test]
+    public void Deserialize_PointerReadWithANegativeOffset_MovesBack()
+    {
+        byte[] pointer = new byte[8];
+        BinaryPrimitives.WriteUInt64LittleEndian(pointer, 0xDEAD0);
+        var memory = Memory(0x10, pointer);
+
+        var located = Locate("""{ "a": [ { "offset": "0x10" }, { "read": "pointer", "offset": -16 } ] }""", memory);
+
+        Assert.That(located.Unwrap(), Is.EqualTo(new Address(0xDEAC0)));
+    }
+
+    // An export step finds the export and adds its offset.
+    [Test]
+    public void Deserialize_ExportStep_FindsTheExport()
+    {
+        var image = PeImage.Create(true, ["Alpha", "Beta"]);
+        BufferMemory memory = new(_base, image.Bytes, MemoryLayout.X64);
+
+        var located = Locate("""{ "a": [ { "export": "Beta", "offset": 2 } ] }""", memory);
+
+        Assert.That(located.Unwrap(), Is.EqualTo(_base + image.GetFunctionRva("Beta") + 2));
     }
 
     // The error of an invalid step includes the name of its route.
@@ -129,11 +167,12 @@ public class LocatorJsonTests
             Throws.InstanceOf<JsonException>().With.Message.Contains("The route 'release' is invalid.").And.Message.Contains("'jump'"));
     }
 
-    // Each malformed step fails with its own message.
+    // Each malformed document fails with its own message.
     [TestCase("""[ { "forward": "48 8B 0D" } ]""", "named routes")]
     [TestCase("""{ "a": [] }""", "at least 1 step")]
     [TestCase("""{}""", "at least 1 route")]
-    [TestCase("""{ "a": "48" }""", "array of steps")]
+    [TestCase("""{ "a": "48" }""", "The route 'a' has to be an array of steps")]
+    [TestCase("""{ "a": [ { "offset": 0 } ], "a": [ { "offset": 1 } ] }""", "2 routes are named 'a'")]
     [TestCase("""{ "a": [ { "export": "x", "read": "pointer" } ] }""", "2 steps")]
     [TestCase("""{ "a": [ { "within": "0x40" } ] }""", "needs 1 key")]
     [TestCase("""{ "a": [ { "read": "pointer", "size": 8 } ] }""", "Only 'global' and 'displacement'")]
@@ -142,16 +181,50 @@ public class LocatorJsonTests
     [TestCase("""{ "a": [ { "forward": "48 8B 0", "within": 64 } ] }""", "isn't a signature")]
     [TestCase("""{ "a": [ { "forward": [], "within": 64 } ] }""", "empty array")]
     [TestCase("""{ "a": [ { "forward": "48", "within": 0 } ] }""", "positive size")]
+    [TestCase("""{ "a": [ { "forward": "48", "within": "0x7FFFFFFF" } ] }""", "at most 16777216 bytes")]
     [TestCase("""{ "a": [ { "export": "x", "within": 64 } ] }""", "doesn't take 'within'")]
-    [TestCase("""{ "a": [ { "read": "pointer" }, { "export": "x" } ] }""", "has to be the first step")]
+    [TestCase("""{ "a": [ { "offset": 1, "offset": 2 } ] }""", "The step has 'offset' twice")]
+    [TestCase("""{ "a": [ { "forward": "90", "forward": "91" } ] }""", "The step has 'forward' twice")]
+    [TestCase("""{ "a": [ { "forward": "48", "within": 4, "within": 8 } ] }""", "The step has 'within' twice")]
+    [TestCase("""{ "a": [ { "read": "global", "size": -5 } ] }""", "Write at least 4")]
+    [TestCase("""{ "a": [ { "read": "displacement", "size": 3 } ] }""", "Write at least 4")]
+    [TestCase("""{ "a": [ { "offset": "10h" } ] }""", "'offset' has to be a number or a '0x' or '-0x' hex string")]
+    [TestCase("""{ "a": [ { "offset": "0x80000000" } ] }""", "'offset' doesn't fit a 32-bit integer")]
+    [TestCase("""{ "a": [ "48" ] }""", "A step has to be an object")]
+    [TestCase("""{ "a": [ { "export": 5 } ] }""", "'export' has to be a string")]
+    [TestCase("""{ "a": [ { "forward": 5 } ] }""", "'forward' has to be a signature string")]
+    [TestCase("42", "A locator has to be an object")]
+    [TestCase("""{ "a": [ { "read": "pointer" }, { "export": "x" } ] }""", "Step 2 of the route 'a'")]
     [TestCase("""{ "a": [ { "read": "pointer" }, { "forward": "48" } ] }""", "has to be the first step")]
     public void Deserialize_MalformedDocument_Throws(string json, string message)
     {
         Assert.That(() => Parse(json), Throws.InstanceOf<JsonException>().With.Message.Contains(message));
     }
 
+    // A locator is only read from JSON.
+    [Test]
+    public void Serialize_ALocator_Throws()
+    {
+        var locator = Parse("""{ "a": [ { "offset": 0 } ] }""");
+
+        Assert.That(() => JsonSerializer.Serialize(locator), Throws.InstanceOf<NotSupportedException>());
+    }
+
     private static MemoryLocator Parse(string json)
     {
         return JsonSerializer.Deserialize<MemoryLocator>(json, _options)!;
+    }
+
+    private static Result<Address> Locate(string json, BufferMemory memory)
+    {
+        return Parse(json).Locate(memory, new MemoryModule("test.dll", null, memory.Range));
+    }
+
+    private static BufferMemory Memory(int at, byte[] code)
+    {
+        byte[] bytes = new byte[0x40];
+        code.CopyTo(bytes, at);
+
+        return new(_base, bytes, MemoryLayout.X64);
     }
 }

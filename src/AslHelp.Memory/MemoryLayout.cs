@@ -6,23 +6,23 @@ namespace AslHelp.Memory;
 ///     Represents the pointer size and byte order of a target's memory.
 /// </summary>
 /// <remarks>
-///     <c>default(MemoryLayout)</c> has a pointer size of 0, which every pointer read refuses.
+///     A pointer is four or eight bytes, so every pointer read can rely on the size without checking it.
 /// </remarks>
-public readonly record struct MemoryLayout
+public sealed record MemoryLayout
 {
     /// <summary>
-    ///     Initializes a new instance of the <see cref="MemoryLayout"/> struct.
+    ///     Initializes a new instance of the <see cref="MemoryLayout"/> class.
     /// </summary>
-    /// <param name="pointerSize">The size of a pointer in bytes, from 1 to 8.</param>
+    /// <param name="pointerSize">The size of a pointer in bytes, four or eight.</param>
     /// <param name="byteOrder">The order of the bytes of a multi-byte value.</param>
     /// <exception cref="ArgumentOutOfRangeException">
-    ///     <paramref name="pointerSize"/> is 0 or greater than 8.
+    ///     <paramref name="pointerSize"/> is neither four nor eight.
     /// </exception>
     public MemoryLayout(byte pointerSize, ByteOrder byteOrder)
     {
-        if (pointerSize is < MinPointerSize or > MaxPointerSize)
+        if (pointerSize is not (sizeof(uint) or sizeof(ulong)))
         {
-            throw new ArgumentOutOfRangeException(nameof(pointerSize), pointerSize, SR.PointerWidthOutOfRange);
+            throw new ArgumentOutOfRangeException(nameof(pointerSize), pointerSize, SR.PointerSizeOutOfRange);
         }
 
         PointerSize = pointerSize;
@@ -30,29 +30,9 @@ public readonly record struct MemoryLayout
     }
 
     /// <summary>
-    ///     The smallest pointer size in bytes.
+    ///     Gets the order of the bytes of a multi-byte value.
     /// </summary>
-    public const byte MinPointerSize = 1;
-
-    /// <summary>
-    ///     The largest pointer size in bytes.
-    /// </summary>
-    public const byte MaxPointerSize = sizeof(ulong);
-
-    /// <summary>
-    ///     Gets the layout of a 32-bit x86 target.
-    /// </summary>
-    public static MemoryLayout X86 { get; } = new(4, ByteOrder.LittleEndian);
-
-    /// <summary>
-    ///     Gets the layout of a 64-bit x86 target.
-    /// </summary>
-    public static MemoryLayout X64 { get; } = new(8, ByteOrder.LittleEndian);
-
-    /// <summary>
-    ///     Gets the layout of a 32-bit big-endian target.
-    /// </summary>
-    public static MemoryLayout BigEndian32 { get; } = new(4, ByteOrder.BigEndian);
+    public ByteOrder ByteOrder { get; }
 
     /// <summary>
     ///     Gets the size of a pointer in bytes.
@@ -60,7 +40,12 @@ public readonly record struct MemoryLayout
     public byte PointerSize { get; }
 
     /// <summary>
-    ///     Gets the order of the bytes of a multi-byte value.
+    ///     Gets the layout of a 64-bit x86 target.
     /// </summary>
-    public ByteOrder ByteOrder { get; }
+    public static MemoryLayout X64 { get; } = new(sizeof(ulong), ByteOrder.LittleEndian);
+
+    /// <summary>
+    ///     Gets the layout of a 32-bit x86 target.
+    /// </summary>
+    public static MemoryLayout X86 { get; } = new(sizeof(uint), ByteOrder.LittleEndian);
 }

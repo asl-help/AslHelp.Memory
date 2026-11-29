@@ -3,7 +3,7 @@ using System;
 namespace AslHelp.Memory;
 
 /// <summary>
-///     Provides reads of raw bytes from a target's memory.
+///     Defines reads of raw bytes from a target's memory.
 /// </summary>
 public interface IMemoryReader
 {
@@ -13,12 +13,12 @@ public interface IMemoryReader
     MemoryLayout Layout { get; }
 
     /// <summary>
-    ///     Reads <paramref name="buffer"/>'s length in bytes starting at <paramref name="address"/>.
+    ///     Reads bytes starting at an address until a buffer is full.
     /// </summary>
     /// <param name="address">The address of the first byte.</param>
     /// <param name="buffer">The buffer to fill.</param>
     /// <returns>
-    ///     A success when every byte was read, otherwise a failed result.
+    ///     A successful result if every byte was read; otherwise, the error of the read.
     /// </returns>
     Result Read(Address address, Span<byte> buffer);
 }

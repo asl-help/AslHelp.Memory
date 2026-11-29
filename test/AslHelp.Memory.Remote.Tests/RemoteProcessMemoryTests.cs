@@ -1,9 +1,9 @@
 using AslHelp.Logging;
-using AslHelp.Memory.Remote.Errors;
 using AslHelp.Memory.Scanning;
 using NUnit.Framework;
 using System;
 using System.Collections.Generic;
+using System.ComponentModel;
 using System.Diagnostics;
 using System.Linq;
 using System.Runtime.InteropServices;
@@ -18,14 +18,14 @@ namespace AslHelp.Memory.Remote.Tests;
 [SupportedOSPlatform("windows")]
 public class RemoteProcessMemoryTests
 {
-    private Process _process = null!;
     private RemoteProcessMemory _memory = null!;
+    private Process _process = null!;
 
     [SetUp]
     public void SetUp()
     {
         _process = Process.GetCurrentProcess();
-        _memory = new(_process);
+        _memory = RemoteProcessMemory.Open(_process).Unwrap();
     }
 
     [TearDown]
@@ -114,7 +114,7 @@ public class RemoteProcessMemoryTests
     {
         var regions = _memory.GetRegions(new(new Address(0), ulong.MaxValue)).Unwrap();
 
-        Assert.That(regions, Has.Some.Matches<MemoryRegion>(region => region.Range.Contains(_memory.GetMainModule().Unwrap().Range.Start)));
+        Assert.That(regions, Has.Some.Matches<MemoryRegion>(region => region.Range.Contains(_memory.MainModule.Unwrap().Range.Start)));
     }
 
     // GetRegions reports the managed heap under a pinned array as readable and writable.
@@ -169,11 +169,11 @@ public class RemoteProcessMemoryTests
         }
     }
 
-    // The main module of the test host is its exe and is 1 of the listed modules.
+    // The main module of the test host is its exe and is one of the listed modules.
     [Test]
-    public void GetMainModule_CurrentProcess_IsInTheModuleList()
+    public void MainModule_CurrentProcess_IsInTheModuleList()
     {
-        var module = _memory.GetMainModule().Unwrap();
+        var module = _memory.MainModule.Unwrap();
 
         using (Assert.EnterMultipleScope())
         {
@@ -187,15 +187,6 @@ public class RemoteProcessMemoryTests
     public void Read_UnmappedAddress_ReturnsAnError()
     {
         Assert.That(_memory.Read<int>(new Address(0x10)).IsErr, Is.True);
-    }
-
-    // The error of a read Windows cut short gives the number of bytes it read.
-    [Test]
-    public void Message_IncompleteRead_GivesTheBytesRead()
-    {
-        RemoteUnreadableError error = new(new Address(0x1000), 8, 0, 3);
-
-        Assert.That(error.Message, Is.EqualTo("Read only 3 of 8 bytes at 0x1000."));
     }
 
     // An execute-only page reads from another process and a region scan reaches it.
@@ -225,7 +216,9 @@ public class RemoteProcessMemoryTests
             {
                 Assert.That(_memory.Read(address, read).IsOk, Is.True);
                 Assert.That(read, Is.EqualTo(new byte[] { 0xC3, 0x5A }));
-                Assert.That(Scan.ScanRegions(_memory, new MemoryRange(address, 0x1000), ScanPattern.Parse("C3 5A")).Unwrap(), Is.EqualTo([address]));
+                Assert.That(
+                    MemoryScan.ScanRegions(_memory, new MemoryRange(address, 0x1000), ScanPattern.Parse("C3 5A")).Unwrap(),
+                    Is.EqualTo([address]));
             }
         }
         finally
@@ -240,12 +233,12 @@ public class RemoteProcessMemoryTests
     {
         RecordingSink sink = new();
         using Logger logger = new();
-        logger.Add(sink);
-        using RemoteProcessMemory memory = new(_process, logger);
+        logger.AddSink(sink);
+        using var memory = RemoteProcessMemory.Open(_process, logger).Unwrap();
 
         var error = memory.Read(new Address(0x10), new byte[4]).UnwrapErr();
 
-        Assert.That(sink.Messages, Is.EqualTo([error.Message]));
+        Assert.That(sink.Messages, Is.EqualTo([$"read failed: {error.Message}"]));
     }
 
     // Write to an unmapped low address returns an error instead of throwing.
@@ -267,15 +260,74 @@ public class RemoteProcessMemoryTests
             Assert.That(_memory.Write(new Address(0x10), [1]).UnwrapErr().Message, Does.Contain("closed"));
             Assert.That(_memory.GetRegions(new(new Address(0x10), 1)).UnwrapErr().Message, Does.Contain("closed"));
             Assert.That(_memory.GetModules().UnwrapErr().Message, Does.Contain("closed"));
-            Assert.That(_memory.GetMainModule().UnwrapErr().Message, Does.Contain("closed"));
+            Assert.That(_memory.MainModule.UnwrapErr().Message, Does.Contain("closed"));
         }
     }
 
-    // The constructor refuses a null process.
+    // Open refuses a null process.
     [Test]
-    public void Constructor_NullProcess_Throws()
+    public void Open_NullProcess_Throws()
     {
-        Assert.That(() => new RemoteProcessMemory(null!), Throws.ArgumentNullException);
+        Assert.That(() => RemoteProcessMemory.Open(null!), Throws.ArgumentNullException);
+    }
+
+    // Open of a child that exited fails with the id of the process and the system message.
+    [Test]
+    public void Open_AnExitedChild_ReturnsTheIdAndTheSystemMessage()
+    {
+        // Matches ERROR_INVALID_PARAMETER, which Windows gives for an id that no process has.
+        const int InvalidParameter = 87;
+
+        int id;
+        Process exited;
+
+        // Looks the child up by id while it runs, so the lookup doesn't open a handle that would keep the exited process around.
+        using (var child = StartWaitingChild())
+        {
+            id = child.Id;
+            exited = Process.GetProcessById(id);
+
+            child.StandardInput.Close();
+            child.WaitForExit();
+        }
+
+        using (exited)
+        {
+            Assert.That(
+                OpenOnceGone(exited).UnwrapErr().Message,
+                Is.EqualTo($"Couldn't open process {id}: {new Win32Exception(InvalidParameter).Message}"));
+        }
+    }
+
+    // Opens until the open fails, because Windows keeps an exited process while another process still has a handle to it.
+    private static Result<RemoteProcessMemory> OpenOnceGone(Process exited)
+    {
+        var stopwatch = Stopwatch.StartNew();
+
+        while (true)
+        {
+            var opened = RemoteProcessMemory.Open(exited);
+            if (opened.IsErr || stopwatch.ElapsedMilliseconds > 5000)
+            {
+                return opened;
+            }
+
+            opened.Unwrap().Dispose();
+            System.Threading.Thread.Sleep(10);
+        }
+    }
+
+    // Starts a shell that waits for a line on its stdin and then exits.
+    private static Process StartWaitingChild()
+    {
+        ProcessStartInfo info = new(System.IO.Path.Combine(Environment.SystemDirectory, "cmd.exe"), "/c set /p line=")
+        {
+            UseShellExecute = false,
+            CreateNoWindow = true,
+            RedirectStandardInput = true,
+        };
+
+        return Process.Start(info)!;
     }
 
     private static Address GetAddress(GCHandle handle)
@@ -290,9 +342,9 @@ file sealed class RecordingSink : ILogSink
 
     public LogLevel MinimumLevel => LogLevel.Trace;
 
-    public void Emit(in LogEvent e, int indent)
+    public void Write(in LogEvent logEvent)
     {
-        Messages.Add(e.Message);
+        Messages.Add(logEvent.Message);
     }
 
     public void Dispose()

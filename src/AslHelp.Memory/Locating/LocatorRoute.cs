@@ -1,6 +1,5 @@
 using AslHelp.Memory.Locating.Errors;
-using System;
-using System.Collections.Generic;
+using System.Linq;
 
 namespace AslHelp.Memory.Locating;
 
@@ -8,49 +7,27 @@ namespace AslHelp.Memory.Locating;
 ///     Represents a named list of steps from the base of a module to an address.
 /// </summary>
 /// <remarks>
-///     The route starts at the module's base address. Each step turns the addresses the previous step reached into
-///     the next ones. The route succeeds when every address the last step reached is the same.
+///     The route starts at the base of the module and each step turns the address before it into the next one. A
+///     <see cref="ModuleSearchStep"/> as the first step can match several times. Each match then runs through the
+///     later steps on its own. The route succeeds when every match that gets through reaches the same address.
 /// </remarks>
-public sealed class LocatorRoute
+internal sealed class LocatorRoute
 {
-    private readonly RouteStep[] _steps;
+    private readonly ModuleSearchStep? _search;
+    private readonly AddressStep[] _steps;
 
     /// <summary>
     ///     Initializes a new instance of the <see cref="LocatorRoute"/> class.
     /// </summary>
     /// <param name="name">The name of the route, such as the build it was written for.</param>
-    /// <param name="steps">The steps to run in order.</param>
-    /// <exception cref="ArgumentNullException">
-    ///     <paramref name="name"/>, <paramref name="steps"/> or 1 of the steps is <see langword="null"/>.
-    /// </exception>
-    /// <exception cref="ArgumentException">
-    ///     <paramref name="steps"/> is empty. An <see cref="ExportStep"/> or a search of the whole module isn't the
-    ///     first step.
-    /// </exception>
+    /// <param name="steps">
+    ///     The steps to run in order. Only the first step can be a <see cref="ModuleSearchStep"/>.
+    /// </param>
     public LocatorRoute(string name, params RouteStep[] steps)
     {
-        ArgumentNullException.ThrowIfNull(name);
-        ArgumentNullException.ThrowIfNull(steps);
-
-        if (steps.Length == 0)
-        {
-            throw new ArgumentException(SR.FormatRouteNeedsStep(name), nameof(steps));
-        }
-
-        for (int i = 0; i < steps.Length; i++)
-        {
-            var step = steps[i] ?? throw new ArgumentNullException(nameof(steps), SR.FormatRouteStepNull(i + 1, name));
-
-            if (i > 0 && step is ExportStep or SearchStep { IsWholeModule: true })
-            {
-                throw new ArgumentException(
-                    SR.FormatRouteStepNotFirst(i + 1, name, step),
-                    nameof(steps));
-            }
-        }
-
         Name = name;
-        _steps = [.. steps];
+        _search = steps[0] as ModuleSearchStep;
+        _steps = [.. steps.Skip(_search is null ? 0 : 1).Cast<AddressStep>()];
     }
 
     /// <summary>
@@ -59,61 +36,74 @@ public sealed class LocatorRoute
     public string Name { get; }
 
     /// <summary>
-    ///     Gets the steps of the route in order.
-    /// </summary>
-    public IReadOnlyList<RouteStep> Steps => _steps;
-
-    /// <summary>
-    ///     Executes the steps from the base of <paramref name="module"/>.
+    ///     Runs the steps from the base of <paramref name="module"/>.
     /// </summary>
     /// <param name="reader">The memory to read from.</param>
     /// <param name="module">The module the route starts at.</param>
     /// <returns>
-    ///     The address the route reached on success, otherwise a failed result with the step that failed.
+    ///     The address the route reached, or the error of the step that failed.
     /// </returns>
-    /// <exception cref="ArgumentNullException">
-    ///     <paramref name="reader"/> or <paramref name="module"/> is <see langword="null"/>.
-    /// </exception>
     public Result<Address> Locate(IMemoryReader reader, MemoryModule module)
     {
-        ArgumentNullException.ThrowIfNull(reader);
-        ArgumentNullException.ThrowIfNull(module);
+        if (_search is null)
+        {
+            return Follow(reader, module, module.Range.Start, out int failedStep).TryUnwrap(out var address, out var error)
+                ? address
+                : LocatorError.StepFailed(failedStep, error);
+        }
 
-        List<Address> reached = [module.Range.Start];
-        List<Address> next = [];
+        Address? reached = null;
+        ResultError? failure = null;
+        int failureStep = 0;
+
+        foreach (var match in _search.FindMatches(reader, module))
+        {
+            // Keep the reason without its step, because a search can fail on many matches and only the last is shown.
+            if (!Follow(reader, module, match + _search.Offset, out int failedStep).TryUnwrap(out var address, out var error))
+            {
+                failure = error;
+                failureStep = failedStep;
+                continue;
+            }
+
+            if (reached is not { } first)
+            {
+                reached = address;
+            }
+            else if (address != first)
+            {
+                return LocatorError.Ambiguous(first, address);
+            }
+        }
+
+        if (reached is { } located)
+        {
+            return located;
+        }
+
+        return failure is not null
+            ? LocatorError.StepFailed(failureStep, failure)
+            : LocatorError.StepFailed(1, LocatorError.NotFoundInModule(_search.Pattern, module));
+    }
+
+    // Returns the reason of a failed step as it is, with the number of that step in failedStep.
+    private Result<Address> Follow(IMemoryReader reader, MemoryModule module, Address address, out int failedStep)
+    {
+        int firstNumber = _search is null ? 1 : 2;
+        failedStep = 0;
 
         for (int i = 0; i < _steps.Length; i++)
         {
-            next.Clear();
-
-            var executed = _steps[i].Execute(reader, module, reached, next);
-            if (executed.IsErr)
+            var step = _steps[i];
+            if (!step.Resolve(reader, module, address).TryUnwrap(out var resolved, out var error))
             {
-                return LocatorError.StepFailed(i + 1, _steps[i], executed.Error);
+                failedStep = firstNumber + i;
+                return error;
             }
 
-            (reached, next) = (next, reached);
+            address = resolved + step.Offset;
         }
 
-        foreach (var address in reached)
-        {
-            if (address != reached[0])
-            {
-                return LocatorError.Ambiguous(reached[0], address);
-            }
-        }
-
-        return reached[0];
-    }
-
-    /// <summary>
-    ///     Formats the route as its name and its steps joined by <c>then</c>.
-    /// </summary>
-    /// <returns>
-    ///     The formatted route.
-    /// </returns>
-    public override string ToString()
-    {
-        return $"{Name}: {string.Join(" then ", (IEnumerable<RouteStep>)_steps)}";
+        return address;
     }
 }

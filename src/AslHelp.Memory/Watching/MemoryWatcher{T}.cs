@@ -5,6 +5,10 @@ namespace AslHelp.Memory.Watching;
 /// <summary>
 ///     Represents a watcher over a value of type <typeparamref name="T"/> at the end of a pointer path.
 /// </summary>
+/// <remarks>
+///     A type that implements <see cref="IEquatable{T}"/> compares with its own <see cref="IEquatable{T}.Equals(T)"/>.
+///     Any other struct compares its bytes, so two reads are compared without boxing.
+/// </remarks>
 /// <typeparam name="T">The unmanaged type to read.</typeparam>
 public sealed class MemoryWatcher<T> : Watcher<T>
     where T : unmanaged
@@ -16,7 +20,7 @@ public sealed class MemoryWatcher<T> : Watcher<T>
     /// <summary>
     ///     Initializes a new instance of the <see cref="MemoryWatcher{T}"/> class.
     /// </summary>
-    /// <param name="ticks">The tick counter that limits the watcher to 1 read per tick.</param>
+    /// <param name="ticks">The tick counter that limits the watcher to one read per tick.</param>
     /// <param name="reader">The memory to read from.</param>
     /// <param name="address">The address the path starts at.</param>
     /// <param name="offsets">The offset to add after each pointer read.</param>
@@ -24,7 +28,7 @@ public sealed class MemoryWatcher<T> : Watcher<T>
     ///     <paramref name="ticks"/>, <paramref name="reader"/> or <paramref name="offsets"/> is <see langword="null"/>.
     /// </exception>
     public MemoryWatcher(ITickCounter ticks, IMemoryReader reader, Address address, params long[] offsets)
-        : base(ticks)
+        : base(ticks, UnmanagedComparer<T>.Instance)
     {
         ArgumentNullException.ThrowIfNull(reader);
         ArgumentNullException.ThrowIfNull(offsets);
@@ -32,6 +36,17 @@ public sealed class MemoryWatcher<T> : Watcher<T>
         _reader = reader;
         _address = address;
         _offsets = offsets;
+    }
+
+    /// <summary>
+    ///     Converts the watcher to its string representation.
+    /// </summary>
+    /// <returns>
+    ///     The type the watcher reads and its pointer path, as in <c>Int32 at 0x1000 0x10</c>.
+    /// </returns>
+    public override string ToString()
+    {
+        return $"{typeof(T).Name} at {PointerPathFormatter.Format(_address, _offsets)}";
     }
 
     /// <inheritdoc/>
@@ -43,16 +58,5 @@ public sealed class MemoryWatcher<T> : Watcher<T>
         }
 
         return _reader.Read<T>(address);
-    }
-
-    /// <summary>
-    ///     Formats the watcher as the type it reads and its pointer path.
-    /// </summary>
-    /// <returns>
-    ///     The formatted watcher, as in <c>Int32 at 0x1000 0x10</c>.
-    /// </returns>
-    public override string ToString()
-    {
-        return $"{typeof(T).Name} at {PointerPathFormatter.Format(_address, _offsets)}";
     }
 }
