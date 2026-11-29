@@ -193,7 +193,7 @@ public static class PeReaderExtensions
             return PeError.BadDosSignature(module.Name);
         }
 
-        ulong ntOffset = (uint)dosHeader.Lfanew;
+        ulong ntOffset = dosHeader.Lfanew;
 
         var nt = ReadImage<ImageNtHeaders>(reader, module, ntOffset);
         if (!nt.TryUnwrap(out var ntHeaders, out error))

@@ -54,6 +54,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/2.0.0/),
 
 ### Fixed
 - `RemoteProcessMemory.GetModules` lists only the 32-bit modules of a 32-bit process on 64-bit Windows, each once, so `GetModule("ntdll.dll")` finds the 32-bit ntdll instead of the 64-bit one.
+- `FindExport` returns an error instead of throwing `OverflowException` when the `e_lfanew` of a module is above 0x7FFFFFFF.
 
 ## [0.1.0-alpha.2] - 2026-11-21
 

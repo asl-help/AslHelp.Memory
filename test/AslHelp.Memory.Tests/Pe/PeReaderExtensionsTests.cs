@@ -146,15 +146,43 @@ public class PeReaderExtensionsTests
         Assert.That(memory.FindExport(module, "Alpha").Error!.Message, Does.Contain("magic"));
     }
 
-    // An NT header offset past the image returns an error instead of reading outside the module.
+    // An NT header offset past the image or below 0 as a signed number returns an error instead of reading outside the
+    // module.
     [Test]
-    public void FindExport_AnNtOffsetPastTheImage_ReturnsAnError()
+    public void FindExport_AnNtOffsetPastTheImage_ReturnsAnError([Values(0x10000, -4, int.MinValue)] int offset)
     {
         var image = PeImage.Create(true, _sorted);
-        BinaryPrimitives.WriteInt32LittleEndian(image.Bytes.AsSpan(LfanewOffset), image.Bytes.Length);
+        BinaryPrimitives.WriteInt32LittleEndian(image.Bytes.AsSpan(LfanewOffset), offset);
         var (memory, module) = Load(image);
 
         Assert.That(memory.FindExport(module, "Alpha").Error!.Message, Does.Contain("past the image"));
+    }
+
+    // Any extreme value in a header field or in the export directory gives a result, never an exception, because a torn
+    // read of a module that is unloading can put any value there.
+    [Test]
+    public void FindExport_AnExtremeValueInAnyField_ReturnsAResult(
+        [Values] bool is64Bit,
+        [Values(0x7FFF_FFFFu, 0x8000_0000u, 0xFFFF_FFFCu, 0xFFFF_FFFFu)] uint value)
+    {
+        var clean = PeImage.Create(is64Bit, _sorted);
+        uint directory = clean.File.OptionalHeader.GetDataDirectory(DataDirectoryIndex.ExportDirectory).VirtualAddress;
+        int headers = (int)clean.File.OptionalHeader.SizeOfHeaders;
+
+        for (int offset = 0; offset + sizeof(uint) <= clean.Bytes.Length; offset += sizeof(uint))
+        {
+            bool inExports = offset >= directory && offset < directory + 0x100;
+            if (offset >= headers && !inExports)
+            {
+                continue;
+            }
+
+            var image = PeImage.Create(is64Bit, _sorted);
+            BinaryPrimitives.WriteUInt32LittleEndian(image.Bytes.AsSpan(offset), value);
+            var (memory, module) = Load(image);
+
+            Assert.That(() => memory.FindExport(module, "Gamma"), Throws.Nothing, $"0x{offset:X}");
+        }
     }
 
     // An image whose data directory has no entries doesn't have an export table.

@@ -21,5 +21,5 @@ internal readonly struct ImageDosHeader
     ///     The offset of the NT headers from the module's base address, <c>e_lfanew</c> in the PE format.
     /// </summary>
     [FieldOffset(0x3C)]
-    public readonly int Lfanew;
+    public readonly uint Lfanew;
 }
