@@ -83,4 +83,25 @@ public partial class MemoryReaderExtensionsTests
 
         Assert.That(memory.Deref(new Address(Base), 0x20).Unwrap(), Is.EqualTo(new Address(0x1_0000_0010)));
     }
+
+#if NET
+    // Deref takes its offsets as a span, so a span of literal offsets costs no allocation.
+    [Test]
+    public void Deref_OffsetsOnTheStack_DoesNotAllocate()
+    {
+        BufferMemory memory = new(new Address(Base), [0x00, 0x10, 0x00, 0x00, 0x00, 0x10, 0x00, 0x00], MemoryLayout.X86);
+        System.ReadOnlySpan<long> offsets = [4, 0];
+        _ = memory.Deref(new Address(Base), offsets);
+
+        long before = System.GC.GetAllocatedBytesForCurrentThread();
+        var address = memory.Deref(new Address(Base), offsets);
+        long allocated = System.GC.GetAllocatedBytesForCurrentThread() - before;
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(address.Unwrap(), Is.EqualTo(new Address(0x1000)));
+            Assert.That(allocated, Is.Zero);
+        }
+    }
+#endif
 }

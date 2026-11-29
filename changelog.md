@@ -39,6 +39,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/2.0.0/),
 - `FindExport` reads the export directory once, so a missing export costs no read for each name.
 - `FindExport` fails for a function outside the module.
 - `GlobalPointer` throws `ArgumentOutOfRangeException` for a negative `retryAfter`. `TimeSpan.MaxValue` never locates again.
+- **Breaking:** `Deref` takes its offsets as a `params ReadOnlySpan<long>` instead of a `params long[]`, so a call with literal offsets doesn't allocate an array.
 
 ### Removed
 - **Breaking:** Everything in `AslHelp.Memory.Patching`, with `RemotePatchWriter` and `RemoteThreadSuspension` in `AslHelp.Memory.Remote`.

@@ -139,12 +139,11 @@ public static partial class MemoryReaderExtensions
         ///     The final address, or the error of the first read that failed.
         /// </returns>
         /// <exception cref="ArgumentNullException">
-        ///     The reader or <paramref name="offsets"/> is <see langword="null"/>.
+        ///     The reader is <see langword="null"/>.
         /// </exception>
-        public Result<Address> Deref(Address address, params long[] offsets)
+        public Result<Address> Deref(Address address, params ReadOnlySpan<long> offsets)
         {
             ArgumentNullException.ThrowIfNull(reader);
-            ArgumentNullException.ThrowIfNull(offsets);
 
             foreach (long offset in offsets)
             {
