@@ -135,12 +135,10 @@ sealed class DoubledWatcher(ITickCounter ticks, Watcher<int> source) : Watcher<i
 
 ## Contributing
 
-You need the .NET SDK version from `global.json`. These are the commands CI runs:
+You need the .NET SDK version from `global.json` and [just](https://github.com/casey/just). `just check` runs the checks CI runs: the encoding check, the format check, the build and the tests.
 
 ```
-dotnet build
-dotnet test
-dotnet format --severity info --verify-no-changes
+just check
 ```
 
 The `net4.8.1` tests only run on Windows.
