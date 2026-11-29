@@ -298,6 +298,29 @@ public partial class WatcherTests
         }
     }
 
+    // Disabling a watcher in the tick of a change ends the change right away, because a disabled watcher reports none.
+    [Test]
+    public void Changed_DisabledInTheTickOfAChange_IsFalse()
+    {
+        var memory = Memory(5);
+        ManualTicks ticks = new();
+
+        MemoryWatcher<int> watcher = new(ticks, memory, Address.Zero);
+        _ = watcher.Current;
+
+        ticks.Value++;
+        Write(memory, 9);
+        Assert.That(watcher.Changed, Is.True);
+
+        watcher.Enabled = false;
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(watcher.Changed, Is.False);
+            Assert.That(watcher.Current, Is.EqualTo(9));
+        }
+    }
+
     // Changed through the base is the same as through the typed watcher.
     [Test]
     public void Changed_ThroughTheBase_IsTheChangeOfTheLatestRead()

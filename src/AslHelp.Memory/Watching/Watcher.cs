@@ -73,6 +73,12 @@ public abstract class Watcher
         get;
         set
         {
+            // Ends a change of this tick when the watcher turns off, because a disabled watcher reports no change.
+            if (!value && field)
+            {
+                Changed = false;
+            }
+
             if (value && !field)
             {
                 Invalidate();
