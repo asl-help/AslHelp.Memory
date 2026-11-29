@@ -23,6 +23,7 @@ The `net4.8.1` tests only run on Windows.
 - Exception messages, `ResultError` messages and log lines sit in the `SR.resx` of their project, with entries sorted by key. `Microsoft.CodeAnalysis.ResxSourceGenerator` generates the `SR` class, with a property for each message and a `Format` method for each message with placeholders, such as `SR.FormatUnreadable(size, address)`. The generator counts only plain placeholders, so a message writes `0x{0}` with the digits as text or `{0}` with an `Address`, never `{0:X}`.
 - A log call interpolates its message, as in `logger.Log(LogLevel.Debug, $"{SR.FormatLogRouteLocated(name, address)}")`, so nothing loads when the level is off.
 - An error from a failed read is a record that keeps its values and formats on `Message`, because reads run per tick and fail often. A resource lookup costs about 100 ns, so a read path never formats a message it doesn't need.
+- A `<param>` or `<typeparam>` can stay on one line while that line fits in the maximum line length of `.editorconfig`. Every other doc comment tag, such as `<summary>`, `<remarks>`, `<returns>`, `<value>` and `<exception>`, puts its opening tag, its text and its closing tag on lines of their own, however short the text is. The text is indented by 4 spaces after `///`.
 
 ## Fixture
 
