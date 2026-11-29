@@ -15,18 +15,40 @@ public class Wow64ModuleTests
     [Test]
     public void GetModules_Child32Bit_GivesSysWow64Paths()
     {
-        if (!Environment.Is64BitOperatingSystem)
-        {
-            Assert.Ignore("Windows is 32-bit, so it has no SysWOW64 folder.");
-        }
+        IgnoreOn32BitWindows();
 
         using var child = FixtureChild.Start32Bit();
         string sysWow64 = Environment.GetFolderPath(Environment.SpecialFolder.SystemX86);
 
-        var kernel32 = child.Memory.GetModules().Unwrap()
-            .Where(module => module.Name.Equals("kernel32.dll", StringComparison.OrdinalIgnoreCase))
-            .Single(module => module.Range.Start.Value < uint.MaxValue);
+        var kernel32 = child.Memory.GetModule("kernel32.dll").Unwrap();
 
         Assert.That(Path.GetDirectoryName(kernel32.Path), Is.EqualTo(sysWow64).IgnoreCase);
+    }
+
+    // A 32-bit process also has the 64-bit ntdll loaded, but only its 32-bit modules are listed, each once.
+    [Test]
+    public void GetModules_Child32Bit_ListsOnlyItsModulesOnce()
+    {
+        IgnoreOn32BitWindows();
+
+        using var child = FixtureChild.Start32Bit();
+
+        var modules = child.Memory.GetModules().Unwrap();
+        var ntdll = child.Memory.GetModule("ntdll.dll").Unwrap();
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(modules.Select(module => module.Range.End.Value), Has.All.LessThanOrEqualTo((ulong)uint.MaxValue + 1));
+            Assert.That(modules.Select(module => module.Name.ToUpperInvariant()), Is.Unique);
+            Assert.That(ntdll.Range.Start.Value, Is.LessThanOrEqualTo(uint.MaxValue));
+        }
+    }
+
+    private static void IgnoreOn32BitWindows()
+    {
+        if (!Environment.Is64BitOperatingSystem)
+        {
+            Assert.Ignore("Windows is 32-bit, so it has no SysWOW64 folder.");
+        }
     }
 }

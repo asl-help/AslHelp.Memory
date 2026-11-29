@@ -40,6 +40,11 @@ public sealed class RemoteProcessMemory : IMemoryReader, IMemoryWriter, IMemoryR
     private const int MaxPathLength = 32767;
 
     private readonly SafeFileHandle _handle;
+
+    // Marks a 32-bit process on 64-bit Windows, whose 64-bit ntdll and WOW64 modules are loaded next to its own. Only
+    // its 32-bit modules are listed, because a 4-byte pointer can't reach the others.
+    private readonly bool _isWow64;
+
     private readonly Logger _logger;
     private readonly uint _processId;
 
@@ -57,6 +62,7 @@ public sealed class RemoteProcessMemory : IMemoryReader, IMemoryWriter, IMemoryR
     {
         _handle = handle;
         _processId = processId;
+        _isWow64 = layout.PointerSize == sizeof(uint) && Environment.Is64BitProcess;
         Layout = layout;
         _logger = logger;
     }
@@ -83,6 +89,10 @@ public sealed class RemoteProcessMemory : IMemoryReader, IMemoryWriter, IMemoryR
             return field = ReadMainModule();
         }
     }
+
+    private ENUM_PROCESS_MODULES_EX_FLAGS ModuleFilter => _isWow64
+        ? ENUM_PROCESS_MODULES_EX_FLAGS.LIST_MODULES_32BIT
+        : ENUM_PROCESS_MODULES_EX_FLAGS.LIST_MODULES_ALL;
 
     /// <summary>
     ///     Opens a process for reads.
@@ -237,6 +247,7 @@ public sealed class RemoteProcessMemory : IMemoryReader, IMemoryWriter, IMemoryR
     ///     The modules come from a Toolhelp snapshot, which gives a 32-bit process the SysWOW64 paths of its system
     ///     modules. When Windows refuses the snapshot, the modules come from the process handle, which gives those modules
     ///     their System32 paths. A path longer than the 259 characters of the snapshot comes from the process handle.
+    ///     A 32-bit process on 64-bit Windows lists only its 32-bit modules.
     /// </remarks>
     public Result<IReadOnlyList<MemoryModule>> GetModules()
     {
@@ -253,7 +264,7 @@ public sealed class RemoteProcessMemory : IMemoryReader, IMemoryWriter, IMemoryR
             _handle.DangerousAddRef(ref added);
             var process = (HANDLE)_handle.DangerousGetHandle();
 
-            return GetSnapshotModules(process) is { } snapshotModules ? snapshotModules : GetModules(process);
+            return GetSnapshotModules(process) is { } snapshotModules ? snapshotModules : GetModules(process, ModuleFilter);
         }
         catch (ObjectDisposedException)
         {
@@ -350,7 +361,7 @@ public sealed class RemoteProcessMemory : IMemoryReader, IMemoryWriter, IMemoryR
         {
             _handle.DangerousAddRef(ref added);
 
-            return ReadMainModule((HANDLE)_handle.DangerousGetHandle());
+            return ReadMainModule((HANDLE)_handle.DangerousGetHandle(), ModuleFilter);
         }
         catch (ObjectDisposedException)
         {
@@ -427,7 +438,7 @@ public sealed class RemoteProcessMemory : IMemoryReader, IMemoryWriter, IMemoryR
 
             if (!snapshot.IsInvalid && PInvoke.Module32FirstW(snapshot, ref entry))
             {
-                return ReadSnapshot(process, snapshot, ref entry);
+                return ReadSnapshot(process, snapshot, ref entry, _isWow64);
             }
 
             int error = Marshal.GetLastWin32Error();
@@ -442,7 +453,11 @@ public sealed class RemoteProcessMemory : IMemoryReader, IMemoryWriter, IMemoryR
         }
     }
 
-    private static unsafe List<MemoryModule> ReadSnapshot(HANDLE process, SafeHandle snapshot, ref MODULEENTRY32W entry)
+    private static unsafe List<MemoryModule> ReadSnapshot(
+        HANDLE process,
+        SafeHandle snapshot,
+        ref MODULEENTRY32W entry,
+        bool wow64)
     {
         // Matches the size of szExePath, which cuts a longer path short.
         const int SnapshotPathLength = 260;
@@ -454,6 +469,16 @@ public sealed class RemoteProcessMemory : IMemoryReader, IMemoryWriter, IMemoryR
         {
             do
             {
+                MemoryRange range = new(new((ulong)entry.modBaseAddr), entry.modBaseSize);
+
+                // Leaves out the 64-bit modules of a WOW64 process and the second entry of its executable, which the
+                // snapshot lists with the 64-bit modules and again with the 32-bit ones. The snapshot takes both kinds,
+                // because a snapshot of only the 32-bit modules gives them System32 paths instead of SysWOW64 ones.
+                if (wow64 && (range.Start.Value > uint.MaxValue || HasModuleAt(modules, range.Start)))
+                {
+                    continue;
+                }
+
                 string path = entry.szExePath.ToString();
 
                 // Takes a path that fills szExePath from the process handle, because the snapshot cut it short.
@@ -463,7 +488,6 @@ public sealed class RemoteProcessMemory : IMemoryReader, IMemoryWriter, IMemoryR
                     path = GetFileName(process, (HMODULE)(nint)entry.modBaseAddr, text) ?? path;
                 }
 
-                MemoryRange range = new(new((ulong)entry.modBaseAddr), entry.modBaseSize);
                 modules.Add(new(entry.szModule.ToString(), path, range));
             } while (PInvoke.Module32NextW(snapshot, ref entry));
         }
@@ -478,7 +502,20 @@ public sealed class RemoteProcessMemory : IMemoryReader, IMemoryWriter, IMemoryR
         return modules;
     }
 
-    private static unsafe Result<IReadOnlyList<MemoryModule>> GetModules(HANDLE process)
+    private static bool HasModuleAt(List<MemoryModule> modules, Address start)
+    {
+        foreach (var module in modules)
+        {
+            if (module.Range.Start == start)
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private static unsafe Result<IReadOnlyList<MemoryModule>> GetModules(HANDLE process, ENUM_PROCESS_MODULES_EX_FLAGS filter)
     {
         HMODULE[] handles = [];
         uint needed = 0;
@@ -497,7 +534,7 @@ public sealed class RemoteProcessMemory : IMemoryReader, IMemoryWriter, IMemoryR
                     first,
                     (uint)(handles.Length * sizeof(HMODULE)),
                     &needed,
-                    ENUM_PROCESS_MODULES_EX_FLAGS.LIST_MODULES_ALL))
+                    filter))
                 {
                     return RemoteMemoryError.ModulesUnavailable(Marshal.GetLastWin32Error());
                 }
@@ -526,13 +563,13 @@ public sealed class RemoteProcessMemory : IMemoryReader, IMemoryWriter, IMemoryR
         return modules;
     }
 
-    private static unsafe Result<MemoryModule> ReadMainModule(HANDLE process)
+    private static unsafe Result<MemoryModule> ReadMainModule(HANDLE process, ENUM_PROCESS_MODULES_EX_FLAGS filter)
     {
         // Requests only one handle, so a later module is never taken when the first one can't be described.
         HMODULE first = default;
         uint needed;
 
-        if (!PInvoke.EnumProcessModulesEx(process, &first, (uint)sizeof(HMODULE), &needed, ENUM_PROCESS_MODULES_EX_FLAGS.LIST_MODULES_ALL))
+        if (!PInvoke.EnumProcessModulesEx(process, &first, (uint)sizeof(HMODULE), &needed, filter))
         {
             return RemoteMemoryError.ModulesUnavailable(Marshal.GetLastWin32Error());
         }

@@ -52,6 +52,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/2.0.0/),
 - **Breaking:** `LocatorRoute`, `RouteStep`, `ExportStep`, `SearchStep`, `ReadStep`, `OffsetStep`, `ReadKind`, `MemoryLocator.Routes`, the `MemoryLocator` constructor and `MemoryLocator.ToString`. A locator comes from JSON, which still has every step.
 - **Breaking:** `GetDataDirectory`, `PeDirectory` and `PeDataDirectory`.
 
+### Fixed
+- `RemoteProcessMemory.GetModules` lists only the 32-bit modules of a 32-bit process on 64-bit Windows, each once, so `GetModule("ntdll.dll")` finds the 32-bit ntdll instead of the 64-bit one.
+
 ## [0.1.0-alpha.2] - 2026-11-21
 
 ### Added
