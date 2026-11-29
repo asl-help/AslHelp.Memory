@@ -10,13 +10,13 @@ public static partial class MemoryReaderExtensions
     /// <summary>
     ///     Represents the number of units <c>ReadString</c> reads before the terminator when no maximum is given.
     /// </summary>
-    public const int DefaultMaxChars = 512;
+    public const int DefaultMaxLength = 512;
 
     // Keeps a UTF-16 length in bytes within an int.
     private const int MaxUnits = int.MaxValue / sizeof(char);
 
     // Sized so a UTF-16 string of the default length with its terminator stays on the stack.
-    private const int StackBytes = (DefaultMaxChars + 1) * sizeof(char);
+    private const int StackBytes = (DefaultMaxLength + 1) * sizeof(char);
 
     // Sized so the chars of StackBytes UTF-8 bytes stay on the stack.
     private const int StackChars = StackBytes;
@@ -48,7 +48,7 @@ public static partial class MemoryReaderExtensions
         ///     <paramref name="maxLength"/> is negative or above <see cref="int.MaxValue"/> / 2 - 1, or
         ///     <paramref name="type"/> isn't a defined value.
         /// </exception>
-        public Result<string> ReadString(Address address, StringType type, int maxLength = DefaultMaxChars)
+        public Result<string> ReadString(Address address, StringType type, int maxLength = DefaultMaxLength)
         {
             ArgumentNullException.ThrowIfNull(reader);
             ArgumentOutOfRangeException.ThrowIfNegative(maxLength);
