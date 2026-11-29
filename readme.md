@@ -36,6 +36,8 @@ using (memory)
 
 `StringType` is `Auto`, `Ascii`, `Utf8` or `Utf16`. `ReadString` reads up to the terminator, with at most the given number of units before it. `ReadFixedString` reads a fixed length and cuts the string at its terminator. `ReadArray` reads several values at once and `ReadPointer` reads one pointer in the target's pointer size, which is 4 or 8 bytes.
 
+The reads are extension members of `IMemoryReader`, which `dynamic` can't call. A script reaches them through the plugin layer that wraps this library.
+
 `GetModule` finds a module by name. A `MemoryModule` has the name, the path and the address range of the module.
 
 ### Scanning
@@ -84,6 +86,7 @@ A `MemoryLocator` finds an address in a module through named routes, one for eac
 ```
 
 ```cs
+var options = new JsonSerializerOptions { ReadCommentHandling = JsonCommentHandling.Skip };
 var locator = JsonSerializer.Deserialize<MemoryLocator>(json, options);
 var sceneManager = locator.Locate(memory, module);
 ```
