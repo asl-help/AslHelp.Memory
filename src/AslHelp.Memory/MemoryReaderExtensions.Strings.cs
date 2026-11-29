@@ -1,5 +1,6 @@
 using System;
 using System.Buffers.Binary;
+using System.Runtime.InteropServices;
 using System.Text;
 
 namespace AslHelp.Memory;
@@ -256,20 +257,16 @@ public static partial class MemoryReaderExtensions
             : bytes is [0, not 0, 0, not 0, ..];
     }
 
+    // Searches UTF-16 as chars, because a zero char is zero in either byte order.
     private static int IndexOfTerminator(ReadOnlySpan<byte> bytes, int unit)
     {
-        for (int i = 0; i + unit <= bytes.Length; i += unit)
-        {
-            if (bytes[i] == 0 && bytes[i + unit - 1] == 0)
-            {
-                return i / unit;
-            }
-        }
-
-        return -1;
+        return unit == sizeof(byte)
+            ? bytes.IndexOf((byte)0)
+            : MemoryMarshal.Cast<byte, char>(bytes).IndexOf('\0');
     }
 
     // Decodes into scratch space first, so an unchanged string costs no allocation when `previous` has the same text.
+    // UTF-16 in the host's byte order needs no decoding, so it's compared right in the read bytes.
     private static string Decode(
         ReadOnlySpan<byte> bytes,
         int units,
@@ -283,10 +280,20 @@ public static partial class MemoryReaderExtensions
             return string.Empty;
         }
 
+        if (type == StringType.Utf16 && order == HostByteOrder)
+        {
+            return ReuseOrCreate(MemoryMarshal.Cast<byte, char>(bytes), previous);
+        }
+
         using var scratch = new Scratch<char>(stackalloc char[StackChars], CharCount(bytes, type));
         var chars = scratch.Buffer;
         DecodeInto(bytes, type, order, chars);
 
+        return ReuseOrCreate(chars, previous);
+    }
+
+    private static string ReuseOrCreate(ReadOnlySpan<char> chars, string? previous)
+    {
         return previous is not null && chars.SequenceEqual(previous.AsSpan())
             ? previous
             : chars.ToString();

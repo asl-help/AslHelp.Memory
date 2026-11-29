@@ -44,6 +44,26 @@ public class StringWatcherTests
         }
     }
 
+    // UTF-16 text in either byte order keeps the string of the read before, as UTF-8 does.
+    [TestCase(ByteOrder.LittleEndian)]
+    [TestCase(ByteOrder.BigEndian)]
+    public void Current_SameUtf16Text_KeepsTheSameString(ByteOrder order)
+    {
+        var bytes = order == ByteOrder.LittleEndian ? Encoding.Unicode.GetBytes("hi\0") : Encoding.BigEndianUnicode.GetBytes("hi\0");
+        BufferMemory memory = new(Address.Zero, bytes, new MemoryLayout(8, order));
+        ManualTicks ticks = new();
+        StringWatcher watcher = new(ticks, memory, StringType.Utf16, 3, Address.Zero);
+
+        string? first = watcher.Current;
+        ticks.Value++;
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(first, Is.EqualTo("hi"));
+            Assert.That(watcher.Current, Is.SameAs(first));
+        }
+    }
+
     // A later read doesn't change a string the watcher handed out, so the old value keeps its text.
     [Test]
     public void Old_AfterTwoMoreChanges_KeepsItsText()
