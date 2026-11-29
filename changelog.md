@@ -40,6 +40,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/2.0.0/),
 - `FindExport` fails for a function outside the module.
 - `GlobalPointer` throws `ArgumentOutOfRangeException` for a negative `retryAfter`. `TimeSpan.MaxValue` never locates again.
 - **Breaking:** `Deref` takes its offsets as a `params ReadOnlySpan<long>` instead of a `params long[]`, so a call with literal offsets doesn't allocate an array.
+- The errors for a value of the wrong kind in a route document say what the value has to be, as in `'export' has to be a string.`
 
 ### Removed
 - **Breaking:** Everything in `AslHelp.Memory.Patching`, with `RemotePatchWriter` and `RemoteThreadSuspension` in `AslHelp.Memory.Remote`.

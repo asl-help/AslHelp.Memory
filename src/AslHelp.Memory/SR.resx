@@ -25,10 +25,10 @@
     <value>'{0}' has to be a number or a '0x' or '-0x' hex string.</value>
   </data>
   <data name="KeyNotSignature" xml:space="preserve">
-    <value>'{0}' is a signature string or an array of its pieces.</value>
+    <value>'{0}' has to be a signature string or an array of its pieces.</value>
   </data>
   <data name="KeyNotString" xml:space="preserve">
-    <value>'{0}' is a string.</value>
+    <value>'{0}' has to be a string.</value>
   </data>
   <data name="KeyNotWholeNumber" xml:space="preserve">
     <value>'{0}' has to be written without a fraction or an exponent.</value>
@@ -55,7 +55,7 @@
     <value>'{0}' isn't in '{1}'.</value>
   </data>
   <data name="LocatorNotObject" xml:space="preserve">
-    <value>A locator is an object whose keys are route names and whose values are arrays of steps.</value>
+    <value>A locator has to be an object whose keys are route names and whose values are arrays of steps.</value>
   </data>
   <data name="LocatorNotWritable" xml:space="preserve">
     <value>A locator can only be read from JSON, not written to it.</value>
@@ -124,7 +124,7 @@
     <value>The route '{0}' needs at least 1 step.</value>
   </data>
   <data name="RouteNotArray" xml:space="preserve">
-    <value>The route '{0}' is an array of steps.</value>
+    <value>The route '{0}' has to be an array of steps.</value>
   </data>
   <data name="RouteStepNotFirst" xml:space="preserve">
     <value>Step {0} of the route '{1}' doesn't use the address before it, so it has to be the first step.</value>
@@ -151,7 +151,7 @@
     <value>A step needs 1 key that names what it does. Use export, forward, backward, read and offset.</value>
   </data>
   <data name="StepNotObject" xml:space="preserve">
-    <value>A step is an object whose key names what it does. Use export, forward, backward, read and offset.</value>
+    <value>A step has to be an object whose key names what it does. Use export, forward, backward, read and offset.</value>
   </data>
   <data name="StepSignatureInvalid" xml:space="preserve">
     <value>'{0}' of the '{1}' step isn't a signature. Write hex pairs, as in '48 8B ?? 05'.</value>
