@@ -47,14 +47,46 @@ public class LocatorJsonTests
         Assert.That(located.Error!.Message, Does.Contain("'2021.3 release': Step 1").And.Contain("'2021.3 master': Step 1"));
     }
 
-    // A decimal number reads the same as hex.
+    // A JSON number reads the same as a hex string, which can be negative.
     [TestCase("""{ "a": [ { "offset": 16 } ] }""")]
     [TestCase("""{ "a": [ { "offset": "0x10" } ] }""")]
+    [TestCase("""{ "a": [ { "offset": "0x20" }, { "offset": "-0x10" } ] }""")]
     public void Deserialize_DecimalOrHexOffset_ReadsTheSame(string json)
     {
         var memory = Memory(0x00, []);
 
         Assert.That(Locate(json, memory).Unwrap(), Is.EqualTo(_base + 0x10));
+    }
+
+    // A number reaches both ends of a 32-bit integer, as a JSON number and as a hex string in either case.
+    [TestCase("2147483647")]
+    [TestCase("-2147483648")]
+    [TestCase("\"0x7fffffff\"")]
+    [TestCase("\"-0x80000000\"")]
+    public void Deserialize_AnOffsetAtTheEndOfTheRange_Reads(string offset)
+    {
+        Assert.That(() => Parse($$"""{ "a": [ { "offset": {{offset}} } ] }"""), Throws.Nothing);
+    }
+
+    // Decimal text in a string, a fraction and an exponent fail, and so does a value past a 32-bit integer.
+    [TestCase("\"16\"", "has to be a number or a '0x' or '-0x' hex string")]
+    [TestCase("\"-16\"", "has to be a number or a '0x' or '-0x' hex string")]
+    [TestCase("\"1.6e1\"", "has to be a number or a '0x' or '-0x' hex string")]
+    [TestCase("\"0X10\"", "has to be a number or a '0x' or '-0x' hex string")]
+    [TestCase("\" 0x10\"", "has to be a number or a '0x' or '-0x' hex string")]
+    [TestCase("\"0x\"", "has to be a number or a '0x' or '-0x' hex string")]
+    [TestCase("\"0x-10\"", "has to be a number or a '0x' or '-0x' hex string")]
+    [TestCase("true", "has to be a number or a '0x' or '-0x' hex string")]
+    [TestCase("16.0", "has to be written without a fraction or an exponent")]
+    [TestCase("1.6e1", "has to be written without a fraction or an exponent")]
+    [TestCase("2147483648", "doesn't fit a 32-bit integer")]
+    [TestCase("\"0xFFFFFFFF\"", "doesn't fit a 32-bit integer")]
+    [TestCase("\"-0x80000001\"", "doesn't fit a 32-bit integer")]
+    public void Deserialize_AnOffsetInAnotherForm_Throws(string offset, string message)
+    {
+        Assert.That(
+            () => Parse($$"""{ "a": [ { "offset": {{offset}} } ] }"""),
+            Throws.InstanceOf<JsonException>().With.Message.Contains($"'offset' {message}"));
     }
 
     // A forward step with a window takes the first match in the window and adds its offset.
@@ -151,6 +183,8 @@ public class LocatorJsonTests
     [TestCase("""{ "a": [ { "forward": "48", "within": 0 } ] }""", "positive size")]
     [TestCase("""{ "a": [ { "forward": "48", "within": "0x7FFFFFFF" } ] }""", "at most 16777216 bytes")]
     [TestCase("""{ "a": [ { "export": "x", "within": 64 } ] }""", "doesn't take 'within'")]
+    [TestCase("""{ "a": [ { "offset": "10h" } ] }""", "'offset' has to be a number or a '0x' or '-0x' hex string")]
+    [TestCase("""{ "a": [ { "offset": "0x80000000" } ] }""", "'offset' doesn't fit a 32-bit integer")]
     [TestCase("""{ "a": [ "48" ] }""", "A step is an object")]
     [TestCase("""{ "a": [ { "read": "pointer" }, { "export": "x" } ] }""", "Step 2 of the route 'a'")]
     [TestCase("""{ "a": [ { "read": "pointer" }, { "forward": "48" } ] }""", "has to be the first step")]

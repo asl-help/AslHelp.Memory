@@ -5,7 +5,10 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <PackageReference Include="AslHelp.Shared" />
+    <PackageReference Include="AslHelp.Logging" />
+    <PackageReference Include="AslHelp.Results" />
+    <PackageReference Include="System.Memory" />
+    <PackageReference Include="System.Text.Json" />
   </ItemGroup>
 
 </Project>

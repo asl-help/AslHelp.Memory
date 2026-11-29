@@ -1,6 +1,8 @@
 using AslHelp.Memory.Scanning;
-using AslHelp.Options;
+using System;
+using System.Buffers;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Text.Json;
 
 namespace AslHelp.Memory.Locating;
@@ -10,8 +12,9 @@ namespace AslHelp.Memory.Locating;
 ///     the step takes next to it.
 /// </summary>
 /// <remarks>
-///     For example <c>{ "forward": "48 8B 0D", "within": "0x100", "offset": 3 }</c>. A number is a JSON number or a
-///     <c>0x</c> hex string. An object with only <c>offset</c> is an <see cref="OffsetStep"/>.
+///     For example <c>{ "forward": "48 8B 0D", "within": "0x100", "offset": 3 }</c>. A number is a 32-bit integer,
+///     written as a JSON number without a fraction or an exponent, or as a <c>0x</c> or <c>-0x</c> hex string. An object
+///     with only <c>offset</c> is an <see cref="OffsetStep"/>.
 /// </remarks>
 internal static class RouteStepReader
 {
@@ -136,18 +139,52 @@ internal static class RouteStepReader
             : throw new JsonException(SR.FormatKeyEmptyArray(key));
     }
 
+    // Refuses decimal text in a string, so a quoted number can't hide a missing "0x".
     private static int ReadNumber(ref Utf8JsonReader reader, string key)
     {
         if (reader.TokenType == JsonTokenType.Number)
         {
-            return reader.TryGetInt32(out int number)
-                ? number
-                : throw new JsonException(SR.FormatKeyNotInt32(key));
+            if (reader.TryGetInt32(out int number))
+            {
+                return number;
+            }
+
+            throw new JsonException(HasFractionOrExponent(ref reader)
+                ? SR.FormatKeyNotWholeNumber(key)
+                : SR.FormatKeyNotInt32(key));
         }
 
-        return reader.TokenType == JsonTokenType.String
-            ? HexNumber.Parse(reader.GetString()!, $"'{key}'")
-            : throw new JsonException(SR.FormatKeyNotNumber(key));
+        if (reader.TokenType != JsonTokenType.String || !TryParseHex(reader.GetString()!, out long hex))
+        {
+            throw new JsonException(SR.FormatKeyNotNumber(key));
+        }
+
+        return hex is >= int.MinValue and <= int.MaxValue
+            ? (int)hex
+            : throw new JsonException(SR.FormatKeyNotInt32(key));
+    }
+
+    private static bool HasFractionOrExponent(ref Utf8JsonReader reader)
+    {
+        var number = reader.HasValueSequence ? reader.ValueSequence.ToArray() : reader.ValueSpan;
+        return number.IndexOfAny((byte)'.', (byte)'e', (byte)'E') >= 0;
+    }
+
+    // Parses the digits as a uint, so the value is in range for every int and for the values just past one.
+    private static bool TryParseHex(string text, out long value)
+    {
+        bool negative = text.StartsWith("-", StringComparison.Ordinal);
+        string digits = negative ? text[1..] : text;
+
+        if (!digits.StartsWith("0x", StringComparison.Ordinal)
+            || !uint.TryParse(digits[2..], NumberStyles.AllowHexSpecifier, CultureInfo.InvariantCulture, out uint magnitude))
+        {
+            value = 0;
+            return false;
+        }
+
+        value = negative ? -magnitude : magnitude;
+        return true;
     }
 
     private static void ThrowIfPresent(string kind, string key, bool present)

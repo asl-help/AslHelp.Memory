@@ -154,7 +154,7 @@ public sealed class RemoteProcessMemory : IMemoryReader, IMemoryWriter, IMemoryR
             }
 
             UnreadableError error = new(address, buffer.Length, success ? null : Win32Error.FromCode(win32Error));
-            _logger.LogTrace($"{SR.FormatLogReadFailed(error.Message)}");
+            _logger.Log(LogLevel.Trace, $"{SR.FormatLogReadFailed(error.Message)}");
 
             return error;
         }
@@ -197,7 +197,7 @@ public sealed class RemoteProcessMemory : IMemoryReader, IMemoryWriter, IMemoryR
 
             if (!TryOpenForWrites(out var writeHandle, out int openError))
             {
-                _logger.LogDebug($"{SR.FormatLogWriteHandleRefused(new Win32Exception(openError).Message)}");
+                _logger.Log(LogLevel.Debug, $"{SR.FormatLogWriteHandleRefused(new Win32Exception(openError).Message)}");
                 return _writeHandleRefusal = RemoteMemoryError.WriteHandleRefused(openError);
             }
 
@@ -319,7 +319,7 @@ public sealed class RemoteProcessMemory : IMemoryReader, IMemoryWriter, IMemoryR
 
         if (!protection.TryRestore(out nuint refusedAt, out int restoreError))
         {
-            _logger.LogWarning($"{SR.FormatLogPageStaysWritable(new Address(refusedAt), new Win32Exception(restoreError).Message)}");
+            _logger.Log(LogLevel.Warning, $"{SR.FormatLogPageStaysWritable(new Address(refusedAt), new Win32Exception(restoreError).Message)}");
         }
 
         if (!success)
@@ -332,7 +332,7 @@ public sealed class RemoteProcessMemory : IMemoryReader, IMemoryWriter, IMemoryR
 
     private UnwritableError WriteFailed(UnwritableError error)
     {
-        _logger.LogTrace($"{SR.FormatLogWriteFailed(error.Message)}");
+        _logger.Log(LogLevel.Trace, $"{SR.FormatLogWriteFailed(error.Message)}");
         return error;
     }
 
@@ -385,7 +385,7 @@ public sealed class RemoteProcessMemory : IMemoryReader, IMemoryWriter, IMemoryR
                 // scan that found nothing.
                 if (error == InvalidParameter)
                 {
-                    _logger.LogDebug($"{SR.FormatLogRegionsEnded(address)}");
+                    _logger.Log(LogLevel.Debug, $"{SR.FormatLogRegionsEnded(address)}");
                     break;
                 }
 
@@ -436,7 +436,7 @@ public sealed class RemoteProcessMemory : IMemoryReader, IMemoryWriter, IMemoryR
             // Windows refuses the snapshot while a process starts.
             if (error != BadLength || attempt > 0)
             {
-                _logger.LogDebug($"{SR.FormatLogModuleSnapshotRefused(new Win32Exception(error).Message)}");
+                _logger.Log(LogLevel.Debug, $"{SR.FormatLogModuleSnapshotRefused(new Win32Exception(error).Message)}");
                 return null;
             }
         }

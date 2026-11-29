@@ -16,7 +16,7 @@ dotnet add package AslHelp.Memory.Remote
 
 ### Reading
 
-`RemoteProcessMemory.Open` opens a process. Opening and every read return a `Result<T>` from `AslHelp.Shared`, so a failure doesn't throw:
+`RemoteProcessMemory.Open` opens a process. Opening and every read return a `Result<T>` from `AslHelp.Results`, so a failure doesn't throw:
 
 ```cs
 if (!RemoteProcessMemory.Open(process).TryUnwrap(out var memory, out var error))

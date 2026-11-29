@@ -65,7 +65,7 @@ public class MemoryLocatorTests
         var memory = Memory(0x08, 0x91);
         RecordingSink sink = new();
         using Logger logger = new();
-        logger.Add(sink);
+        logger.AddSink(sink);
 
         _ = _locator.Locate(memory, Module(memory), logger);
 
@@ -92,9 +92,9 @@ file sealed class RecordingSink : ILogSink
 
     public LogLevel MinimumLevel => LogLevel.Trace;
 
-    public void Emit(in LogEvent e, int indent)
+    public void Write(in LogEvent logEvent)
     {
-        Messages.Add(e.Message);
+        Messages.Add(logEvent.Message);
     }
 
     public void Dispose()

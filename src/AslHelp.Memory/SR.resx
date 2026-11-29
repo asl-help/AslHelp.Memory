@@ -22,13 +22,16 @@
     <value>'{0}' doesn't fit a 32-bit integer.</value>
   </data>
   <data name="KeyNotNumber" xml:space="preserve">
-    <value>'{0}' is a number or a '0x' hex string.</value>
+    <value>'{0}' has to be a number or a '0x' or '-0x' hex string.</value>
   </data>
   <data name="KeyNotSignature" xml:space="preserve">
     <value>'{0}' is a signature string or an array of its pieces.</value>
   </data>
   <data name="KeyNotString" xml:space="preserve">
     <value>'{0}' is a string.</value>
+  </data>
+  <data name="KeyNotWholeNumber" xml:space="preserve">
+    <value>'{0}' has to be written without a fraction or an exponent.</value>
   </data>
   <data name="LocatorAmbiguous" xml:space="preserve">
     <value>The route reaches both {0} and {1}. A search of the whole module has to lead to 1 address.</value>

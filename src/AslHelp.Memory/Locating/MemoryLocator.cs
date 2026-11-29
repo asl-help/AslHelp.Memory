@@ -21,7 +21,8 @@ namespace AslHelp.Memory.Locating;
 ///         the address before. <c>export</c> finds a named export of the module. <c>read</c> reads the next address as
 ///         a <c>global</c>, a <c>displacement</c> or a <c>pointer</c>, with <c>size</c> as the number of bytes from the
 ///         operand to the end of its instruction. Every step takes an <c>offset</c>. A step with only an <c>offset</c>
-///         adds it to the address before. A number is a JSON number or a <c>0x</c> hex string.
+///         adds it to the address before. A number is a 32-bit integer, written as a JSON number without a fraction or
+///         an exponent, or as a <c>0x</c> or <c>-0x</c> hex string.
 ///     </para>
 ///     <para>
 ///         A locator can't be written to JSON.
@@ -65,11 +66,11 @@ public sealed class MemoryLocator
             if (route.Locate(reader, module).TryUnwrap(out var address, out var error))
             {
                 // Interpolates the message, because the handler skips the lookup when the level is off.
-                logger?.LogDebug($"{SR.FormatLogRouteLocated(route.Name, address)}");
+                logger?.Log(LogLevel.Debug, $"{SR.FormatLogRouteLocated(route.Name, address)}");
                 return address;
             }
 
-            logger?.LogTrace($"{SR.FormatLogRouteFailed(route.Name, error.Message)}");
+            logger?.Log(LogLevel.Trace, $"{SR.FormatLogRouteFailed(route.Name, error.Message)}");
             failures.Add(SR.FormatRouteFailure(route.Name, error.Message));
         }
 

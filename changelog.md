@@ -12,6 +12,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/2.0.0/),
 - `ReadRelativeAddress` and `ReadDisplacementAddress` for reading the address that the operand of an instruction references, such as at a scan match.
 
 ### Changed
+- **Breaking:** AslHelp.Memory depends on AslHelp.Results and AslHelp.Logging 0.1.0-preview.1, two of the packages AslHelp.Shared was split into, instead of AslHelp.Shared 0.1.0-alpha.2. It references System.Text.Json and System.Memory directly.
+- A number in a route document is a 32-bit integer, written as a JSON number without a fraction or an exponent, or as a `0x` or `-0x` hex string, so a hex number can be negative, as in `"-0x10"`.
 - **Breaking:** `IMemoryModuleProvider.GetMainModule()` -> the `MainModule` property. `RemoteProcessMemory` keeps the module once it found it and lists the modules again after a failure.
 - **Breaking:** The `RemoteProcessMemory` constructor -> `RemoteProcessMemory.Open(process, logger)`, which returns a `Result<RemoteProcessMemory>` instead of throwing `Win32Exception` when Windows refuses the process.
 - **Breaking:** `MemoryLayout` is a class and only takes a pointer size of 4 or 8 bytes, so a pointer read doesn't have to check the size.

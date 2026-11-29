@@ -233,7 +233,7 @@ public class RemoteProcessMemoryTests
     {
         RecordingSink sink = new();
         using Logger logger = new();
-        logger.Add(sink);
+        logger.AddSink(sink);
         using var memory = RemoteProcessMemory.Open(_process, logger).Unwrap();
 
         var error = memory.Read(new Address(0x10), new byte[4]).UnwrapErr();
@@ -342,9 +342,9 @@ file sealed class RecordingSink : ILogSink
 
     public LogLevel MinimumLevel => LogLevel.Trace;
 
-    public void Emit(in LogEvent e, int indent)
+    public void Write(in LogEvent logEvent)
     {
-        Messages.Add(e.Message);
+        Messages.Add(logEvent.Message);
     }
 
     public void Dispose()

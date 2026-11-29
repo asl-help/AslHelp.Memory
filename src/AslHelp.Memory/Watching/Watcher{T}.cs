@@ -156,7 +156,7 @@ public abstract class Watcher<T> : Watcher
         }
         catch (Exception ex)
         {
-            Fail(new ExceptionError(ex));
+            Fail(ExceptionError.FromException(ex));
             throw;
         }
 
