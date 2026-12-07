@@ -262,7 +262,7 @@ public class PeReaderExtensionsTests
 }
 
 file sealed class CountingMemory(
-    IMemoryReader inner) : IMemoryReader
+    IMemory inner) : IMemory
 {
     public MemoryLayout Layout => inner.Layout;
 

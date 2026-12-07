@@ -13,7 +13,7 @@ namespace AslHelp.Memory.Locating;
 ///     again. Once the global is located, <see cref="ReadPointer"/> doesn't allocate anything. This type is not thread
 ///     safe.
 /// </remarks>
-/// <param name="reader">The memory to read from.</param>
+/// <param name="memory">The memory to read from.</param>
 /// <param name="module">The module the routes start at.</param>
 /// <param name="locator">The routes to the global.</param>
 /// <param name="retryAfter">
@@ -22,13 +22,13 @@ namespace AslHelp.Memory.Locating;
 /// </param>
 /// <param name="logger">The logger to write the outcome of each locate to, or <see langword="null"/> to write nothing.</param>
 /// <exception cref="ArgumentNullException">
-///     <paramref name="reader"/>, <paramref name="module"/> or <paramref name="locator"/> is <see langword="null"/>.
+///     <paramref name="memory"/>, <paramref name="module"/> or <paramref name="locator"/> is <see langword="null"/>.
 /// </exception>
 /// <exception cref="ArgumentOutOfRangeException">
 ///     <paramref name="retryAfter"/> is negative.
 /// </exception>
 public sealed class GlobalPointer(
-    IMemoryReader reader,
+    IMemory memory,
     MemoryModule module,
     MemoryLocator locator,
     TimeSpan retryAfter,
@@ -36,7 +36,7 @@ public sealed class GlobalPointer(
 {
     private readonly MemoryLocator _locator = locator ?? throw new ArgumentNullException(nameof(locator));
     private readonly MemoryModule _module = module ?? throw new ArgumentNullException(nameof(module));
-    private readonly IMemoryReader _reader = reader ?? throw new ArgumentNullException(nameof(reader));
+    private readonly IMemory _memory = memory ?? throw new ArgumentNullException(nameof(memory));
     private readonly long _retryTicks = ToTimestampTicks(retryAfter);
 
     private ResultError? _error;
@@ -62,7 +62,7 @@ public sealed class GlobalPointer(
             return _error;
         }
 
-        if (!_locator.Locate(_reader, _module, logger).TryUnwrap(out _global, out _error))
+        if (!_locator.Locate(_memory, _module, logger).TryUnwrap(out _global, out _error))
         {
             long now = Stopwatch.GetTimestamp();
             _retryAt = _retryTicks > long.MaxValue - now ? long.MaxValue : now + _retryTicks;
@@ -86,7 +86,7 @@ public sealed class GlobalPointer(
             return error;
         }
 
-        return _reader.ReadPointer(address);
+        return _memory.ReadPointer(address);
     }
 
     // Converts to Stopwatch ticks and caps the result, because a wait of TimeSpan.MaxValue doesn't fit them.

@@ -16,12 +16,12 @@ internal sealed record ForwardSearchStep(
     int Offset) : AddressStep(Offset)
 {
     /// <inheritdoc/>
-    public override Result<Address> Resolve(IMemoryReader reader, MemoryModule module, Address from)
+    public override Result<Address> Resolve(IMemory memory, MemoryModule module, Address from)
     {
         // A window may reach past the module, so it's only cut at the end of the address space.
         MemoryRange window = new(from, Math.Min((ulong)Within, ulong.MaxValue - from.Value));
 
-        foreach (var match in MemoryScan.ScanRange(reader, window, Pattern))
+        foreach (var match in MemoryScan.ScanRange(memory, window, Pattern))
         {
             return match;
         }

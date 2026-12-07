@@ -16,13 +16,13 @@ internal sealed record ReadStep(
     int Offset) : AddressStep(Offset)
 {
     /// <inheritdoc/>
-    public override Result<Address> Resolve(IMemoryReader reader, MemoryModule module, Address from)
+    public override Result<Address> Resolve(IMemory memory, MemoryModule module, Address from)
     {
         return Kind switch
         {
-            ReadKind.Global => reader.ReadRelativeAddress(from, Size),
-            ReadKind.Displacement => reader.ReadDisplacementAddress(from, Size),
-            _ => reader.ReadPointer(from),
+            ReadKind.Global => memory.ReadRelativeAddress(from, Size),
+            ReadKind.Displacement => memory.ReadDisplacementAddress(from, Size),
+            _ => memory.ReadPointer(from),
         };
     }
 }

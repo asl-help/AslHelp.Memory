@@ -15,7 +15,7 @@ internal static class MemoryRegionExtensions
         /// </summary>
         /// <remarks>
         ///     The regions must be in ascending order without overlaps, as
-        ///     <see cref="IMemoryRegionProvider.GetRegions(MemoryRange)"/> returns them. A gap between two regions ends a
+        ///     <see cref="IMemoryRegions.GetRegions(MemoryRange)"/> returns them. Unlisted bytes between 2 regions end a
         ///     range. A region without the read and execute rights also ends a range and is left out. An execute-only
         ///     region counts as readable, because a read from another process still gets its bytes.
         /// </remarks>

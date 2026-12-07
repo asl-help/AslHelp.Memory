@@ -45,25 +45,25 @@ public sealed class MemoryLocator
     /// <summary>
     ///     Tries the routes until one of them locates the address.
     /// </summary>
-    /// <param name="reader">The memory to read from.</param>
+    /// <param name="memory">The memory to read from.</param>
     /// <param name="module">The module the routes start at.</param>
     /// <param name="logger">The logger to write the outcome of each route to, or <see langword="null"/> to write nothing.</param>
     /// <returns>
     ///     The address, or an error that lists each route with its failure.
     /// </returns>
     /// <exception cref="ArgumentNullException">
-    ///     <paramref name="reader"/> or <paramref name="module"/> is <see langword="null"/>.
+    ///     <paramref name="memory"/> or <paramref name="module"/> is <see langword="null"/>.
     /// </exception>
-    public Result<Address> Locate(IMemoryReader reader, MemoryModule module, Logger? logger = null)
+    public Result<Address> Locate(IMemory memory, MemoryModule module, Logger? logger = null)
     {
-        ArgumentNullException.ThrowIfNull(reader);
+        ArgumentNullException.ThrowIfNull(memory);
         ArgumentNullException.ThrowIfNull(module);
 
         List<string> failures = [with(_routes.Length)];
 
         foreach (var route in _routes)
         {
-            if (route.Locate(reader, module).TryUnwrap(out var address, out var error))
+            if (route.Locate(memory, module).TryUnwrap(out var address, out var error))
             {
                 // Interpolates the message, because the handler skips the lookup when the level is off.
                 logger?.Log(LogLevel.Debug, $"{SR.FormatLogRouteLocated(route.Name, address)}");

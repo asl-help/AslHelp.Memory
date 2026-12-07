@@ -18,13 +18,13 @@ internal sealed record ModuleSearchStep(
     /// <summary>
     ///     Searches <paramref name="module"/> for the pattern.
     /// </summary>
-    /// <param name="reader">The memory to read from.</param>
+    /// <param name="memory">The memory to read from.</param>
     /// <param name="module">The module to search.</param>
     /// <returns>
     ///     The addresses the pattern matches at, before the offset is added.
     /// </returns>
-    public IEnumerable<Address> FindMatches(IMemoryReader reader, MemoryModule module)
+    public IEnumerable<Address> FindMatches(IMemory memory, MemoryModule module)
     {
-        return MemoryScan.ScanRange(reader, module.Range, Pattern);
+        return MemoryScan.ScanRange(memory, module.Range, Pattern);
     }
 }

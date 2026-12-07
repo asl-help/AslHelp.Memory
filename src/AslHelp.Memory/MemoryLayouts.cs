@@ -26,8 +26,8 @@ public static class MemoryLayouts
 
 file sealed class X64Layout() : MemoryLayout<ulong>(ByteOrder.LittleEndian)
 {
-    public override Result<Address> ReadCodeReference(IMemoryReader reader, Address operand, int instructionRest)
+    public override Result<Address> ReadCodeReference(IMemory memory, Address operand, int instructionRest)
     {
-        return reader.ReadDisplacementAddress(operand, instructionRest);
+        return memory.ReadDisplacementAddress(operand, instructionRest);
     }
 }

@@ -8,8 +8,8 @@ namespace AslHelp.Memory.Tests;
 ///     Provides reads over a <see cref="BufferMemory"/> together with listed regions and modules.
 /// </summary>
 /// <param name="memory">The memory to read from.</param>
-internal sealed class ProviderMemory(
-    BufferMemory memory) : IMemoryReader, IMemoryRegionProvider, IMemoryModuleProvider
+internal sealed class ListingMemory(
+    BufferMemory memory) : IMemory, IMemoryRegions, IMemoryModules
 {
     public MemoryLayout Layout => memory.Layout;
 

@@ -64,7 +64,7 @@ public class ScanHoleTests
         Assert.That(found, Is.EqualTo([_base + 0xF00]));
     }
 
-    // A reader that lists its regions reads each readable part once instead of splitting the failed read.
+    // A memory that lists its regions reads each readable part once instead of splitting the failed read.
     [Test]
     public void ScanRange_OverListedRegions_ReadsEachReadablePartOnce()
     {
@@ -191,7 +191,7 @@ file sealed class OddPageLayout() : MemoryLayout<ulong>(ByteOrder.LittleEndian)
 // Fails every read that touches the hole, like a guard page in the middle of mapped memory.
 file sealed class HoleMemory(
     BufferMemory memory,
-    MemoryRange hole) : IMemoryReader
+    MemoryRange hole) : IMemory
 {
     public MemoryLayout Layout => memory.Layout;
 
@@ -205,7 +205,7 @@ file sealed class HoleMemory(
 // Fails every read that touches the hole and lists the hole as a region that allows no access.
 file sealed class RegionHoleMemory(
     BufferMemory memory,
-    MemoryRange hole) : IMemoryReader, IMemoryRegionProvider
+    MemoryRange hole) : IMemory, IMemoryRegions
 {
     public MemoryLayout Layout => memory.Layout;
 
@@ -232,7 +232,7 @@ file sealed class RegionHoleMemory(
 }
 
 file sealed class CountingMemory(
-    IMemoryReader memory) : IMemoryReader
+    IMemory memory) : IMemory
 {
     public MemoryLayout Layout => memory.Layout;
 

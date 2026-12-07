@@ -14,7 +14,7 @@ public sealed class StringWatcher : Watcher<string>
     private readonly Address _address;
     private readonly int _length;
     private readonly long[] _offsets;
-    private readonly IMemoryReader _reader;
+    private readonly IMemory _memory;
     private readonly StringType _type;
 
     // The string handed out by the latest read, which a later read with the same text returns again.
@@ -24,7 +24,7 @@ public sealed class StringWatcher : Watcher<string>
     ///     Initializes a new instance of the <see cref="StringWatcher"/> class.
     /// </summary>
     /// <param name="ticks">The tick counter that limits the watcher to one read per tick.</param>
-    /// <param name="reader">The memory to read from.</param>
+    /// <param name="memory">The memory to read from.</param>
     /// <param name="type">The encoding of the string.</param>
     /// <param name="length">
     ///     The number of units to read, counted in bytes for <see cref="StringType.Ascii"/> and
@@ -34,7 +34,7 @@ public sealed class StringWatcher : Watcher<string>
     /// <param name="address">The address the path starts at.</param>
     /// <param name="offsets">The offset to add after each pointer read.</param>
     /// <exception cref="ArgumentNullException">
-    ///     <paramref name="ticks"/>, <paramref name="reader"/> or <paramref name="offsets"/> is <see langword="null"/>.
+    ///     <paramref name="ticks"/>, <paramref name="memory"/> or <paramref name="offsets"/> is <see langword="null"/>.
     /// </exception>
     /// <exception cref="ArgumentOutOfRangeException">
     ///     <paramref name="length"/> is negative or above <see cref="int.MaxValue"/> / 2, or <paramref name="type"/> isn't a
@@ -42,18 +42,18 @@ public sealed class StringWatcher : Watcher<string>
     /// </exception>
     public StringWatcher(
         ITickCounter ticks,
-        IMemoryReader reader,
+        IMemory memory,
         StringType type,
         int length,
         Address address,
         params long[] offsets)
         : base(ticks)
     {
-        ArgumentNullException.ThrowIfNull(reader);
-        MemoryReaderExtensions.ThrowIfNotFixedString(type, length);
+        ArgumentNullException.ThrowIfNull(memory);
+        MemoryReadExtensions.ThrowIfNotFixedString(type, length);
         ArgumentNullException.ThrowIfNull(offsets);
 
-        _reader = reader;
+        _memory = memory;
         _type = type;
         _length = length;
         _address = address;
@@ -74,12 +74,12 @@ public sealed class StringWatcher : Watcher<string>
     /// <inheritdoc/>
     protected override Result<string> Read()
     {
-        if (!_reader.Deref(_address, _offsets).TryUnwrap(out var address, out var error))
+        if (!_memory.Deref(_address, _offsets).TryUnwrap(out var address, out var error))
         {
             return error;
         }
 
-        var read = MemoryReaderExtensions.ReadFixedStringReusing(_reader, address, _type, _length, _latest);
+        var read = MemoryReadExtensions.ReadFixedStringReusing(_memory, address, _type, _length, _latest);
         if (read.IsOk)
         {
             _latest = read.Value;

@@ -8,7 +8,7 @@ namespace AslHelp.Memory.Tests.Watching;
 public partial class WatcherTests
 {
     private sealed class CountingMemory(
-        IMemoryReader inner) : IMemoryReader
+        IMemory inner) : IMemory
     {
         public int Reads { get; private set; }
 
@@ -22,7 +22,7 @@ public partial class WatcherTests
     }
 
     private sealed class SwitchableMemory(
-        IMemoryReader inner) : IMemoryReader
+        IMemory inner) : IMemory
     {
         public bool Fail { get; set; }
 

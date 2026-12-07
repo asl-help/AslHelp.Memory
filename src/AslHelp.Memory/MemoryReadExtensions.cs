@@ -6,14 +6,14 @@ using System.Runtime.InteropServices;
 namespace AslHelp.Memory;
 
 /// <summary>
-///     Provides typed reads over an <see cref="IMemoryReader"/> in the reader's layout.
+///     Provides typed reads over an <see cref="IMemory"/> in the memory's layout.
 /// </summary>
-public static partial class MemoryReaderExtensions
+public static partial class MemoryReadExtensions
 {
     // The number of pointers a read keeps on the stack.
     private const int StackPointers = 8;
 
-    extension(IMemoryReader reader)
+    extension(IMemory memory)
     {
         /// <summary>
         ///     Reads a value of type <typeparamref name="T"/> at <paramref name="address"/>.
@@ -30,28 +30,72 @@ public static partial class MemoryReaderExtensions
         ///     The value, or the error of the read.
         /// </returns>
         /// <exception cref="ArgumentNullException">
-        ///     The reader is <see langword="null"/>.
+        ///     The memory is <see langword="null"/>.
         /// </exception>
         public Result<T> Read<T>(Address address)
             where T : unmanaged
         {
-            ArgumentNullException.ThrowIfNull(reader);
+            ArgumentNullException.ThrowIfNull(memory);
 
             if (ValueShape<T>.IsHostSized)
             {
-                return reader.ReadPointer(address).TryUnwrap(out var pointer, out var error) ? ToHostSized<T>(pointer) : error;
+                return memory.ReadPointer(address).TryUnwrap(out var pointer, out var error) ? ToHostSized<T>(pointer) : error;
             }
 
             Span<T> value = stackalloc T[1];
 
-            var read = reader.Read(address, MemoryMarshal.AsBytes(value));
+            var read = memory.Read(address, MemoryMarshal.AsBytes(value));
             if (read.IsErr)
             {
                 return read.Error;
             }
 
-            reader.Layout.ToHostOrder(value);
+            memory.Layout.ToHostOrder(value);
             return value[0];
+        }
+
+        /// <summary>
+        ///     Reads consecutive values of type <typeparamref name="T"/> at <paramref name="address"/> until
+        ///     <paramref name="destination"/> is full.
+        /// </summary>
+        /// <remarks>
+        ///     Each element follows the same byte order rule as <c>Read</c>. The elements are read in 1 read and decoded in 1
+        ///     call to the layout. <paramref name="destination"/> can be partly filled after a failure.
+        /// </remarks>
+        /// <typeparam name="T">The unmanaged element type.</typeparam>
+        /// <param name="address">The address of the first element.</param>
+        /// <param name="destination">The elements to fill.</param>
+        /// <returns>
+        ///     A successful result if every element was read. Otherwise, the error of the read or of a pointer that
+        ///     doesn't fit the host.
+        /// </returns>
+        /// <exception cref="ArgumentNullException">
+        ///     The memory is <see langword="null"/>.
+        /// </exception>
+        public Result Read<T>(Address address, Span<T> destination)
+            where T : unmanaged
+        {
+            ArgumentNullException.ThrowIfNull(memory);
+
+            // Returns before the read, because backends differ on a read of 0 bytes.
+            if (destination.IsEmpty)
+            {
+                return Result.Ok();
+            }
+
+            if (ValueShape<T>.IsHostSized)
+            {
+                return ReadHostSized(memory, address, destination);
+            }
+
+            var read = memory.Read(address, MemoryMarshal.AsBytes(destination));
+            if (read.IsErr)
+            {
+                return read.Error;
+            }
+
+            memory.Layout.ToHostOrder(destination);
+            return Result.Ok();
         }
 
         /// <summary>
@@ -68,7 +112,7 @@ public static partial class MemoryReaderExtensions
         ///     The elements, or the error of the read.
         /// </returns>
         /// <exception cref="ArgumentNullException">
-        ///     The reader is <see langword="null"/>.
+        ///     The memory is <see langword="null"/>.
         /// </exception>
         /// <exception cref="ArgumentOutOfRangeException">
         ///     <paramref name="count"/> is negative.
@@ -76,7 +120,7 @@ public static partial class MemoryReaderExtensions
         public Result<T[]> ReadArray<T>(Address address, int count)
             where T : unmanaged
         {
-            ArgumentNullException.ThrowIfNull(reader);
+            ArgumentNullException.ThrowIfNull(memory);
             ArgumentOutOfRangeException.ThrowIfNegative(count);
 
             if (count == 0)
@@ -86,7 +130,7 @@ public static partial class MemoryReaderExtensions
 
             var values = new T[count];
 
-            var read = ReadArrayInto(reader, address, values.AsSpan());
+            var read = memory.Read(address, values.AsSpan());
             if (read.IsErr)
             {
                 return read.Error;
@@ -103,21 +147,44 @@ public static partial class MemoryReaderExtensions
         ///     The zero-extended pointer, or the error of the read.
         /// </returns>
         /// <exception cref="ArgumentNullException">
-        ///     The reader is <see langword="null"/>.
+        ///     The memory is <see langword="null"/>.
         /// </exception>
         public Result<Address> ReadPointer(Address address)
         {
-            ArgumentNullException.ThrowIfNull(reader);
+            ArgumentNullException.ThrowIfNull(memory);
 
             Span<Address> pointer = stackalloc Address[1];
 
-            var read = ReadPointers(reader, address, pointer);
+            var read = ReadPointers(memory, address, pointer);
             if (read.IsErr)
             {
                 return read.Error;
             }
 
             return pointer[0];
+        }
+
+        /// <summary>
+        ///     Reads the pointer at position <paramref name="index"/> of a run of pointers that starts at
+        ///     <paramref name="address"/>.
+        /// </summary>
+        /// <remarks>
+        ///     The pointer is read at <paramref name="address"/> plus <paramref name="index"/> times the layout's pointer
+        ///     size, like <c>ReadPointer</c> at that address.
+        /// </remarks>
+        /// <param name="address">The address of the first pointer.</param>
+        /// <param name="index">The position of the pointer in the run.</param>
+        /// <returns>
+        ///     The zero-extended pointer, or the error of the read.
+        /// </returns>
+        /// <exception cref="ArgumentNullException">
+        ///     The memory is <see langword="null"/>.
+        /// </exception>
+        public Result<Address> ReadPointer(Address address, int index)
+        {
+            ArgumentNullException.ThrowIfNull(memory);
+
+            return memory.ReadPointer(address + ((long)index * memory.Layout.PointerSize));
         }
 
         /// <summary>
@@ -133,56 +200,35 @@ public static partial class MemoryReaderExtensions
         ///     The final address, or the error of the first read that failed.
         /// </returns>
         /// <exception cref="ArgumentNullException">
-        ///     The reader is <see langword="null"/>.
+        ///     The memory is <see langword="null"/>.
         /// </exception>
         public Result<Address> Deref(Address address, params ReadOnlySpan<long> offsets)
         {
-            ArgumentNullException.ThrowIfNull(reader);
+            ArgumentNullException.ThrowIfNull(memory);
 
             foreach (long offset in offsets)
             {
-                var pointer = reader.ReadPointer(address);
+                var pointer = memory.ReadPointer(address);
                 if (!pointer.TryUnwrap(out address, out var error))
                 {
                     return error;
                 }
 
-                address = reader.Layout.Truncate(address + offset);
+                address = memory.Layout.Truncate(address + offset);
             }
 
             return address;
         }
     }
 
-    /// <summary>
-    ///     Reads consecutive values as <c>ReadArray</c> does, into <paramref name="values"/>.
-    /// </summary>
-    internal static Result ReadArrayInto<T>(IMemoryReader reader, Address address, Span<T> values)
-        where T : unmanaged
-    {
-        if (ValueShape<T>.IsHostSized)
-        {
-            return ReadHostSized(reader, address, values);
-        }
-
-        var read = reader.Read(address, MemoryMarshal.AsBytes(values));
-        if (read.IsErr)
-        {
-            return read.Error;
-        }
-
-        reader.Layout.ToHostOrder(values);
-        return Result.Ok();
-    }
-
     // Reads pointers of the layout's size, because nint and nuint follow the host and not the target.
-    private static Result ReadHostSized<T>(IMemoryReader reader, Address address, Span<T> values)
+    private static Result ReadHostSized<T>(IMemory memory, Address address, Span<T> values)
         where T : unmanaged
     {
         using var scratch = new Scratch<Address>(stackalloc Address[StackPointers], values.Length);
         var pointers = scratch.Buffer;
 
-        var read = ReadPointers(reader, address, pointers);
+        var read = ReadPointers(memory, address, pointers);
         if (read.IsErr)
         {
             return read.Error;
@@ -200,13 +246,13 @@ public static partial class MemoryReaderExtensions
     }
 
     // Reads all pointers in 1 read and decodes them through the layout.
-    private static Result ReadPointers(IMemoryReader reader, Address address, Span<Address> pointers)
+    private static Result ReadPointers(IMemory memory, Address address, Span<Address> pointers)
     {
-        var layout = reader.Layout;
+        var layout = memory.Layout;
         using var scratch = new Scratch<byte>(stackalloc byte[StackPointers * sizeof(ulong)], checked(layout.PointerSize * pointers.Length));
         var bytes = scratch.Buffer;
 
-        var read = reader.Read(address, bytes);
+        var read = memory.Read(address, bytes);
         if (read.IsErr)
         {
             return read.Error;

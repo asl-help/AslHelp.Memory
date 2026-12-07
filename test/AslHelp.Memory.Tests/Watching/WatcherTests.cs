@@ -278,9 +278,9 @@ public partial class WatcherTests
         Assert.That(watcher.Error, Is.Null);
     }
 
-    // Each memory watcher refuses a null reader.
+    // Each memory watcher refuses a null memory.
     [Test]
-    public void Constructor_ANullReader_Throws()
+    public void Constructor_ANullMemory_Throws()
     {
         ManualTicks ticks = new();
 
@@ -288,13 +288,13 @@ public partial class WatcherTests
         {
             Assert.That(
                 () => new MemoryWatcher<int>(ticks, null!, Address.Zero),
-                Throws.ArgumentNullException.With.Property("ParamName").EqualTo("reader"));
+                Throws.ArgumentNullException.With.Property("ParamName").EqualTo("memory"));
             Assert.That(
                 () => new StringWatcher(ticks, null!, StringType.Utf8, 1, Address.Zero),
-                Throws.ArgumentNullException.With.Property("ParamName").EqualTo("reader"));
+                Throws.ArgumentNullException.With.Property("ParamName").EqualTo("memory"));
             Assert.That(
                 () => new ArrayWatcher<int>(ticks, null!, 1, Address.Zero),
-                Throws.ArgumentNullException.With.Property("ParamName").EqualTo("reader"));
+                Throws.ArgumentNullException.With.Property("ParamName").EqualTo("memory"));
         }
     }
 

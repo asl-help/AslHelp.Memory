@@ -5,13 +5,8 @@ namespace AslHelp.Memory;
 /// <summary>
 ///     Defines reads of raw bytes from a target's memory.
 /// </summary>
-public interface IMemoryReader
+public interface IMemoryBytes
 {
-    /// <summary>
-    ///     Gets the layout that decodes the values of the memory.
-    /// </summary>
-    MemoryLayout Layout { get; }
-
     /// <summary>
     ///     Reads bytes starting at an address until a buffer is full.
     /// </summary>

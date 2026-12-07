@@ -15,25 +15,25 @@ public sealed class MemoryWatcher<T> : Watcher<T>
 {
     private readonly Address _address;
     private readonly long[] _offsets;
-    private readonly IMemoryReader _reader;
+    private readonly IMemory _memory;
 
     /// <summary>
     ///     Initializes a new instance of the <see cref="MemoryWatcher{T}"/> class.
     /// </summary>
     /// <param name="ticks">The tick counter that limits the watcher to one read per tick.</param>
-    /// <param name="reader">The memory to read from.</param>
+    /// <param name="memory">The memory to read from.</param>
     /// <param name="address">The address the path starts at.</param>
     /// <param name="offsets">The offset to add after each pointer read.</param>
     /// <exception cref="ArgumentNullException">
-    ///     <paramref name="ticks"/>, <paramref name="reader"/> or <paramref name="offsets"/> is <see langword="null"/>.
+    ///     <paramref name="ticks"/>, <paramref name="memory"/> or <paramref name="offsets"/> is <see langword="null"/>.
     /// </exception>
-    public MemoryWatcher(ITickCounter ticks, IMemoryReader reader, Address address, params long[] offsets)
+    public MemoryWatcher(ITickCounter ticks, IMemory memory, Address address, params long[] offsets)
         : base(ticks, UnmanagedComparer<T>.Instance)
     {
-        ArgumentNullException.ThrowIfNull(reader);
+        ArgumentNullException.ThrowIfNull(memory);
         ArgumentNullException.ThrowIfNull(offsets);
 
-        _reader = reader;
+        _memory = memory;
         _address = address;
         _offsets = offsets;
     }
@@ -52,11 +52,11 @@ public sealed class MemoryWatcher<T> : Watcher<T>
     /// <inheritdoc/>
     protected override Result<T> Read()
     {
-        if (!_reader.Deref(_address, _offsets).TryUnwrap(out var address, out var error))
+        if (!_memory.Deref(_address, _offsets).TryUnwrap(out var address, out var error))
         {
             return error;
         }
 
-        return _reader.Read<T>(address);
+        return _memory.Read<T>(address);
     }
 }

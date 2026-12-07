@@ -15,7 +15,7 @@ internal sealed record BackwardSearchStep(
     int Offset) : AddressStep(Offset)
 {
     /// <inheritdoc/>
-    public override Result<Address> Resolve(IMemoryReader reader, MemoryModule module, Address from)
+    public override Result<Address> Resolve(IMemory memory, MemoryModule module, Address from)
     {
         // A window may reach before the module, so it's only cut at the start of the address space.
         ulong size = (ulong)Within;
@@ -24,7 +24,7 @@ internal sealed record BackwardSearchStep(
             : new(new Address(from.Value - size), size);
 
         Address? nearest = null;
-        foreach (var match in MemoryScan.ScanRange(reader, window, Pattern))
+        foreach (var match in MemoryScan.ScanRange(memory, window, Pattern))
         {
             nearest = match;
         }

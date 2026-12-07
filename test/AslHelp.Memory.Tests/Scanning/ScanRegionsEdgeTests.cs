@@ -72,7 +72,7 @@ public class ScanRegionsEdgeTests
         Assert.That(found, Is.EqualTo([_base, _base + 4, _base + 6]));
     }
 
-    private static ProviderMemory NewMemory(byte[] bytes)
+    private static ListingMemory NewMemory(byte[] bytes)
     {
         return new(new(_base, bytes, MemoryLayouts.X64));
     }

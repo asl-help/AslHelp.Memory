@@ -10,6 +10,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/2.0.0/),
 - Added `MemoryLayout<TPointer>`, a layout with pointers of any size in either byte order. A pointer of 1, 2, 4 or 8 bytes decodes as that number. Any other size up to 8 is put together byte by byte. A larger pointer keeps its 8 low-order bytes.
 - Added `MemoryLayouts.X86` and `MemoryLayouts.X64`, 1 instance each.
 - Added `ReadPointer`, `ReadPointers`, `Truncate`, `ToHostOrder`, `Read<T>`, `ReadCodeReference` and `PageSize` to `MemoryLayout`, so a derived layout decides how its values decode, such as pointers with tag bits.
+- Added `IMemoryBytes`, the interface with the raw `Read` that `IMemory` derives from.
+- Added `Read<T>(address, destination)`, which fills a span of values with 1 read.
+- Added `ReadPointer(address, index)`, which reads the pointer at an index of a run of pointers.
 
 ### Changed
 - Bumped AslHelp.Logging and AslHelp.Results to 1.0.0-preview.1.
@@ -17,6 +20,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/2.0.0/),
 - **Breaking:** Moved `MemoryLayout.X86` and `MemoryLayout.X64` to `MemoryLayouts.X86` and `MemoryLayouts.X64`.
 - **Breaking:** Changed `MemoryLayout.PointerSize` from a `byte` to an `int`.
 - **Breaking:** Made `ReadRelativeAddress` read a RIP-relative operand only on `MemoryLayouts.X64`, through its `ReadCodeReference`. Any other layout reads an absolute pointer of its own size.
+- **Breaking:** Renamed `IMemoryReader` to `IMemory`. Its `Read` moved to `IMemoryBytes`.
+- **Breaking:** Renamed `IMemoryRegionProvider` to `IMemoryRegions`.
+- **Breaking:** Renamed `IMemoryModuleProvider` to `IMemoryModules`.
+- **Breaking:** Renamed `MemoryReaderExtensions` to `MemoryReadExtensions`.
+- **Breaking:** Renamed `MemoryModuleProviderExtensions` to `MemoryModulesExtensions`.
+- **Breaking:** Renamed the `reader` parameter of `MemoryLocator.Locate`, `GlobalPointer`, `MemoryScan.ScanRegions` and the memory watchers to `memory`.
 - Made `Read` and `ReadArray` read an enum in the layout's byte order.
 - Made `Deref` and `ReadDisplacementAddress` cut each address to the layout's pointer width.
 - Made `ReadString` and a scan that splits a failed read stop at the page borders of `MemoryLayout.PageSize`.
