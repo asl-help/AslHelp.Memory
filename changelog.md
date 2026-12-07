@@ -6,8 +6,23 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/2.0.0/),
 
 ## [Unreleased]
 
+### Added
+- Added `MemoryLayout<TPointer>`, a layout with pointers of any size in either byte order. A pointer of 1, 2, 4 or 8 bytes decodes as that number. Any other size up to 8 is put together byte by byte. A larger pointer keeps its 8 low-order bytes.
+- Added `MemoryLayouts.X86` and `MemoryLayouts.X64`, 1 instance each.
+- Added `ReadPointer`, `ReadPointers`, `Truncate`, `ToHostOrder`, `Read<T>`, `ReadCodeReference` and `PageSize` to `MemoryLayout`, so a derived layout decides how its values decode, such as pointers with tag bits.
+
 ### Changed
 - Bumped AslHelp.Logging and AslHelp.Results to 1.0.0-preview.1.
+- **Breaking:** Made `MemoryLayout` an abstract class that decodes values. `new MemoryLayout(4, ByteOrder.BigEndian)` -> `new MemoryLayout<uint>(ByteOrder.BigEndian)`.
+- **Breaking:** Moved `MemoryLayout.X86` and `MemoryLayout.X64` to `MemoryLayouts.X86` and `MemoryLayouts.X64`.
+- **Breaking:** Changed `MemoryLayout.PointerSize` from a `byte` to an `int`.
+- **Breaking:** Made `ReadRelativeAddress` read a RIP-relative operand only on `MemoryLayouts.X64`, through its `ReadCodeReference`. Any other layout reads an absolute pointer of its own size.
+- Made `Read` and `ReadArray` read an enum in the layout's byte order.
+- Made `Deref` and `ReadDisplacementAddress` cut each address to the layout's pointer width.
+- Made `ReadString` and a scan that splits a failed read stop at the page borders of `MemoryLayout.PageSize`.
+
+### Removed
+- **Breaking:** Removed `MemoryLayout.ByteOrder`. A layout decodes values itself.
 
 ## [1.0.0-preview.1] - 2026-11-29
 

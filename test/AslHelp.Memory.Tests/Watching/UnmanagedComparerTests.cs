@@ -71,7 +71,7 @@ public class UnmanagedComparerTests
     [Test]
     public void MemoryWatcher_AStructWithoutIEquatable_AllocatesNothingPerTick()
     {
-        BufferMemory memory = new(Address.Zero, new byte[8], MemoryLayout.X64);
+        BufferMemory memory = new(Address.Zero, new byte[8], MemoryLayouts.X64);
         ManualTicks ticks = new();
         MemoryWatcher<Point> watcher = new(ticks, memory, Address.Zero);
         _ = watcher.Current;

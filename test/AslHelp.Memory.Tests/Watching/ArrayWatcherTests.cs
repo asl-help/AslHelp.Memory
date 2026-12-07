@@ -209,7 +209,7 @@ public class ArrayWatcherTests
             BitConverter.GetBytes(values[i]).CopyTo(bytes, i * sizeof(int));
         }
 
-        return new(Address.Zero, bytes, MemoryLayout.X64);
+        return new(Address.Zero, bytes, MemoryLayouts.X64);
     }
 }
 

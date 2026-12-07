@@ -12,7 +12,7 @@ namespace AslHelp.Memory;
 /// </remarks>
 /// <param name="baseAddress">The address of the first byte.</param>
 /// <param name="bytes">The bytes the memory consists of.</param>
-/// <param name="layout">The pointer size and byte order of the memory.</param>
+/// <param name="layout">The layout that decodes the values of the memory.</param>
 /// <exception cref="ArgumentNullException">
 ///     <paramref name="bytes"/> or <paramref name="layout"/> is <see langword="null"/>.
 /// </exception>

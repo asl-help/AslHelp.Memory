@@ -74,6 +74,6 @@ public class ScanRegionsEdgeTests
 
     private static ProviderMemory NewMemory(byte[] bytes)
     {
-        return new(new(_base, bytes, MemoryLayout.X64));
+        return new(new(_base, bytes, MemoryLayouts.X64));
     }
 }

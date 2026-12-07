@@ -62,7 +62,7 @@ public sealed class RemoteProcessMemory : IMemoryReader, IMemoryWriter, IMemoryR
     {
         _handle = handle;
         _processId = processId;
-        _isWow64 = layout.PointerSize == sizeof(uint) && Environment.Is64BitProcess;
+        _isWow64 = layout == MemoryLayouts.X86 && Environment.Is64BitProcess;
         Layout = layout;
         _logger = logger;
     }
@@ -295,18 +295,18 @@ public sealed class RemoteProcessMemory : IMemoryReader, IMemoryWriter, IMemoryR
 
         if (!Environment.Is64BitOperatingSystem)
         {
-            layout = MemoryLayout.X86;
+            layout = MemoryLayouts.X86;
             return true;
         }
 
         if (!PInvoke.IsWow64Process(handle, out var isWow64))
         {
             win32Error = Marshal.GetLastWin32Error();
-            layout = MemoryLayout.X86;
+            layout = MemoryLayouts.X86;
             return false;
         }
 
-        layout = isWow64 ? MemoryLayout.X86 : MemoryLayout.X64;
+        layout = isWow64 ? MemoryLayouts.X86 : MemoryLayouts.X64;
         return true;
     }
 

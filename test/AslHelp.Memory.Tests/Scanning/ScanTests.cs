@@ -42,7 +42,7 @@ public class ScanTests
     [Test]
     public void ScanRange_OneMatch_ReturnsItsAddress()
     {
-        BufferMemory memory = new(_base, [0x00, 0xAB, 0xCD, 0x00], MemoryLayout.X64);
+        BufferMemory memory = new(_base, [0x00, 0xAB, 0xCD, 0x00], MemoryLayouts.X64);
 
         var found = MemoryScan.ScanRange(memory, memory.Range, ScanPattern.Parse("AB CD"));
 
@@ -53,7 +53,7 @@ public class ScanTests
     [Test]
     public void ScanRange_OverlappingMatches_ReturnsEachOne()
     {
-        BufferMemory memory = new(_base, [0xAA, 0xAA, 0xAA, 0x00, 0xAA], MemoryLayout.X64);
+        BufferMemory memory = new(_base, [0xAA, 0xAA, 0xAA, 0x00, 0xAA], MemoryLayouts.X64);
 
         var found = MemoryScan.ScanRange(memory, memory.Range, ScanPattern.Parse("AA AA"));
 
@@ -64,7 +64,7 @@ public class ScanTests
     [Test]
     public void ScanRange_Wildcards_MatchAnyByte()
     {
-        BufferMemory memory = new(_base, [0x48, 0x11, 0x05, 0x48, 0x22, 0x06, 0x48, 0x33, 0x05], MemoryLayout.X64);
+        BufferMemory memory = new(_base, [0x48, 0x11, 0x05, 0x48, 0x22, 0x06, 0x48, 0x33, 0x05], MemoryLayouts.X64);
 
         var found = MemoryScan.ScanRange(memory, memory.Range, ScanPattern.Parse("48 ?? 05"));
 
@@ -75,7 +75,7 @@ public class ScanTests
     [Test]
     public void ScanRange_OnlyNibbles_MatchesByNibble()
     {
-        BufferMemory memory = new(_base, [0x12, 0x4F, 0x40, 0x3F], MemoryLayout.X64);
+        BufferMemory memory = new(_base, [0x12, 0x4F, 0x40, 0x3F], MemoryLayouts.X64);
 
         var found = MemoryScan.ScanRange(memory, memory.Range, ScanPattern.Parse("4? ?F"));
 
@@ -88,7 +88,7 @@ public class ScanTests
     {
         byte[] bytes = new byte[MemoryScan.ChunkSize];
         bytes[10] = 0xAB;
-        BufferMemory memory = new(_base, bytes, MemoryLayout.X64);
+        BufferMemory memory = new(_base, bytes, MemoryLayouts.X64);
 
         var found = MemoryScan.ScanRange(memory, new(_base, MemoryScan.ChunkSize * 3UL), ScanPattern.Parse("AB"));
 
@@ -99,7 +99,7 @@ public class ScanTests
     [Test]
     public void ScanRange_ShorterThanThePattern_ReturnsNothing()
     {
-        BufferMemory memory = new(_base, [0xAB], MemoryLayout.X64);
+        BufferMemory memory = new(_base, [0xAB], MemoryLayouts.X64);
 
         Assert.That(MemoryScan.ScanRange(memory, memory.Range, ScanPattern.Parse("AB CD")), Is.Empty);
     }
@@ -108,7 +108,7 @@ public class ScanTests
     [Test]
     public void ScanRange_TakingTheFirstMatch_StopsEarly()
     {
-        CountingMemory memory = new(new(_base, new byte[MemoryScan.ChunkSize * 4], MemoryLayout.X64));
+        CountingMemory memory = new(new(_base, new byte[MemoryScan.ChunkSize * 4], MemoryLayouts.X64));
 
         var first = MemoryScan.ScanRange(memory, new(_base, MemoryScan.ChunkSize * 4UL), ScanPattern.Parse("00")).First();
 
@@ -123,7 +123,7 @@ public class ScanTests
     [Test]
     public void ScanRegions_MixedProtection_SearchesOnlyReadableRegions()
     {
-        ProviderMemory memory = new(new(_base, [0xAB, 0x00, 0xAB, 0x00], MemoryLayout.X64));
+        ProviderMemory memory = new(new(_base, [0xAB, 0x00, 0xAB, 0x00], MemoryLayouts.X64));
         memory.Regions.Add(new(new(_base, 2), MemoryProtection.None));
         memory.Regions.Add(new(new(_base + 2, 2), MemoryProtection.Read | MemoryProtection.Execute));
 
@@ -136,7 +136,7 @@ public class ScanTests
     [Test]
     public void ScanRegions_AMatchAcrossAdjacentRegions_IsFoundOnce()
     {
-        ProviderMemory memory = new(new(_base, [0x00, 0xAB, 0xCD, 0x00], MemoryLayout.X64));
+        ProviderMemory memory = new(new(_base, [0x00, 0xAB, 0xCD, 0x00], MemoryLayouts.X64));
         memory.Regions.Add(new(new(_base, 2), MemoryProtection.Read));
         memory.Regions.Add(new(new(_base + 2, 2), MemoryProtection.Read | MemoryProtection.Write));
 
@@ -149,7 +149,7 @@ public class ScanTests
     [Test]
     public void ScanRegions_AMatchAcrossAGap_IsNotFound()
     {
-        ProviderMemory memory = new(new(_base, [0x00, 0xAB, 0xCD, 0xEF, 0x00], MemoryLayout.X64));
+        ProviderMemory memory = new(new(_base, [0x00, 0xAB, 0xCD, 0xEF, 0x00], MemoryLayouts.X64));
         memory.Regions.Add(new(new(_base, 2), MemoryProtection.Read));
         memory.Regions.Add(new(new(_base + 3, 2), MemoryProtection.Read));
 
@@ -162,7 +162,7 @@ public class ScanTests
     [Test]
     public void ScanRegions_ARegionStartingBeforeTheRange_SkipsMatchesBeforeIt()
     {
-        ProviderMemory memory = new(new(_base, [0xAB, 0x00, 0xAB, 0x00], MemoryLayout.X64));
+        ProviderMemory memory = new(new(_base, [0xAB, 0x00, 0xAB, 0x00], MemoryLayouts.X64));
         memory.Regions.Add(new(new(_base, 4), MemoryProtection.Read));
 
         var found = MemoryScan.ScanRegions(memory, new(_base + 2, 2), ScanPattern.Parse("AB")).Unwrap();
@@ -174,7 +174,7 @@ public class ScanTests
     [Test]
     public void ScanRegions_AMatchAcrossTheRangeEnd_IsNotFound()
     {
-        ProviderMemory memory = new(new(_base, [0x00, 0xAB, 0xCD, 0x00], MemoryLayout.X64));
+        ProviderMemory memory = new(new(_base, [0x00, 0xAB, 0xCD, 0x00], MemoryLayouts.X64));
         memory.Regions.Add(new(new(_base, 4), MemoryProtection.Read));
 
         var found = MemoryScan.ScanRegions(memory, new(_base, 2), ScanPattern.Parse("AB CD")).Unwrap();
@@ -186,7 +186,7 @@ public class ScanTests
     [Test]
     public void ScanRegions_InARange_SearchesOnlyReadableRegions()
     {
-        ProviderMemory memory = new(new(_base, [0xAB, 0x00, 0xAB, 0x00, 0xAB, 0x00], MemoryLayout.X64));
+        ProviderMemory memory = new(new(_base, [0xAB, 0x00, 0xAB, 0x00, 0xAB, 0x00], MemoryLayouts.X64));
         memory.Regions.Add(new(new(_base, 2), MemoryProtection.None));
         memory.Regions.Add(new(new(_base + 2, 2), MemoryProtection.Read));
         memory.Regions.Add(new(new(_base + 4, 2), MemoryProtection.Read));
@@ -200,7 +200,7 @@ public class ScanTests
     [Test]
     public void ScanRegions_ARangeAcrossAdjacentRegions_FindsAMatchAcrossThem()
     {
-        ProviderMemory memory = new(new(_base, [0x00, 0xAB, 0xCD, 0xAB, 0xCD], MemoryLayout.X64));
+        ProviderMemory memory = new(new(_base, [0x00, 0xAB, 0xCD, 0xAB, 0xCD], MemoryLayouts.X64));
         memory.Regions.Add(new(new(_base, 2), MemoryProtection.Read));
         memory.Regions.Add(new(new(_base + 2, 3), MemoryProtection.Read));
 
@@ -214,7 +214,7 @@ public class ScanTests
     public void ScanRegions_ARangeEndingAtTheTopOfMemory_IsSearched()
     {
         Address top = new(ulong.MaxValue - 7);
-        ProviderMemory memory = new(new(top, [0xAB, 0x00, 0x00, 0x00, 0x00, 0x00, 0xAB, 0x00], MemoryLayout.X64));
+        ProviderMemory memory = new(new(top, [0xAB, 0x00, 0x00, 0x00, 0x00, 0x00, 0xAB, 0x00], MemoryLayouts.X64));
         memory.Regions.Add(new(new(top, 8), MemoryProtection.Read));
 
         var found = MemoryScan.ScanRegions(memory, new(top + 4, 4), ScanPattern.Parse("AB")).Unwrap();
@@ -226,7 +226,7 @@ public class ScanTests
     [Test]
     public void ScanRegions_RegionsNotListed_ReturnsTheError()
     {
-        UnlistedMemory memory = new(new(_base, [0xAB], MemoryLayout.X64));
+        UnlistedMemory memory = new(new(_base, [0xAB], MemoryLayouts.X64));
 
         var found = MemoryScan.ScanRegions(memory, new(_base, 0x10), ScanPattern.Parse("AB"));
 
@@ -237,7 +237,7 @@ public class ScanTests
     [Test]
     public void ScanRegions_ARegionUnreadableAfterTheListing_IsSkipped()
     {
-        ProviderMemory memory = new(new(_base, [0x00, 0xAB], MemoryLayout.X64));
+        ProviderMemory memory = new(new(_base, [0x00, 0xAB], MemoryLayouts.X64));
         memory.Regions.Add(new(new(new Address(0x100), 2), MemoryProtection.Read));
         memory.Regions.Add(new(new(_base, 2), MemoryProtection.Read));
 

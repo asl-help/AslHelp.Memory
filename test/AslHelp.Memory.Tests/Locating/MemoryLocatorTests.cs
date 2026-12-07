@@ -77,7 +77,7 @@ public class MemoryLocatorTests
         byte[] bytes = new byte[0x40];
         bytes[at] = value;
 
-        return new(_base, bytes, MemoryLayout.X64);
+        return new(_base, bytes, MemoryLayouts.X64);
     }
 
     private static MemoryModule Module(BufferMemory memory)

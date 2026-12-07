@@ -1,5 +1,4 @@
 using System;
-using System.Buffers.Binary;
 using System.Runtime.InteropServices;
 using System.Text;
 
@@ -61,7 +60,8 @@ public static partial class MemoryReaderExtensions
             }
 
             int unit = UnitSize(type);
-            var order = reader.Layout.ByteOrder;
+            var layout = reader.Layout;
+            int pageSize = layout.PageSize;
 
             // Reserves room for the terminator after the longest accepted string.
             int end = (maxLength + 1) * unit;
@@ -75,7 +75,7 @@ public static partial class MemoryReaderExtensions
             while (filled < end)
             {
                 var start = address + filled;
-                int toPageEnd = PageSize - (int)(start.Value & (PageSize - 1));
+                int toPageEnd = pageSize - (int)(start.Value % (ulong)pageSize);
                 int size = unitByUnit ? unit - (filled % unit) : Math.Min(toPageEnd, end - filled);
 
                 var read = reader.Read(start, bytes.Slice(filled, size));
@@ -94,7 +94,7 @@ public static partial class MemoryReaderExtensions
                     // Cuts a string that fills maxLength at the end of readable memory, because only its terminator is
                     // missing.
                     return filled >= maxLength * unit
-                        ? Decode(bytes, maxLength, type, order, null)
+                        ? Decode(bytes, maxLength, type, layout, null)
                         : read.Error;
                 }
 
@@ -105,13 +105,13 @@ public static partial class MemoryReaderExtensions
                 int found = IndexOfTerminator(bytes[scanned..whole], unit);
                 if (found != -1)
                 {
-                    return Decode(bytes, (scanned / unit) + found, type, order, null);
+                    return Decode(bytes, (scanned / unit) + found, type, layout, null);
                 }
 
                 scanned = whole;
             }
 
-            return Decode(bytes, maxLength, type, order, null);
+            return Decode(bytes, maxLength, type, layout, null);
         }
 
         /// <summary>
@@ -155,11 +155,9 @@ public static partial class MemoryReaderExtensions
     {
         ThrowIfNotFixedString(type, length);
 
-        var order = reader.Layout.ByteOrder;
-
         if (type == StringType.Auto)
         {
-            return ReadAuto(reader, address, length, order, previous);
+            return ReadAuto(reader, address, length, previous);
         }
 
         int unit = UnitSize(type);
@@ -173,7 +171,7 @@ public static partial class MemoryReaderExtensions
         }
 
         int units = IndexOfTerminator(bytes, unit);
-        return Decode(bytes, units == -1 ? length : units, type, order, previous);
+        return Decode(bytes, units == -1 ? length : units, type, reader.Layout, previous);
     }
 
     /// <summary>
@@ -204,7 +202,6 @@ public static partial class MemoryReaderExtensions
         IMemoryReader reader,
         Address address,
         int length,
-        ByteOrder order,
         string? previous)
     {
         // Looks at the first two chars, which take four bytes in UTF-16.
@@ -229,7 +226,7 @@ public static partial class MemoryReaderExtensions
             return read.Error;
         }
 
-        var type = LooksLikeUtf16(bytes[..sniffed], order) ? StringType.Utf16 : StringType.Utf8;
+        var type = LooksLikeUtf16(bytes[..sniffed], reader.Layout) ? StringType.Utf16 : StringType.Utf8;
         int size = length * UnitSize(type);
 
         // Reads the rest of a UTF-16 string only after the guess, because a UTF-8 string can end at the end of readable
@@ -245,16 +242,25 @@ public static partial class MemoryReaderExtensions
 
         bytes = bytes[..size];
         int units = IndexOfTerminator(bytes, UnitSize(type));
-        return Decode(bytes, units == -1 ? length : units, type, order, previous);
+        return Decode(bytes, units == -1 ? length : units, type, reader.Layout, previous);
     }
 
     // Takes UTF-16 when the first two chars have a 0 high byte and a non-zero low byte, because Latin text in UTF-16
     // looks like that and UTF-8 text never does before its terminator.
-    private static bool LooksLikeUtf16(ReadOnlySpan<byte> bytes, ByteOrder order)
+    private static bool LooksLikeUtf16(ReadOnlySpan<byte> bytes, MemoryLayout layout)
     {
-        return order == ByteOrder.LittleEndian
-            ? bytes is [not 0, 0, not 0, 0, ..]
-            : bytes is [0, not 0, 0, not 0, ..];
+        const int SniffedChars = 2;
+
+        if (bytes.Length < SniffedChars * sizeof(char))
+        {
+            return false;
+        }
+
+        Span<char> chars = stackalloc char[SniffedChars];
+        bytes[..(SniffedChars * sizeof(char))].CopyTo(MemoryMarshal.AsBytes(chars));
+        layout.ToHostOrder(chars);
+
+        return chars is [> '\0' and <= '\u00FF', > '\0' and <= '\u00FF'];
     }
 
     // Searches UTF-16 as chars, because a zero char is zero in either byte order.
@@ -266,12 +272,12 @@ public static partial class MemoryReaderExtensions
     }
 
     // Decodes into scratch space first, so an unchanged string costs no allocation when `previous` has the same text.
-    // UTF-16 in the host's byte order needs no decoding, so it's compared right in the read bytes.
+    // UTF-16 is turned into the host's byte order in the read bytes, so it's compared right there.
     private static string Decode(
-        ReadOnlySpan<byte> bytes,
+        Span<byte> bytes,
         int units,
         StringType type,
-        ByteOrder order,
+        MemoryLayout layout,
         string? previous)
     {
         bytes = bytes[..(units * UnitSize(type))];
@@ -280,14 +286,15 @@ public static partial class MemoryReaderExtensions
             return string.Empty;
         }
 
-        if (type == StringType.Utf16 && order == HostByteOrder)
+        if (type == StringType.Utf16)
         {
+            layout.ToHostOrder(bytes, sizeof(char));
             return ReuseOrCreate(MemoryMarshal.Cast<byte, char>(bytes), previous);
         }
 
         using var scratch = new Scratch<char>(stackalloc char[StackChars], CharCount(bytes, type));
         var chars = scratch.Buffer;
-        DecodeInto(bytes, type, order, chars);
+        DecodeInto(bytes, type, chars);
 
         return ReuseOrCreate(chars, previous);
     }
@@ -301,36 +308,18 @@ public static partial class MemoryReaderExtensions
 
     private static unsafe int CharCount(ReadOnlySpan<byte> bytes, StringType type)
     {
-        if (type == StringType.Utf16)
-        {
-            return bytes.Length / sizeof(char);
-        }
-
         fixed (byte* first = bytes)
         {
             return ByteEncoding(type).GetCharCount(first, bytes.Length);
         }
     }
 
-    private static unsafe void DecodeInto(ReadOnlySpan<byte> bytes, StringType type, ByteOrder order, Span<char> chars)
+    private static unsafe void DecodeInto(ReadOnlySpan<byte> bytes, StringType type, Span<char> chars)
     {
-        if (type != StringType.Utf16)
+        fixed (byte* first = bytes)
+        fixed (char* firstChar = chars)
         {
-            fixed (byte* first = bytes)
-            fixed (char* firstChar = chars)
-            {
-                _ = ByteEncoding(type).GetChars(first, bytes.Length, firstChar, chars.Length);
-            }
-
-            return;
-        }
-
-        for (int i = 0; i < chars.Length; i++)
-        {
-            var span = bytes.Slice(i * sizeof(char), sizeof(char));
-            chars[i] = (char)(order == ByteOrder.LittleEndian
-                ? BinaryPrimitives.ReadUInt16LittleEndian(span)
-                : BinaryPrimitives.ReadUInt16BigEndian(span));
+            _ = ByteEncoding(type).GetChars(first, bytes.Length, firstChar, chars.Length);
         }
     }
 

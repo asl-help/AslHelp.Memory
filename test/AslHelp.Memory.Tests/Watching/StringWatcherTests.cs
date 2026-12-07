@@ -12,7 +12,7 @@ public class StringWatcherTests
     [Test]
     public void Constructor_ALengthPastTheBoundOrAnUndefinedType_Throws()
     {
-        BufferMemory memory = new(Address.Zero, new byte[8], MemoryLayout.X64);
+        BufferMemory memory = new(Address.Zero, new byte[8], MemoryLayouts.X64);
         ManualTicks ticks = new();
 
         using (Assert.EnterMultipleScope())
@@ -30,7 +30,7 @@ public class StringWatcherTests
     [Test]
     public void Current_SameText_KeepsTheSameString()
     {
-        BufferMemory memory = new(Address.Zero, "hello\0!!"u8.ToArray(), MemoryLayout.X64);
+        BufferMemory memory = new(Address.Zero, "hello\0!!"u8.ToArray(), MemoryLayouts.X64);
         ManualTicks ticks = new();
         StringWatcher watcher = new(ticks, memory, StringType.Utf8, 8, Address.Zero);
 
@@ -50,7 +50,7 @@ public class StringWatcherTests
     public void Current_SameUtf16Text_KeepsTheSameString(ByteOrder order)
     {
         var bytes = order == ByteOrder.LittleEndian ? Encoding.Unicode.GetBytes("hi\0") : Encoding.BigEndianUnicode.GetBytes("hi\0");
-        BufferMemory memory = new(Address.Zero, bytes, new MemoryLayout(8, order));
+        BufferMemory memory = new(Address.Zero, bytes, new MemoryLayout<ulong>(order));
         ManualTicks ticks = new();
         StringWatcher watcher = new(ticks, memory, StringType.Utf16, 3, Address.Zero);
 
@@ -69,7 +69,7 @@ public class StringWatcherTests
     public void Old_AfterTwoMoreChanges_KeepsItsText()
     {
         byte[] bytes = "hello\0"u8.ToArray();
-        BufferMemory memory = new(Address.Zero, bytes, MemoryLayout.X64);
+        BufferMemory memory = new(Address.Zero, bytes, MemoryLayouts.X64);
         ManualTicks ticks = new();
         StringWatcher watcher = new(ticks, memory, StringType.Utf8, bytes.Length, Address.Zero);
 
@@ -95,7 +95,7 @@ public class StringWatcherTests
     [Test]
     public void Current_SameText_AllocatesNothing()
     {
-        BufferMemory memory = new(Address.Zero, Encoding.Unicode.GetBytes("hello\0"), MemoryLayout.X64);
+        BufferMemory memory = new(Address.Zero, Encoding.Unicode.GetBytes("hello\0"), MemoryLayouts.X64);
         ManualTicks ticks = new();
         StringWatcher watcher = new(ticks, memory, StringType.Utf16, 6, Address.Zero);
         _ = watcher.Current;

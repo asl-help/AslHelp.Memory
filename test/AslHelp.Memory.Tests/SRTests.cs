@@ -63,20 +63,11 @@ public class SRTests
             Is.EqualTo("""A locator has named routes, not steps. Write it as { "<route name>": [ <steps> ] }."""));
     }
 
-    // A thrown exception reads its text from the resources too.
-    [Test]
-    public void Constructor_AnOddPointerSize_ThrowsWithTheText()
-    {
-        Assert.That(
-            () => new MemoryLayout(3, ByteOrder.LittleEndian),
-            Throws.InstanceOf<ArgumentOutOfRangeException>().With.Message.StartsWith("A pointer has to be 4 or 8 bytes."));
-    }
-
     // A failed read formats its message when something reads it.
     [Test]
     public void Read_OutsideTheMemory_HasTheText()
     {
-        BufferMemory memory = new(_base, new byte[4], MemoryLayout.X64);
+        BufferMemory memory = new(_base, new byte[4], MemoryLayouts.X64);
 
         Assert.That(memory.Read(_missing, new byte[4]).Error!.Message, Is.EqualTo("Couldn't read 4 bytes at 0x10."));
     }
@@ -85,7 +76,7 @@ public class SRTests
     [Test]
     public void Write_OutsideTheMemory_HasTheText()
     {
-        BufferMemory memory = new(_base, new byte[4], MemoryLayout.X64);
+        BufferMemory memory = new(_base, new byte[4], MemoryLayouts.X64);
 
         Assert.That(memory.Write(_missing, new byte[4]).Error!.Message, Is.EqualTo("Couldn't write 4 bytes at 0x10."));
     }
@@ -121,7 +112,7 @@ public class SRTests
     [Test]
     public void Read_SameBytesTwice_ComparesEqual()
     {
-        BufferMemory memory = new(_base, new byte[4], MemoryLayout.X64);
+        BufferMemory memory = new(_base, new byte[4], MemoryLayouts.X64);
 
         var first = memory.Read(_missing, new byte[4]).Error;
         var second = memory.Read(_missing, new byte[4]).Error;
@@ -141,7 +132,7 @@ public class SRTests
     [Test]
     public void Read_ManyFailures_AllocatesNoMessage()
     {
-        BufferMemory memory = new(_base, new byte[4], MemoryLayout.X64);
+        BufferMemory memory = new(_base, new byte[4], MemoryLayouts.X64);
         long failures = FailRepeatedly(memory);
 
         long before = GC.GetAllocatedBytesForCurrentThread();

@@ -10,13 +10,8 @@ namespace AslHelp.Memory;
 /// </summary>
 public static partial class MemoryReaderExtensions
 {
-    // The size memory is readable in, so a read that stops at a multiple of it doesn't cross into another page.
-    internal const int PageSize = 4 * 1024;
-
     // The number of pointers a read keeps on the stack.
     private const int StackPointers = 8;
-
-    private static ByteOrder HostByteOrder => BitConverter.IsLittleEndian ? ByteOrder.LittleEndian : ByteOrder.BigEndian;
 
     extension(IMemoryReader reader)
     {
@@ -24,7 +19,7 @@ public static partial class MemoryReaderExtensions
         ///     Reads a value of type <typeparamref name="T"/> at <paramref name="address"/>.
         /// </summary>
         /// <remarks>
-        ///     A primitive number, <see langword="char"/> or <see langword="bool"/> is read in the layout's byte order.
+        ///     A primitive number, <see langword="char"/>, <see langword="bool"/> or enum is read in the layout's byte order.
         ///     <see langword="nint"/> and <see langword="nuint"/> are read as a zero-extended pointer of the layout's
         ///     pointer size, like <c>ReadPointer</c>. Any other struct is read as raw bytes with no byte order applied to
         ///     its fields.
@@ -42,21 +37,20 @@ public static partial class MemoryReaderExtensions
         {
             ArgumentNullException.ThrowIfNull(reader);
 
-            if (IsHostSized<T>())
+            if (ValueShape<T>.IsHostSized)
             {
                 return reader.ReadPointer(address).TryUnwrap(out var pointer, out var error) ? ToHostSized<T>(pointer) : error;
             }
 
             Span<T> value = stackalloc T[1];
-            var bytes = MemoryMarshal.AsBytes(value);
 
-            var read = reader.Read(address, bytes);
+            var read = reader.Read(address, MemoryMarshal.AsBytes(value));
             if (read.IsErr)
             {
                 return read.Error;
             }
 
-            ApplyByteOrder<T>(bytes, reader.Layout.ByteOrder);
+            reader.Layout.ToHostOrder(value);
             return value[0];
         }
 
@@ -131,7 +125,7 @@ public static partial class MemoryReaderExtensions
         ///     it at each step.
         /// </summary>
         /// <remarks>
-        ///     At a pointer size of 4 each address wraps at 4 GB, as the target computes it.
+        ///     Each address is cut to the layout's width, as the target computes it.
         /// </remarks>
         /// <param name="address">The address of the first pointer.</param>
         /// <param name="offsets">The offset to add after each pointer read.</param>
@@ -153,7 +147,7 @@ public static partial class MemoryReaderExtensions
                     return error;
                 }
 
-                address = Wrap(address + offset, reader.Layout);
+                address = reader.Layout.Truncate(address + offset);
             }
 
             return address;
@@ -166,20 +160,18 @@ public static partial class MemoryReaderExtensions
     internal static Result ReadArrayInto<T>(IMemoryReader reader, Address address, Span<T> values)
         where T : unmanaged
     {
-        if (IsHostSized<T>())
+        if (ValueShape<T>.IsHostSized)
         {
             return ReadHostSized(reader, address, values);
         }
 
-        var bytes = MemoryMarshal.AsBytes(values);
-
-        var read = reader.Read(address, bytes);
+        var read = reader.Read(address, MemoryMarshal.AsBytes(values));
         if (read.IsErr)
         {
             return read.Error;
         }
 
-        ApplyByteOrder<T>(bytes, reader.Layout.ByteOrder);
+        reader.Layout.ToHostOrder(values);
         return Result.Ok();
     }
 
@@ -207,12 +199,11 @@ public static partial class MemoryReaderExtensions
         return Result.Ok();
     }
 
-    // Reads all pointers in one read, each zero-extended from the layout's pointer size.
+    // Reads all pointers in 1 read and decodes them through the layout.
     private static Result ReadPointers(IMemoryReader reader, Address address, Span<Address> pointers)
     {
         var layout = reader.Layout;
-        int size = layout.PointerSize;
-        using var scratch = new Scratch<byte>(stackalloc byte[StackPointers * sizeof(ulong)], checked(size * pointers.Length));
+        using var scratch = new Scratch<byte>(stackalloc byte[StackPointers * sizeof(ulong)], checked(layout.PointerSize * pointers.Length));
         var bytes = scratch.Buffer;
 
         var read = reader.Read(address, bytes);
@@ -221,18 +212,8 @@ public static partial class MemoryReaderExtensions
             return read.Error;
         }
 
-        for (int i = 0; i < pointers.Length; i++)
-        {
-            pointers[i] = new(Assemble(bytes.Slice(i * size, size), layout.ByteOrder));
-        }
-
+        layout.ReadPointers(bytes, pointers);
         return Result.Ok();
-    }
-
-    // Wraps an address at 4 GB for 4-byte pointers, as the target's own arithmetic does.
-    private static Address Wrap(Address address, MemoryLayout layout)
-    {
-        return layout.PointerSize == sizeof(uint) ? new(address.Value & uint.MaxValue) : address;
     }
 
     private static Result<T> ToHostSized<T>(Address pointer)
@@ -244,37 +225,5 @@ public static partial class MemoryReaderExtensions
         }
 
         return Unsafe.As<nint, T>(ref value);
-    }
-
-    private static bool IsHostSized<T>()
-    {
-        return typeof(T) == typeof(nint) || typeof(T) == typeof(nuint);
-    }
-
-    private static void ApplyByteOrder<T>(Span<byte> bytes, ByteOrder order)
-        where T : unmanaged
-    {
-        int size = Unsafe.SizeOf<T>();
-        if (order == HostByteOrder || size == 1 || !typeof(T).IsPrimitive)
-        {
-            return;
-        }
-
-        for (int i = 0; i < bytes.Length; i += size)
-        {
-            bytes.Slice(i, size).Reverse();
-        }
-    }
-
-    private static ulong Assemble(ReadOnlySpan<byte> bytes, ByteOrder order)
-    {
-        ulong value = 0;
-        for (int i = 0; i < bytes.Length; i++)
-        {
-            int shift = order == ByteOrder.LittleEndian ? i : bytes.Length - 1 - i;
-            value |= (ulong)bytes[i] << (shift * 8);
-        }
-
-        return value;
     }
 }

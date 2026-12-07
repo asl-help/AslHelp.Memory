@@ -11,7 +11,7 @@ public class BufferMemoryTests
     [Test]
     public void Range_AnArray_StartsAtTheBaseAndSpansTheArray()
     {
-        BufferMemory memory = new(_base, new byte[16], MemoryLayout.X64);
+        BufferMemory memory = new(_base, new byte[16], MemoryLayouts.X64);
 
         Assert.That(memory.Range, Is.EqualTo(new MemoryRange(_base, 16)));
     }
@@ -21,7 +21,7 @@ public class BufferMemoryTests
     public void Write_InsideTheArray_ChangesTheArray()
     {
         byte[] bytes = new byte[4];
-        BufferMemory memory = new(_base, bytes, MemoryLayout.X86);
+        BufferMemory memory = new(_base, bytes, MemoryLayouts.X86);
 
         using (Assert.EnterMultipleScope())
         {
@@ -34,7 +34,7 @@ public class BufferMemoryTests
     [Test]
     public void Read_PastTheEnd_ReturnsAnError()
     {
-        BufferMemory memory = new(_base, new byte[4], MemoryLayout.X86);
+        BufferMemory memory = new(_base, new byte[4], MemoryLayouts.X86);
 
         Assert.That(memory.Read(_base + 2, new byte[4]).IsErr, Is.True);
     }
@@ -43,7 +43,7 @@ public class BufferMemoryTests
     [Test]
     public void Read_BelowTheBase_ReturnsAnError()
     {
-        BufferMemory memory = new(_base, new byte[4], MemoryLayout.X86);
+        BufferMemory memory = new(_base, new byte[4], MemoryLayouts.X86);
 
         Assert.That(memory.Read(_base - 1, new byte[1]).IsErr, Is.True);
     }
@@ -52,7 +52,7 @@ public class BufferMemoryTests
     [Test]
     public void Write_LongerThanTheArray_ReturnsAnError()
     {
-        BufferMemory memory = new(_base, new byte[2], MemoryLayout.X86);
+        BufferMemory memory = new(_base, new byte[2], MemoryLayouts.X86);
 
         Assert.That(memory.Write(_base, new byte[3]).IsErr, Is.True);
     }

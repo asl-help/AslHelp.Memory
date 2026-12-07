@@ -254,7 +254,7 @@ public class PeReaderExtensionsTests
 
     private static (BufferMemory Memory, MemoryModule Module) Load(PeImage image)
     {
-        BufferMemory memory = new(_base, image.Bytes, MemoryLayout.X64);
+        BufferMemory memory = new(_base, image.Bytes, MemoryLayouts.X64);
         MemoryModule module = new("test.dll", null, memory.Range);
 
         return (memory, module);
