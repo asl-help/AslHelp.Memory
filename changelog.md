@@ -8,14 +8,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/2.0.0/),
 
 ### Added
 - Added `MemoryLayout<TPointer>`, a layout with pointers of any size in either byte order. A pointer of 1, 2, 4 or 8 bytes decodes as that number. Any other size up to 8 is put together byte by byte. A larger pointer keeps its 8 low-order bytes.
-- Added `MemoryLayouts.X86` and `MemoryLayouts.X64`, 1 instance each.
 - Added `ReadPointer`, `ReadPointers`, `Truncate`, `ToHostOrder`, `Read<T>`, `ReadCodeReference` and `PageSize` to `MemoryLayout`, so a derived layout decides how its values decode, such as pointers with tag bits.
-- Added `IMemoryBytes`, the interface with the raw `Read` that `IMemory` derives from.
-- Added `Read<T>(address, destination)`, which fills a span of values with 1 read.
-- Added `ReadPointer(address, index)`, which reads the pointer at an index of a run of pointers.
 - Added `MemoryLayouts.Arm` and `MemoryLayouts.Arm64`, 1 instance each.
 - Added `MemoryLayouts.FromArchitecture`, which returns the layout of a processor architecture or a `LayoutNotMappedError`.
 - Added `RemoteProcessMemory.Open(process, layout, logger)`, which opens a process with any layout.
+- Added `IMemoryBytes`, the interface with the raw `Read` that `IMemory` derives from.
+- Added `Read<T>(address, destination)`, which fills a span of values with 1 read.
+- Added `ReadPointer(address, index)`, which reads the pointer at an index of a run of pointers.
 - Added `PointerPath`, a start address with offsets. `Resolve` follows it as `Deref` does.
 - Added `AobScan.Buffer` and `AobScan.Memory`, which run a list of steps over a buffer or over a range or module of a memory and return every result lazily. A `null` step throws `ArgumentException` at the call.
 - Added `ScanStep` and `ScanWindow` with the steps `Forward`, `Backward`, `Offset`, `Within(size).Forward`, `Within(size).Backward`, `Export`, `Global`, `Displacement` and `Pointer`. `Forward`, `Backward` and `Export` only run as the first step. `Global` and `Displacement` take `trailing`, the number of bytes of the instruction after its 4-byte operand.
@@ -45,13 +44,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/2.0.0/),
 - Made `Deref` and `ReadDisplacementAddress` cut each address to the layout's pointer width.
 - Made `ReadString` and a scan that splits a failed read stop at the page borders of `MemoryLayout.PageSize`.
 - Made `RemoteProcessMemory.Open` pick the layout from the machine of the process. An Arm or Arm64 process gets its own layout. An x64 process under emulation on Arm64 Windows gets `MemoryLayouts.X64`.
-- Made a scan of a memory that can't list its regions read the range in chunks instead of returning the error of the listing.
-- Removed the 16 MiB limit of `within` in a route document.
+- Made a scan read the range in chunks when the region listing fails, instead of returning the error of the listing.
+- Made `within` in a route document take any size.
 - Made a `within` of 0 in a route document search an empty window.
 
 ### Removed
 - **Breaking:** Removed `MemoryLayout.ByteOrder`. A layout decodes values itself.
-- **Breaking:** Removed `MemoryScan`. `MemoryScan.ScanRegions(memory, range, pattern)` -> `AobScan.Memory(memory, range, [ScanStep.Forward(pattern)])` and `MemoryScan.ScanBuffer(bytes, pattern)` -> `AobScan.Buffer(bytes, [ScanStep.Forward(pattern)])`.
+- **Breaking:** Removed `MemoryScan`. `MemoryScan.ScanRegions(memory, range, pattern)` -> `AobScan.Memory(memory, range, [ScanStep.Forward(pattern)])`, which returns the matches without a `Result`. Drop the `Unwrap`. `MemoryScan.ScanBuffer(bytes, pattern)` -> `AobScan.Buffer(bytes, [ScanStep.Forward(pattern)])`.
 
 ## [1.0.0-preview.1] - 2026-11-29
 

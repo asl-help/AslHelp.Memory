@@ -3,7 +3,7 @@
 [![AslHelp.Memory on NuGet](https://img.shields.io/nuget/vpre/AslHelp.Memory?label=AslHelp.Memory)](https://www.nuget.org/packages/AslHelp.Memory)
 [![AslHelp.Memory.Remote on NuGet](https://img.shields.io/nuget/vpre/AslHelp.Memory.Remote?label=AslHelp.Memory.Remote)](https://www.nuget.org/packages/AslHelp.Memory.Remote)
 
-AslHelp.Memory is a .NET library for reading another process's memory with 4-byte or 8-byte pointers in either byte order. The `AslHelp.Memory.Remote` package reads a running Windows process.
+AslHelp.Memory is a .NET library that reads another process's memory, with pointers of any size in either byte order. The `AslHelp.Memory.Remote` package reads a running Windows process.
 
 ## Install
 
@@ -16,7 +16,7 @@ dotnet add package AslHelp.Memory.Remote
 
 ### Reading
 
-`RemoteProcessMemory.Open` opens a process. Opening and every read return a `Result<T>` from `AslHelp.Results`, so a failure doesn't throw:
+`RemoteProcessMemory.Open` opens a process. Opening and every read return a `Result` or `Result<T>` from `AslHelp.Results`, so a failure doesn't throw:
 
 ```cs
 if (!RemoteProcessMemory.Open(process).TryUnwrap(out var memory, out var error))
@@ -35,11 +35,25 @@ using (memory)
 }
 ```
 
-`StringType` is `Auto`, `Ascii`, `Utf8` or `Utf16`. `ReadString` reads up to the terminator, with at most the given number of units before it. `ReadFixedString` reads a fixed length and cuts the string at its terminator. `ReadArray` reads several values into a new array. `Read` with a span fills that span instead. `ReadPointer` reads 1 pointer in the target's pointer size. `ReadPointer(address, index)` reads the pointer at that index of a run of pointers. `Deref` follows a pointer path once.
+| Method | Reads |
+|---|---|
+| `Read<T>(address)` | 1 value in the layout's byte order |
+| `Read<T>(address, destination)` | values until the span is full, in 1 read |
+| `ReadArray<T>(address, count)` | `count` values into a new array |
+| `ReadString(address, type, maxLength)` | a string up to its terminator, with at most `maxLength` units before it, 512 by default |
+| `ReadFixedString(address, type, length)` | a string of `length` units, cut at its terminator |
+| `ReadPointer(address)` | 1 pointer in the layout's pointer size |
+| `ReadPointer(address, index)` | the pointer at `index` of a run of pointers |
+| `Deref(address, offsets)` | the end of a pointer path: at each step, the pointer it reads plus the next offset |
+| `PointerPath.Resolve(memory)` | the end of the path, as `Deref` reads it |
+| `ReadRelativeAddress(operand, trailing)` | the global the operand of an instruction refers to: RIP-relative on `MemoryLayouts.X64`, an absolute pointer on any other layout |
+| `ReadDisplacementAddress(operand, trailing)` | the target of the near call or jump that the operand belongs to |
+
+`StringType` is `Auto`, `Ascii`, `Utf8` or `Utf16`. A failed read returns the error of the read. `Deref` and `Resolve` return the error of the first read that failed.
 
 `Open` picks the layout from the machine of the process: `MemoryLayouts.X86`, `X64`, `Arm` or `Arm64`. `Open(process, layout)` takes any other layout, such as `new MemoryLayout<uint>(ByteOrder.BigEndian)`.
 
-The reads are extension members of `IMemory`, which `dynamic` can't call. A script reaches them through the plugin layer that wraps this library.
+The reads are extension members of `IMemory`, which `dynamic` can't call.
 
 `GetModule` finds a module by name. A `MemoryModule` has the name, the path and the address range of the module.
 
