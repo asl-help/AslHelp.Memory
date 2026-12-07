@@ -4,6 +4,7 @@ using NUnit.Framework;
 using System.ComponentModel;
 using System.Diagnostics;
 using System.Runtime.Versioning;
+using Windows.Win32.System.SystemInformation;
 
 namespace AslHelp.Memory.Remote.Tests;
 
@@ -29,6 +30,15 @@ public class SRTests
         Assert.That(
             RemoteMemoryError.RegionsUnavailable(new Address(0x1000), AccessDenied).Message,
             Is.EqualTo($"Couldn't list the regions at 0x1000: {new Win32Exception(AccessDenied).Message}"));
+    }
+
+    // A machine without a built-in layout is written as 4 hex digits after its 0x prefix.
+    [Test]
+    public void Message_AnUnmappedMachine_WritesItsHexDigits()
+    {
+        Assert.That(
+            RemoteMemoryError.MachineNotMapped(42, IMAGE_FILE_MACHINE.IMAGE_FILE_MACHINE_IA64).Message,
+            Is.EqualTo("Process 42 runs on machine 0x0200, which doesn't have a built-in memory layout. Pass a layout to Open."));
     }
 
     // A Win32 reason formats the system message after a colon. Each code keeps one instance.

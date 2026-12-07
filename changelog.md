@@ -13,6 +13,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/2.0.0/),
 - Added `IMemoryBytes`, the interface with the raw `Read` that `IMemory` derives from.
 - Added `Read<T>(address, destination)`, which fills a span of values with 1 read.
 - Added `ReadPointer(address, index)`, which reads the pointer at an index of a run of pointers.
+- Added `MemoryLayouts.Arm` and `MemoryLayouts.Arm64`, 1 instance each.
+- Added `MemoryLayouts.FromArchitecture`, which returns the layout of a processor architecture or a `LayoutNotMappedError`.
+- Added `RemoteProcessMemory.Open(process, layout, logger)`, which opens a process with any layout.
 
 ### Changed
 - Bumped AslHelp.Logging and AslHelp.Results to 1.0.0-preview.1.
@@ -29,6 +32,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/2.0.0/),
 - Made `Read` and `ReadArray` read an enum in the layout's byte order.
 - Made `Deref` and `ReadDisplacementAddress` cut each address to the layout's pointer width.
 - Made `ReadString` and a scan that splits a failed read stop at the page borders of `MemoryLayout.PageSize`.
+- Made `RemoteProcessMemory.Open` pick the layout from the machine of the process. An Arm or Arm64 process gets its own layout. An x64 process under emulation on Arm64 Windows gets `MemoryLayouts.X64`.
 
 ### Removed
 - **Breaking:** Removed `MemoryLayout.ByteOrder`. A layout decodes values itself.

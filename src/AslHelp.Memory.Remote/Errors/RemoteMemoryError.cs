@@ -1,4 +1,6 @@
 using System.ComponentModel;
+using System.Globalization;
+using Windows.Win32.System.SystemInformation;
 
 namespace AslHelp.Memory.Remote.Errors;
 
@@ -18,6 +20,22 @@ internal sealed record RemoteMemoryError : ResultError
 
     /// <inheritdoc/>
     public override string Message { get; }
+
+    /// <summary>
+    ///     Creates the error for a process whose machine couldn't be found.
+    /// </summary>
+    public static RemoteMemoryError MachineNotFound(int processId, int win32Error)
+    {
+        return new(SR.FormatMachineNotFound(processId, Reason(win32Error)));
+    }
+
+    /// <summary>
+    ///     Creates the error for a process whose machine doesn't have a built-in layout.
+    /// </summary>
+    public static RemoteMemoryError MachineNotMapped(int processId, IMAGE_FILE_MACHINE machine)
+    {
+        return new(SR.FormatMachineNotMapped(processId, ((ushort)machine).ToString("X4", CultureInfo.InvariantCulture)));
+    }
 
     /// <summary>
     ///     Creates the error for a process whose module list doesn't start with a module Windows can describe.
@@ -57,14 +75,6 @@ internal sealed record RemoteMemoryError : ResultError
     public static RemoteMemoryError RegionsUnavailable(Address address, int win32Error)
     {
         return new(SR.FormatRegionsUnavailable(address, Reason(win32Error)));
-    }
-
-    /// <summary>
-    ///     Creates the error for a process whose bitness Windows refused to report.
-    /// </summary>
-    public static RemoteMemoryError Wow64NotFound(int processId, int win32Error)
-    {
-        return new(SR.FormatWow64NotFound(processId, Reason(win32Error)));
     }
 
     /// <summary>

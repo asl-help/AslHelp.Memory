@@ -3,6 +3,7 @@ using NUnit.Framework;
 using System;
 using System.Linq;
 using System.Reflection;
+using System.Runtime.InteropServices;
 using System.Text;
 
 namespace AslHelp.Memory.Tests;
@@ -106,6 +107,24 @@ public class SRTests
         Assert.That(
             new HostSizedTypeError(typeof(nint), new Address(0x1_0000_0000)).Message,
             Is.EqualTo("The pointer 0x100000000 doesn't fit in 'IntPtr' on this host. Use ReadPointer instead."));
+    }
+
+    // A missing layout has the architecture's name in its text.
+    [Test]
+    public void Message_ALayoutNotMapped_HasTheArchitectureName()
+    {
+        Assert.That(
+            new LayoutNotMappedError(Architecture.X86).Message,
+            Is.EqualTo("The X86 architecture doesn't have a built-in memory layout. Create a layout for it."));
+    }
+
+    // An architecture value outside the enum has its number in the text.
+    [Test]
+    public void Message_ALayoutNotMappedForAnUndefinedValue_HasTheNumber()
+    {
+        Assert.That(
+            new LayoutNotMappedError((Architecture)99).Message,
+            Is.EqualTo("The 99 architecture doesn't have a built-in memory layout. Create a layout for it."));
     }
 
     // Two failed reads of the same bytes compare equal.

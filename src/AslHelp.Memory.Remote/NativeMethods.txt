@@ -3,13 +3,16 @@ EnumProcessModulesEx
 GetModuleBaseName
 GetModuleFileNameEx
 GetModuleInformation
+GetProcessInformation
 IsWow64Process
+IsWow64Process2
 Module32FirstW
 Module32NextW
 MODULEENTRY32W
 OpenProcess
 PAGE_PROTECTION_FLAGS
 PAGE_TYPE
+PROCESS_MACHINE_INFORMATION
 ReadProcessMemory
 VIRTUAL_ALLOCATION_TYPE
 VIRTUAL_FREE_TYPE

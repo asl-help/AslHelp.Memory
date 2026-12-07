@@ -44,6 +44,29 @@ public class Wow64ModuleTests
         }
     }
 
+    // Open maps the machine of a 32-bit process to the x86 entry.
+    [Test]
+    public void Open_Child32Bit_GetsTheX86Layout()
+    {
+        using var child = FixtureChild.Start32Bit();
+
+        Assert.That(child.Memory.Layout, Is.SameAs(MemoryLayouts.X86));
+    }
+
+    // A given 8-byte layout doesn't change which modules a 32-bit process lists, because the filter follows its machine.
+    [Test]
+    public void GetModules_Child32BitWithAGivenLayout_ListsOnlyItsModules()
+    {
+        IgnoreOn32BitWindows();
+
+        using var child = FixtureChild.Start32Bit();
+        using var memory = RemoteProcessMemory.Open(child.Process, MemoryLayouts.X64).Unwrap();
+
+        var modules = memory.GetModules().Unwrap();
+
+        Assert.That(modules.Select(module => module.Range.End.Value), Has.All.LessThanOrEqualTo((ulong)uint.MaxValue + 1));
+    }
+
     private static void IgnoreOn32BitWindows()
     {
         if (!Environment.Is64BitOperatingSystem)
