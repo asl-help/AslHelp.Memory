@@ -190,6 +190,32 @@ public class AobScanMemoryTests
             Throws.ArgumentException.With.Property(nameof(ArgumentException.ParamName)).EqualTo("steps"));
     }
 
+    // A null step fails both memory scans and a follow at the call, before anything is enumerated. The message counts
+    // its position from 1.
+    [TestCaseSource(nameof(NullSteps))]
+    public void Memory_NullStep_ThrowsAtTheCall(IScanStep<IMemory>[] steps, int position)
+    {
+        var memory = Memory();
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(
+                () => AobScan.Memory(memory, memory.Range, steps),
+                Throws.ArgumentException
+                    .With.Property(nameof(ArgumentException.ParamName)).EqualTo("steps")
+                    .And.Message.StartsWith(SR.FormatScanStepNull(position)));
+            Assert.That(
+                () => AobScan.Memory(memory, Module(memory), steps),
+                Throws.ArgumentException
+                    .With.Property(nameof(ArgumentException.ParamName)).EqualTo("steps")
+                    .And.Message.StartsWith(SR.FormatScanStepNull(position)));
+            Assert.That(
+                () => AobScan.Follow(memory, new ScanArea(memory.Range), steps),
+                Throws.ArgumentException
+                    .With.Property(nameof(ArgumentException.ParamName)).EqualTo("steps")
+                    .And.Message.StartsWith(SR.FormatScanStepNull(position)));
+        }
+    }
+
     // A step that uses the position before it runs after the first step from the position that step reaches. A custom step
     // runs there too.
     [TestCaseSource(nameof(PositionSteps))]
@@ -631,6 +657,12 @@ public class AobScanMemoryTests
     private static MemoryModule Module(BufferMemory memory)
     {
         return new("test.dll", null, memory.Range);
+    }
+
+    private static IEnumerable<TestCaseData> NullSteps()
+    {
+        yield return new TestCaseData(new IScanStep<IMemory>[] { null! }, 1).SetArgDisplayNames("First");
+        yield return new TestCaseData(new IScanStep<IMemory>[] { ScanStep.Forward("90"), null! }, 2).SetArgDisplayNames("Second");
     }
 
     private static IEnumerable<TestCaseData> PositionSteps()

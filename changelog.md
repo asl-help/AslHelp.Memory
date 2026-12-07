@@ -17,7 +17,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/2.0.0/),
 - Added `MemoryLayouts.FromArchitecture`, which returns the layout of a processor architecture or a `LayoutNotMappedError`.
 - Added `RemoteProcessMemory.Open(process, layout, logger)`, which opens a process with any layout.
 - Added `PointerPath`, a start address with offsets. `Resolve` follows it as `Deref` does.
-- Added `AobScan.Buffer` and `AobScan.Memory`, which run a list of steps over a buffer or over a range or module of a memory and return every result lazily.
+- Added `AobScan.Buffer` and `AobScan.Memory`, which run a list of steps over a buffer or over a range or module of a memory and return every result lazily. A `null` step throws `ArgumentException` at the call.
 - Added `ScanStep` and `ScanWindow` with the steps `Forward`, `Backward`, `Offset`, `Within(size).Forward`, `Within(size).Backward`, `Export`, `Global`, `Displacement` and `Pointer`. `Forward`, `Backward` and `Export` only run as the first step. `Global` and `Displacement` take `trailing`, the number of bytes of the instruction after its 4-byte operand.
 - Added `IScanStep<TSource>` for a custom step. A step that needs a memory doesn't compile in `AobScan.Buffer`.
 - Added `ScanArea`, the range or module a step searches.

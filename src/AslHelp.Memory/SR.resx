@@ -135,6 +135,9 @@
   <data name="ScanStepNotFirst" xml:space="preserve">
     <value>Step {0} ignores the position before it, so it has to be the first step.</value>
   </data>
+  <data name="ScanStepNull" xml:space="preserve">
+    <value>Step {0} is null.</value>
+  </data>
   <data name="SignatureEmpty" xml:space="preserve">
     <value>The signature is empty. Write the bytes to search for as hex pairs, as in '48 8B ?? 05'.</value>
   </data>

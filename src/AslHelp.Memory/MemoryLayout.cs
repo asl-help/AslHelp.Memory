@@ -14,6 +14,11 @@ namespace AslHelp.Memory;
 public abstract class MemoryLayout
 {
     /// <summary>
+    ///     The page size in bytes of a layout that doesn't override <see cref="PageSize"/>.
+    /// </summary>
+    internal const int DefaultPageSize = 4096;
+
+    /// <summary>
     ///     Gets the size of a target's memory page in bytes.
     /// </summary>
     /// <value>
@@ -22,7 +27,7 @@ public abstract class MemoryLayout
     /// <remarks>
     ///     Memory is readable per page, so a read that stops at a page border doesn't fail for the page after it.
     /// </remarks>
-    public virtual int PageSize => 4096;
+    public virtual int PageSize => DefaultPageSize;
 
     /// <summary>
     ///     Gets the size of a pointer in bytes.

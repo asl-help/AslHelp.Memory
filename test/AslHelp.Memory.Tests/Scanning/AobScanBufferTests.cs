@@ -1,3 +1,4 @@
+using AslHelp.Memory.Errors;
 using AslHelp.Memory.Scanning;
 using NUnit.Framework;
 using System;
@@ -205,6 +206,45 @@ public class AobScanBufferTests
             Throws.ArgumentException.With.Property(nameof(ArgumentException.ParamName)).EqualTo("steps"));
     }
 
+    // A null step fails the scan at the call, before anything is enumerated. The message counts its position from 1.
+    [TestCaseSource(nameof(NullSteps))]
+    public void Buffer_NullStep_ThrowsAtTheCall(IScanStep<IMemoryBytes>[] steps, int position)
+    {
+        Assert.That(
+            () => AobScan.Buffer(new byte[8], steps),
+            Throws.ArgumentException
+                .With.Property(nameof(ArgumentException.ParamName)).EqualTo("steps")
+                .And.Message.StartsWith(SR.FormatScanStepNull(position)));
+    }
+
+    // Each search step reads a source that is only bytes and finds the matches in it.
+    [Test]
+    public void Resolve_BytesOnlySource_FindsTheMatches()
+    {
+        BytesOnlySource source = new(Bytes((0x08, 0x90), (0x20, 0x90)));
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(Resolve(ScanStep.Forward("90"), source, 0x40, 0), Is.EqualTo([0x08, 0x20]));
+            Assert.That(Resolve(ScanStep.Backward("90"), source, 0x40, 0), Is.EqualTo([0x20, 0x08]));
+            Assert.That(Resolve(ScanStep.Within(4).Forward("90"), source, 0x40, 0x1E), Is.EqualTo([0x20]));
+            Assert.That(Resolve(ScanStep.Within(4).Backward("90"), source, 0x40, 0x0A), Is.EqualTo([0x08]));
+        }
+    }
+
+    // A source that is only bytes splits a failed read at pages of 4096 bytes. The whole page before its unreadable end is
+    // searched. The readable start of the page at the end is left out.
+    [Test]
+    public void Resolve_BytesOnlySourceWithAnUnreadableEnd_SplitsAtTheDefaultPageSize()
+    {
+        byte[] bytes = new byte[0x1F00];
+        bytes[0x0F00] = 0x90;
+        bytes[0x1010] = 0x90;
+        BytesOnlySource source = new(bytes);
+
+        Assert.That(Resolve(ScanStep.Forward("90"), source, 0x3000, 0), Is.EqualTo([0x0F00]));
+    }
+
     // A step that uses the position before it runs after the first step from the position that step reaches. A custom step
     // runs there too.
     [TestCaseSource(nameof(PositionSteps))]
@@ -287,12 +327,26 @@ public class AobScanBufferTests
         return bytes;
     }
 
+    private static IEnumerable<TestCaseData> NullSteps()
+    {
+        yield return new TestCaseData(new IScanStep<IMemoryBytes>[] { null! }, 1).SetArgDisplayNames("First");
+        yield return new TestCaseData(new IScanStep<IMemoryBytes>[] { ScanStep.Forward("90"), null! }, 2).SetArgDisplayNames("Second");
+    }
+
     private static IEnumerable<TestCaseData> PositionSteps()
     {
         yield return new TestCaseData(new CountingStep(), 0x10).SetArgDisplayNames("Custom");
         yield return new TestCaseData(ScanStep.Offset(1), 0x11).SetArgDisplayNames("Offset");
         yield return new TestCaseData(ScanStep.Within(4).Backward("90"), 0x0E).SetArgDisplayNames("WithinBackward");
         yield return new TestCaseData(ScanStep.Within(4).Forward("90"), 0x12).SetArgDisplayNames("WithinForward");
+    }
+
+    // Resolves the step over the first bytes of the source from the position. Returns the reached positions as offsets.
+    private static List<int> Resolve(IScanStep<IMemoryBytes> step, IMemoryBytes source, int size, int position)
+    {
+        ScanArea area = new(new MemoryRange(Address.Zero, (ulong)size));
+
+        return [.. step.Resolve(source, area, new Address((ulong)position)).Unwrap().Select(reached => (int)reached.Value)];
     }
 }
 
@@ -313,5 +367,25 @@ internal sealed class CountingStep : IScanStep<IMemoryBytes>
         Positions.Add(position);
 
         return Result.Ok<IEnumerable<Address>>([position]);
+    }
+}
+
+/// <summary>
+///     Represents bytes at address 0 that are neither a memory nor a scanner. A search reads them in chunks.
+/// </summary>
+/// <param name="bytes">The bytes.</param>
+file sealed class BytesOnlySource(
+    byte[] bytes) : IMemoryBytes
+{
+    public Result Read(Address address, Span<byte> buffer)
+    {
+        ulong length = (ulong)bytes.Length;
+        if (address.Value > length || (ulong)buffer.Length > length - address.Value)
+        {
+            return new UnreadableError(address, buffer.Length);
+        }
+
+        bytes.AsSpan((int)address.Value, buffer.Length).CopyTo(buffer);
+        return Result.Ok();
     }
 }
