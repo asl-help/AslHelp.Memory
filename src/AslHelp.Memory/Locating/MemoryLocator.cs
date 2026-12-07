@@ -20,10 +20,11 @@ namespace AslHelp.Memory.Locating;
 ///         A step is an object with one key that names what it does. <c>forward</c> and <c>backward</c> search for a
 ///         signature, in the whole module or, with <c>within</c>, in a window of 0 or more bytes that starts or ends at
 ///         the address before. <c>export</c> finds a named export of the module. <c>read</c> reads the next address as
-///         a <c>global</c>, a <c>displacement</c> or a <c>pointer</c>, with <c>size</c> as the number of bytes from the
-///         operand to the end of its instruction, 4 or more. Every step takes an <c>offset</c>. A step with only an
-///         <c>offset</c> adds it to the address before. Each key appears once in a step. A number is a 32-bit integer,
-///         written as a JSON number without a fraction or an exponent, or as a <c>0x</c> or <c>-0x</c> hex string.
+///         a <c>global</c>, a <c>displacement</c> or a <c>pointer</c>. A <c>global</c> or <c>displacement</c> read takes
+///         <c>trailing</c>, the number of bytes of the instruction after its 4-byte operand, 0 or more and 0 when left
+///         out. Every step takes an <c>offset</c>. A step with only an <c>offset</c> adds it to the address before.
+///         Each key appears once in a step. A number is a 32-bit integer, written as a JSON number without a fraction
+///         or an exponent, or as a <c>0x</c> or <c>-0x</c> hex string.
 ///     </para>
 ///     <para>
 ///         Each route is a list of scan steps over the module, built through <see cref="ScanStep"/>. A route succeeds
@@ -96,7 +97,7 @@ public sealed class MemoryLocator
         Address? reached = null;
         ScanOutcome failure = default;
 
-        foreach (var outcome in Scan.Follow(memory, new ScanArea(module), steps))
+        foreach (var outcome in AobScan.Follow(memory, new ScanArea(module), steps))
         {
             // Keeps only the last failure, because a search can fail on many matches.
             if (outcome.Error is not null)

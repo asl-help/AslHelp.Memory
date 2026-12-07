@@ -10,18 +10,13 @@ namespace AslHelp.Memory.Scanning;
 ///     Provides the steps of a scan.
 /// </summary>
 /// <remarks>
-///     A step that returns <c>IScanStep&lt;IMemoryBytes&gt;</c> runs in <see cref="Scan.Buffer"/> and in
-///     <see cref="Scan.Memory(IMemory, MemoryRange, IEnumerable{IScanStep{IMemory}})"/>. A step that returns
+///     A step that returns <c>IScanStep&lt;IMemoryBytes&gt;</c> runs in <see cref="AobScan.Buffer"/> and in
+///     <see cref="AobScan.Memory(IMemory, MemoryRange, IEnumerable{IScanStep{IMemory}})"/>. A step that returns
 ///     <c>IScanStep&lt;IMemory&gt;</c> needs a layout, so it only runs in a memory scan. Another instruction form is a
 ///     custom <c>IScanStep&lt;IMemory&gt;</c>.
 /// </remarks>
 public static class ScanStep
 {
-    /// <summary>
-    ///     The number of bytes of a 32-bit operand, which ends most instructions that reference an address.
-    /// </summary>
-    internal const int OperandSize = sizeof(int);
-
     /// <summary>
     ///     Creates the step that returns the address of every match of a signature in the area, nearest the end first.
     /// </summary>
@@ -64,22 +59,22 @@ public static class ScanStep
     ///     Creates the step that reads the signed 32-bit distance of a near call or jump at the position.
     /// </summary>
     /// <remarks>
-    ///     The distance counts from the end of the instruction, which is <paramref name="instructionRest"/> bytes after
-    ///     the position.
+    ///     The distance counts from the end of the instruction, which is <paramref name="trailing"/> bytes after the
+    ///     4-byte distance.
     /// </remarks>
     /// <param name="offset">The number of bytes to add to the address that was read.</param>
-    /// <param name="instructionRest">The number of bytes from the operand to the end of its instruction.</param>
+    /// <param name="trailing">The number of bytes of the instruction after its 4-byte distance.</param>
     /// <returns>
     ///     The step that reaches the target of the call or jump plus <paramref name="offset"/>.
     /// </returns>
     /// <exception cref="ArgumentOutOfRangeException">
-    ///     <paramref name="instructionRest"/> is less than 4.
+    ///     <paramref name="trailing"/> is negative.
     /// </exception>
-    public static IScanStep<IMemory> Displacement(int offset = 0, int instructionRest = OperandSize)
+    public static IScanStep<IMemory> Displacement(int offset = 0, int trailing = 0)
     {
-        ArgumentOutOfRangeException.ThrowIfLessThan(instructionRest, OperandSize);
+        ArgumentOutOfRangeException.ThrowIfNegative(trailing);
 
-        return new DisplacementStep(offset, instructionRest);
+        return new DisplacementStep(offset, trailing);
     }
 
     /// <summary>
@@ -151,18 +146,18 @@ public static class ScanStep
     ///     rule, it's the absolute address.
     /// </remarks>
     /// <param name="offset">The number of bytes to add to the address that was read.</param>
-    /// <param name="instructionRest">The number of bytes from the operand to the end of its instruction.</param>
+    /// <param name="trailing">The number of bytes of the instruction after its 4-byte operand.</param>
     /// <returns>
     ///     The step that reaches the global plus <paramref name="offset"/>.
     /// </returns>
     /// <exception cref="ArgumentOutOfRangeException">
-    ///     <paramref name="instructionRest"/> is less than 4.
+    ///     <paramref name="trailing"/> is negative.
     /// </exception>
-    public static IScanStep<IMemory> Global(int offset = 0, int instructionRest = OperandSize)
+    public static IScanStep<IMemory> Global(int offset = 0, int trailing = 0)
     {
-        ArgumentOutOfRangeException.ThrowIfLessThan(instructionRest, OperandSize);
+        ArgumentOutOfRangeException.ThrowIfNegative(trailing);
 
-        return new GlobalStep(offset, instructionRest);
+        return new GlobalStep(offset, trailing);
     }
 
     /// <summary>
@@ -236,11 +231,11 @@ file sealed class BackwardStep(
 
 file sealed class DisplacementStep(
     int offset,
-    int instructionRest) : IScanStep<IMemory>
+    int trailing) : IScanStep<IMemory>
 {
     public Result<IEnumerable<Address>> Resolve(IMemory source, ScanArea area, Address position)
     {
-        if (!source.ReadDisplacementAddress(position, instructionRest).TryUnwrap(out var address, out var error))
+        if (!source.ReadDisplacementAddress(position, trailing).TryUnwrap(out var address, out var error))
         {
             return error;
         }
@@ -299,11 +294,11 @@ file sealed class ForwardStep(
 
 file sealed class GlobalStep(
     int offset,
-    int instructionRest) : IScanStep<IMemory>
+    int trailing) : IScanStep<IMemory>
 {
     public Result<IEnumerable<Address>> Resolve(IMemory source, ScanArea area, Address position)
     {
-        if (!source.Layout.ReadCodeReference(source, position, instructionRest).TryUnwrap(out var address, out var error))
+        if (!source.Layout.ReadCodeReference(source, position, trailing).TryUnwrap(out var address, out var error))
         {
             return error;
         }

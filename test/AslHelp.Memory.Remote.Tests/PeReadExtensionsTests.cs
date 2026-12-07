@@ -10,7 +10,7 @@ namespace AslHelp.Memory.Remote.Tests;
 [TestFixture]
 [Platform("Win")]
 [SupportedOSPlatform("windows")]
-public partial class PeReaderExtensionsTests
+public partial class PeReadExtensionsTests
 {
     private MemoryModule _kernel32 = null!;
     private RemoteProcessMemory _memory = null!;

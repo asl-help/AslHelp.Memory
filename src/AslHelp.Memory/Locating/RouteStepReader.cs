@@ -38,7 +38,7 @@ internal static class RouteStepReader
         string? kind = null;
         string? value = null;
         int? within = null;
-        int? size = null;
+        int? trailing = null;
         int? offset = null;
 
         while (reader.Read() && reader.TokenType == JsonTokenType.PropertyName)
@@ -65,9 +65,9 @@ internal static class RouteStepReader
                     within = SetNumberOnce(within, ReadNumber(ref reader, key), key);
                     break;
                 }
-                case "size":
+                case "trailing":
                 {
-                    size = SetNumberOnce(size, ReadNumber(ref reader, key), key);
+                    trailing = SetNumberOnce(trailing, ReadNumber(ref reader, key), key);
                     break;
                 }
                 case "offset":
@@ -85,13 +85,13 @@ internal static class RouteStepReader
         kind ??= offset is not null ? "offset" : throw new JsonException(SR.StepKindMissing);
 
         ThrowIfPresent(kind, "within", within is not null && kind is not ("forward" or "backward"));
-        ThrowIfPresent(kind, "size", size is not null && kind is not "read");
+        ThrowIfPresent(kind, "trailing", trailing is not null && kind is not "read");
 
         return kind switch
         {
             "export" => ScanStep.Export(value!, offset ?? 0),
             "forward" or "backward" => CreateSearch(kind, value!, within, offset ?? 0),
-            "read" => CreateRead(value!, size, offset ?? 0),
+            "read" => CreateRead(value!, trailing, offset ?? 0),
             _ => ScanStep.Offset(offset!.Value),
         };
     }
@@ -228,18 +228,17 @@ internal static class RouteStepReader
             : ScanStep.Within(size).Forward(pattern, offset);
     }
 
-    // Creates the step for the read kind. Fails for a size on a pointer, because a pointer read uses the pointer size of
-    // the target. Fails for a size below the operand, because the instruction ends after its 4-byte operand. Checks the
-    // size here and not in the factory, because the message has to point at the key.
-    private static IScanStep<IMemory> CreateRead(string read, int? size, int offset)
+    // Creates the step for the read kind. Fails for trailing bytes on a pointer, because a pointer read doesn't read an
+    // instruction. Checks a negative count here and not in the factory, because the message has to point at the key.
+    private static IScanStep<IMemory> CreateRead(string read, int? trailing, int offset)
     {
         return read switch
         {
-            "pointer" when size is not null => throw new JsonException(SR.PointerReadTakesNoSize),
+            "pointer" when trailing is not null => throw new JsonException(SR.PointerReadTakesNoTrailing),
             "pointer" => ScanStep.Pointer(offset),
-            "global" or "displacement" when size < ScanStep.OperandSize => throw new JsonException(SR.FormatStepSizeTooSmall(read, size)),
-            "global" => ScanStep.Global(offset, size ?? ScanStep.OperandSize),
-            "displacement" => ScanStep.Displacement(offset, size ?? ScanStep.OperandSize),
+            "global" or "displacement" when trailing < 0 => throw new JsonException(SR.FormatStepTrailingNegative(read, trailing)),
+            "global" => ScanStep.Global(offset, trailing ?? 0),
+            "displacement" => ScanStep.Displacement(offset, trailing ?? 0),
             _ => throw new JsonException(SR.FormatReadKindUnknown(read)),
         };
     }

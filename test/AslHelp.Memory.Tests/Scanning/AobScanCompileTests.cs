@@ -10,13 +10,13 @@ using System.Linq;
 namespace AslHelp.Memory.Tests.Scanning;
 
 [TestFixture]
-public class ScanCompileTests
+public class AobScanCompileTests
 {
     // A step that needs a memory doesn't convert to a step of a buffer scan, so the call doesn't compile.
     [Test]
     public void Buffer_AMemoryStep_FailsWithCS0029()
     {
-        string[] errors = Compile("_ = Scan.Buffer(bytes, [ScanStep.Forward(\"AA\"), ScanStep.Global()]);");
+        string[] errors = Compile("_ = AobScan.Buffer(bytes, [ScanStep.Forward(\"AA\"), ScanStep.Global()]);");
 
         Assert.That(errors, Is.EqualTo(["CS0029"]));
     }
@@ -25,7 +25,7 @@ public class ScanCompileTests
     [Test]
     public void Buffer_ACustomMemoryStep_FailsWithCS0029()
     {
-        string[] errors = Compile("IScanStep<IMemory> custom = null!; _ = Scan.Buffer(bytes, [custom]);");
+        string[] errors = Compile("IScanStep<IMemory> custom = null!; _ = AobScan.Buffer(bytes, [custom]);");
 
         Assert.That(errors, Is.EqualTo(["CS0029"]));
     }
@@ -36,9 +36,9 @@ public class ScanCompileTests
     {
         string[] errors = Compile(
             """
-            _ = Scan.Memory(memory, range, [ScanStep.Forward("AA"), ScanStep.Global()]);
+            _ = AobScan.Memory(memory, range, [ScanStep.Forward("AA"), ScanStep.Global()]);
             IScanStep<IMemoryBytes>[] kept = [ScanStep.Forward("AA")];
-            _ = Scan.Memory(memory, range, kept);
+            _ = AobScan.Memory(memory, range, kept);
             """);
 
         Assert.That(errors, Is.Empty);
@@ -65,7 +65,7 @@ public class ScanCompileTests
         // Takes the references from the running framework, as the source generator tests of dotnet/runtime do.
         var references = ((string)AppContext.GetData("TRUSTED_PLATFORM_ASSEMBLIES")!)
             .Split(Path.PathSeparator)
-            .Append(typeof(Scan).Assembly.Location)
+            .Append(typeof(AobScan).Assembly.Location)
             .Append(typeof(Result).Assembly.Location)
             .Distinct(StringComparer.OrdinalIgnoreCase)
             .Select(path => MetadataReference.CreateFromFile(path));

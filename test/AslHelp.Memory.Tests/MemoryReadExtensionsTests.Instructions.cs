@@ -49,6 +49,36 @@ public partial class MemoryReadExtensionsTests
         Assert.That(resolved.Unwrap(), Is.EqualTo(new Address(0x12345678)));
     }
 
+    // On X64 ReadRelativeAddress adds the trailing bytes after the operand, as cmp byte ptr [rip+x], 0 has 1 of them.
+    [TestCase(0)]
+    [TestCase(1)]
+    public void ReadRelativeAddress_X64Trailing_CountsTheBytesAfterTheOperand(int trailing)
+    {
+        BufferMemory memory = new(new Address(Base), [0x80, 0x3D, 0x10, 0x00, 0x00, 0x00, 0x00], MemoryLayouts.X64);
+
+        var resolved = memory.ReadRelativeAddress(new Address(Base) + 2, trailing);
+
+        Assert.That(resolved.Unwrap(), Is.EqualTo(new Address(Base) + 2 + 4 + trailing + 0x10));
+    }
+
+    // ReadRelativeAddress refuses a negative trailing count at the call, also on a layout that reads an absolute pointer.
+    [Test]
+    public void ReadRelativeAddress_NegativeTrailing_Throws()
+    {
+        BufferMemory x64 = new(new Address(Base), new byte[8], MemoryLayouts.X64);
+        BufferMemory x86 = new(new Address(Base), new byte[8], MemoryLayouts.X86);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(
+                () => x64.ReadRelativeAddress(new Address(Base), -1),
+                Throws.TypeOf<ArgumentOutOfRangeException>().With.Property(nameof(ArgumentException.ParamName)).EqualTo("trailing"));
+            Assert.That(
+                () => x86.ReadRelativeAddress(new Address(Base), -1),
+                Throws.TypeOf<ArgumentOutOfRangeException>().With.Property(nameof(ArgumentException.ParamName)).EqualTo("trailing"));
+        }
+    }
+
     // A displacement that can't be read fails.
     [Test]
     public void ReadRelativeAddress_PastTheEnd_ReturnsAnError()
@@ -69,15 +99,38 @@ public partial class MemoryReadExtensionsTests
         Assert.That(resolved.Unwrap(), Is.EqualTo(new Address(Base) + 5 + 0x20));
     }
 
-    // ReadDisplacementAddress counts from the end of the given rest of the instruction.
+    // ReadDisplacementAddress counts from the end of the instruction, after the trailing bytes that follow the distance.
     [Test]
     public void ReadDisplacementAddress_ALongerTail_CountsFromItsEnd()
     {
         BufferMemory memory = new(new Address(Base), [0x0F, 0x85, 0x08, 0x00, 0x00, 0x00, 0x00, 0x00], MemoryLayouts.X64);
 
-        var resolved = memory.ReadDisplacementAddress(new Address(Base) + 2, instructionRest: 6);
+        var resolved = memory.ReadDisplacementAddress(new Address(Base) + 2, trailing: 2);
 
         Assert.That(resolved.Unwrap(), Is.EqualTo(new Address(Base) + 8 + 8));
+    }
+
+    // On X64 ReadDisplacementAddress adds the trailing bytes after the distance to the end of the distance.
+    [TestCase(0)]
+    [TestCase(1)]
+    public void ReadDisplacementAddress_X64Trailing_CountsTheBytesAfterTheOperand(int trailing)
+    {
+        BufferMemory memory = new(new Address(Base), [0xE8, 0x20, 0x00, 0x00, 0x00, 0x00], MemoryLayouts.X64);
+
+        var resolved = memory.ReadDisplacementAddress(new Address(Base) + 1, trailing);
+
+        Assert.That(resolved.Unwrap(), Is.EqualTo(new Address(Base) + 1 + 4 + trailing + 0x20));
+    }
+
+    // ReadDisplacementAddress refuses a negative trailing count at the call.
+    [Test]
+    public void ReadDisplacementAddress_NegativeTrailing_Throws()
+    {
+        BufferMemory memory = new(new Address(Base), new byte[8], MemoryLayouts.X64);
+
+        Assert.That(
+            () => memory.ReadDisplacementAddress(new Address(Base), -1),
+            Throws.TypeOf<ArgumentOutOfRangeException>().With.Property(nameof(ArgumentException.ParamName)).EqualTo("trailing"));
     }
 
     // On X86 a jump back across 0 and a jump forward past 4 GB wrap, as a 32-bit CPU computes them.

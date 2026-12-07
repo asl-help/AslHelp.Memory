@@ -1,4 +1,5 @@
 using AslHelp.Memory.Errors;
+using System;
 using System.Runtime.InteropServices;
 
 namespace AslHelp.Memory;
@@ -31,7 +32,8 @@ public static class MemoryLayouts
     /// </summary>
     /// <remarks>
     ///     Pointers are 8 bytes in little-endian order. <see cref="MemoryLayout.ReadCodeReference"/> reads a signed
-    ///     32-bit displacement from the end of the instruction, as RIP-relative addressing does.
+    ///     32-bit displacement from the end of the instruction, as RIP-relative addressing does. It throws an
+    ///     <see cref="ArgumentOutOfRangeException"/> for a negative number of trailing bytes.
     /// </remarks>
     public static MemoryLayout X64 { get; } = new X64Layout();
 
@@ -67,8 +69,8 @@ public static class MemoryLayouts
 
 file sealed class X64Layout() : MemoryLayout<ulong>(ByteOrder.LittleEndian)
 {
-    public override Result<Address> ReadCodeReference(IMemory memory, Address operand, int instructionRest)
+    public override Result<Address> ReadCodeReference(IMemory memory, Address operand, int trailing)
     {
-        return memory.ReadDisplacementAddress(operand, instructionRest);
+        return memory.ReadDisplacementAddress(operand, trailing);
     }
 }

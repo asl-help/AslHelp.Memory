@@ -3,7 +3,7 @@
 [![AslHelp.Memory on NuGet](https://img.shields.io/nuget/vpre/AslHelp.Memory?label=AslHelp.Memory)](https://www.nuget.org/packages/AslHelp.Memory)
 [![AslHelp.Memory.Remote on NuGet](https://img.shields.io/nuget/vpre/AslHelp.Memory.Remote?label=AslHelp.Memory.Remote)](https://www.nuget.org/packages/AslHelp.Memory.Remote)
 
-AslHelp.Memory is a .NET library for reading another process's memory with 4-byte or 8-byte pointers in either byte order. The `AslHelp.Memory.Remote` package reads a running Windows process.
+AslHelp.Memory is a .NET library that reads another process's memory, with pointers of any size in either byte order. The `AslHelp.Memory.Remote` package reads a running Windows process.
 
 ## Install
 
@@ -16,7 +16,7 @@ dotnet add package AslHelp.Memory.Remote
 
 ### Reading
 
-`RemoteProcessMemory.Open` opens a process. Opening and every read return a `Result<T>` from `AslHelp.Results`, so a failure doesn't throw:
+`RemoteProcessMemory.Open` opens a process. Opening and every read return a `Result` or `Result<T>` from `AslHelp.Results`, so a failure doesn't throw:
 
 ```cs
 if (!RemoteProcessMemory.Open(process).TryUnwrap(out var memory, out var error))
@@ -35,11 +35,25 @@ using (memory)
 }
 ```
 
-`StringType` is `Auto`, `Ascii`, `Utf8` or `Utf16`. `ReadString` reads up to the terminator, with at most the given number of units before it. `ReadFixedString` reads a fixed length and cuts the string at its terminator. `ReadArray` reads several values into a new array. `Read` with a span fills that span instead. `ReadPointer` reads 1 pointer in the target's pointer size. `ReadPointer(address, index)` reads the pointer at that index of a run of pointers. `Deref` follows a pointer path once.
+| Method | Reads |
+|---|---|
+| `Read<T>(address)` | 1 value in the layout's byte order |
+| `Read<T>(address, destination)` | values until the span is full, in 1 read |
+| `ReadArray<T>(address, count)` | `count` values into a new array |
+| `ReadString(address, type, maxLength)` | a string up to its terminator, with at most `maxLength` units before it, 512 by default |
+| `ReadFixedString(address, type, length)` | a string of `length` units, cut at its terminator |
+| `ReadPointer(address)` | 1 pointer in the layout's pointer size |
+| `ReadPointer(address, index)` | the pointer at `index` of a run of pointers |
+| `Deref(address, offsets)` | the end of a pointer path: at each step, the pointer it reads plus the next offset |
+| `PointerPath.Resolve(memory)` | the end of the path, as `Deref` reads it |
+| `ReadRelativeAddress(operand, trailing)` | the global the operand of an instruction refers to: RIP-relative on `MemoryLayouts.X64`, an absolute pointer on any other layout |
+| `ReadDisplacementAddress(operand, trailing)` | the target of the near call or jump that the operand belongs to |
+
+`StringType` is `Auto`, `Ascii`, `Utf8` or `Utf16`. A failed read returns the error of the read. `Deref` and `Resolve` return the error of the first read that failed.
 
 `Open` picks the layout from the machine of the process: `MemoryLayouts.X86`, `X64`, `Arm` or `Arm64`. `Open(process, layout)` takes any other layout, such as `new MemoryLayout<uint>(ByteOrder.BigEndian)`.
 
-The reads are extension members of `IMemory`, which `dynamic` can't call. A script reaches them through the plugin layer that wraps this library.
+The reads are extension members of `IMemory`, which `dynamic` can't call.
 
 `GetModule` finds a module by name. A `MemoryModule` has the name, the path and the address range of the module.
 
@@ -47,17 +61,17 @@ The reads are extension members of `IMemory`, which `dynamic` can't call. A scri
 
 ```cs
 // Every offset of a signature in bytes you already have.
-IEnumerable<int> offsets = Scan.Buffer(bytes, [ScanStep.Forward("48 8B 05 ????????")]);
+IEnumerable<int> offsets = AobScan.Buffer(bytes, [ScanStep.Forward("48 8B 05 ????????")]);
 
 // The global that each mov rax, [rip+x] of the module refers to.
-var globals = Scan.Memory(memory, module,
+var globals = AobScan.Memory(memory, module,
 [
     ScanStep.Forward("48 8B 05 ????????", 3),
     ScanStep.Global(),
 ]);
 
 // The target of the first call after an export.
-var target = Scan.Memory(memory, module,
+var target = AobScan.Memory(memory, module,
 [
     ScanStep.Export("mono_get_root_domain"),
     ScanStep.Within(0x100).Forward("E8 ????????", 1),
@@ -72,17 +86,17 @@ var target = Scan.Memory(memory, module,
 | `Within(size).Forward(signature, offset)` | the first match in the `size` bytes from the position |
 | `Within(size).Backward(signature, offset)` | the last match in the `size` bytes before the position |
 | `Offset(offset)` | the position plus `offset` |
-| `Export(name, offset)` | the export of the image the area starts at, in `Scan.Memory` only |
-| `Global(offset, instructionRest)` | the global the operand at the position refers to, as `ReadRelativeAddress` reads it, in `Scan.Memory` only |
-| `Displacement(offset, instructionRest)` | the target of the call or jump at the position, as `ReadDisplacementAddress` reads it, in `Scan.Memory` only |
-| `Pointer(offset)` | the pointer at the position, as `ReadPointer` reads it, in `Scan.Memory` only |
+| `Export(name, offset)` | the export of the image the area starts at, in `AobScan.Memory` only |
+| `Global(offset, trailing)` | the global the operand at the position refers to, as `ReadRelativeAddress` reads it, in `AobScan.Memory` only |
+| `Displacement(offset, trailing)` | the target of the call or jump at the position, as `ReadDisplacementAddress` reads it, in `AobScan.Memory` only |
+| `Pointer(offset)` | the pointer at the position, as `ReadPointer` reads it, in `AobScan.Memory` only |
 
-`??` matches any byte and `?` any digit. A scan starts at the start of the range or module. It returns results lazily and skips a match whose later step fails. `Forward`, `Backward` and `Export` search the whole area, so they only run as the first step. `instructionRest` is the number of bytes from the operand to the end of its instruction, 4 or more.
+`??` matches any byte and `?` any digit. A scan starts at the start of the range or module. It returns results lazily and skips a match whose later step fails. `Forward`, `Backward` and `Export` search the whole area, so they only run as the first step. `trailing` is the number of bytes of the instruction after its 4-byte operand, 0 by default: 0 for `mov rax, [rip+x]` and 1 for `cmp byte ptr [rip+x], 0`.
 
 | Custom class | Runs in |
 |---|---|
-| implements `IScanStep<IMemoryBytes>` | `Scan.Buffer` and `Scan.Memory` |
-| implements `IScanStep<IMemory>` | `Scan.Memory`, also for any other instruction form |
+| implements `IScanStep<IMemoryBytes>` | `AobScan.Buffer` and `AobScan.Memory` |
+| implements `IScanStep<IMemory>` | `AobScan.Memory`, also for any other instruction form |
 
 ### Exports
 

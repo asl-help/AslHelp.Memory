@@ -1,3 +1,4 @@
+using AslHelp.Memory.Errors;
 using AslHelp.Memory.Scanning;
 using NUnit.Framework;
 using System;
@@ -7,7 +8,7 @@ using System.Linq;
 namespace AslHelp.Memory.Tests.Scanning;
 
 [TestFixture]
-public class ScanBufferTests
+public class AobScanBufferTests
 {
     // A forward search returns every match in ascending order, overlapping ones included.
     [Test]
@@ -15,7 +16,7 @@ public class ScanBufferTests
     {
         byte[] bytes = [0x00, 0xAA, 0xAA, 0xAA, 0x00];
 
-        Assert.That(Scan.Buffer(bytes, [ScanStep.Forward("AA AA")]), Is.EqualTo([1, 2]));
+        Assert.That(AobScan.Buffer(bytes, [ScanStep.Forward("AA AA")]), Is.EqualTo([1, 2]));
     }
 
     // The offset of a search moves each match.
@@ -24,7 +25,7 @@ public class ScanBufferTests
     {
         byte[] bytes = [0xAA, 0x00, 0xAA, 0x00];
 
-        Assert.That(Scan.Buffer(bytes, [ScanStep.Forward("AA", 3)]), Is.EqualTo([3, 5]));
+        Assert.That(AobScan.Buffer(bytes, [ScanStep.Forward("AA", 3)]), Is.EqualTo([3, 5]));
     }
 
     // A backward search without a window searches the whole buffer and returns the match nearest the end first.
@@ -33,7 +34,7 @@ public class ScanBufferTests
     {
         byte[] bytes = [0xAA, 0x00, 0xAA, 0x00, 0xAA];
 
-        Assert.That(Scan.Buffer(bytes, [ScanStep.Backward("AA")]), Is.EqualTo([4, 2, 0]));
+        Assert.That(AobScan.Buffer(bytes, [ScanStep.Backward("AA")]), Is.EqualTo([4, 2, 0]));
     }
 
     // The offset of a backward search moves each match.
@@ -42,7 +43,7 @@ public class ScanBufferTests
     {
         byte[] bytes = [0xAA, 0x00, 0xAA];
 
-        Assert.That(Scan.Buffer(bytes, [ScanStep.Backward("AA", 1)]), Is.EqualTo([3, 1]));
+        Assert.That(AobScan.Buffer(bytes, [ScanStep.Backward("AA", 1)]), Is.EqualTo([3, 1]));
     }
 
     // A search without a match returns an empty sequence.
@@ -51,7 +52,7 @@ public class ScanBufferTests
     {
         byte[] bytes = [0x00, 0x11, 0x22];
 
-        Assert.That(Scan.Buffer(bytes, [ScanStep.Forward("AB CD")]), Is.Empty);
+        Assert.That(AobScan.Buffer(bytes, [ScanStep.Forward("AB CD")]), Is.Empty);
     }
 
     // A buffer shorter than the pattern doesn't match anything.
@@ -60,7 +61,7 @@ public class ScanBufferTests
     {
         byte[] bytes = [0xAB];
 
-        Assert.That(Scan.Buffer(bytes, [ScanStep.Forward("AB CD")]), Is.Empty);
+        Assert.That(AobScan.Buffer(bytes, [ScanStep.Forward("AB CD")]), Is.Empty);
     }
 
     // A lone offset step moves the start of the buffer, also below 0.
@@ -71,8 +72,8 @@ public class ScanBufferTests
 
         using (Assert.EnterMultipleScope())
         {
-            Assert.That(Scan.Buffer(bytes, [ScanStep.Offset(3)]), Is.EqualTo([3]));
-            Assert.That(Scan.Buffer(bytes, [ScanStep.Offset(-1)]), Is.EqualTo([-1]));
+            Assert.That(AobScan.Buffer(bytes, [ScanStep.Offset(3)]), Is.EqualTo([3]));
+            Assert.That(AobScan.Buffer(bytes, [ScanStep.Offset(-1)]), Is.EqualTo([-1]));
         }
     }
 
@@ -82,7 +83,7 @@ public class ScanBufferTests
     {
         var bytes = Bytes((0x08, 0x90), (0x20, 0x90));
 
-        Assert.That(Scan.Buffer(bytes, [ScanStep.Offset(4), ScanStep.Within(0x30).Forward("90")]), Is.EqualTo([0x08]));
+        Assert.That(AobScan.Buffer(bytes, [ScanStep.Offset(4), ScanStep.Within(0x30).Forward("90")]), Is.EqualTo([0x08]));
     }
 
     // A backward window only takes the match nearest before the position.
@@ -91,7 +92,7 @@ public class ScanBufferTests
     {
         var bytes = Bytes((0x08, 0x90), (0x20, 0x90));
 
-        Assert.That(Scan.Buffer(bytes, [ScanStep.Offset(0x30), ScanStep.Within(0x30).Backward("90")]), Is.EqualTo([0x20]));
+        Assert.That(AobScan.Buffer(bytes, [ScanStep.Offset(0x30), ScanStep.Within(0x30).Backward("90")]), Is.EqualTo([0x20]));
     }
 
     // The offset of a backward window moves the match.
@@ -100,7 +101,7 @@ public class ScanBufferTests
     {
         var bytes = Bytes((0x08, 0x90), (0x20, 0x90));
 
-        Assert.That(Scan.Buffer(bytes, [ScanStep.Offset(0x30), ScanStep.Within(0x30).Backward("90", 2)]), Is.EqualTo([0x22]));
+        Assert.That(AobScan.Buffer(bytes, [ScanStep.Offset(0x30), ScanStep.Within(0x30).Backward("90", 2)]), Is.EqualTo([0x22]));
     }
 
     // A window that reaches past the end of the buffer still finds a match inside it.
@@ -109,7 +110,7 @@ public class ScanBufferTests
     {
         var bytes = Bytes((0x3E, 0x90));
 
-        Assert.That(Scan.Buffer(bytes, [ScanStep.Offset(0x30), ScanStep.Within(0x100).Forward("90", 1)]), Is.EqualTo([0x3F]));
+        Assert.That(AobScan.Buffer(bytes, [ScanStep.Offset(0x30), ScanStep.Within(0x100).Forward("90", 1)]), Is.EqualTo([0x3F]));
     }
 
     // Offsets count from the start of the slice the scan gets.
@@ -118,7 +119,7 @@ public class ScanBufferTests
     {
         byte[] bytes = [0xAB, 0xCD, 0x00, 0xAB, 0xCD];
 
-        Assert.That(Scan.Buffer(bytes.AsMemory(2), [ScanStep.Forward("AB ?D")]), Is.EqualTo([1]));
+        Assert.That(AobScan.Buffer(bytes.AsMemory(2), [ScanStep.Forward("AB ?D")]), Is.EqualTo([1]));
     }
 
     // Taking the first result runs the later steps only for the first match.
@@ -128,7 +129,7 @@ public class ScanBufferTests
         byte[] bytes = [0x90, 0x90, 0x90];
         CountingStep counting = new();
 
-        var first = Scan.Buffer(bytes, [ScanStep.Forward("90"), counting]).First();
+        var first = AobScan.Buffer(bytes, [ScanStep.Forward("90"), counting]).First();
 
         using (Assert.EnterMultipleScope())
         {
@@ -144,7 +145,7 @@ public class ScanBufferTests
         byte[] bytes = new byte[0x10];
         CountingStep counting = new();
 
-        var found = Scan.Buffer(bytes, [ScanStep.Offset(5), counting]).ToList();
+        var found = AobScan.Buffer(bytes, [ScanStep.Offset(5), counting]).ToList();
 
         using (Assert.EnterMultipleScope())
         {
@@ -160,7 +161,7 @@ public class ScanBufferTests
     {
         var bytes = Bytes((0x08, 0x90), (0x09, 0xCC), (0x20, 0x90), (0x30, 0x90), (0x31, 0xCC));
 
-        var found = Scan.Buffer(bytes, [ScanStep.Forward("90"), ScanStep.Offset(1), ScanStep.Within(1).Forward("CC")]);
+        var found = AobScan.Buffer(bytes, [ScanStep.Forward("90"), ScanStep.Offset(1), ScanStep.Within(1).Forward("CC")]);
 
         Assert.That(found, Is.EqualTo([0x09, 0x31]));
     }
@@ -169,7 +170,7 @@ public class ScanBufferTests
     [Test]
     public void Buffer_NoSteps_ReturnsTheStart()
     {
-        Assert.That(Scan.Buffer(ReadOnlyMemory<byte>.Empty, []), Is.EqualTo([0]));
+        Assert.That(AobScan.Buffer(ReadOnlyMemory<byte>.Empty, []), Is.EqualTo([0]));
     }
 
     // A change to the caller's list after the call doesn't change the steps the scan runs.
@@ -179,7 +180,7 @@ public class ScanBufferTests
         var bytes = Bytes((0x08, 0x90), (0x20, 0x90));
         List<IScanStep<IMemoryBytes>> steps = [ScanStep.Forward("90")];
 
-        var found = Scan.Buffer(bytes, steps);
+        var found = AobScan.Buffer(bytes, steps);
         steps.Add(ScanStep.Offset(1));
 
         Assert.That(found, Is.EqualTo([0x08, 0x20]));
@@ -191,7 +192,7 @@ public class ScanBufferTests
     {
         var bytes = Bytes((0x08, 0x90), (0x20, 0x90));
 
-        var found = Scan.Buffer(bytes, [ScanStep.Forward("90"), ScanStep.Offset(2)]);
+        var found = AobScan.Buffer(bytes, [ScanStep.Forward("90"), ScanStep.Offset(2)]);
 
         Assert.That(found.Concat(found), Is.EqualTo([0x0A, 0x22, 0x0A, 0x22]));
     }
@@ -201,8 +202,47 @@ public class ScanBufferTests
     public void Buffer_AreaStepAfterTheFirst_ThrowsAtTheCall(IScanStep<IMemoryBytes> step)
     {
         Assert.That(
-            () => Scan.Buffer(new byte[8], [ScanStep.Offset(1), step]),
+            () => AobScan.Buffer(new byte[8], [ScanStep.Offset(1), step]),
             Throws.ArgumentException.With.Property(nameof(ArgumentException.ParamName)).EqualTo("steps"));
+    }
+
+    // A null step fails the scan at the call, before anything is enumerated. The message counts its position from 1.
+    [TestCaseSource(nameof(NullSteps))]
+    public void Buffer_NullStep_ThrowsAtTheCall(IScanStep<IMemoryBytes>[] steps, int position)
+    {
+        Assert.That(
+            () => AobScan.Buffer(new byte[8], steps),
+            Throws.ArgumentException
+                .With.Property(nameof(ArgumentException.ParamName)).EqualTo("steps")
+                .And.Message.StartsWith(SR.FormatScanStepNull(position)));
+    }
+
+    // Each search step reads a source that is only bytes and finds the matches in it.
+    [Test]
+    public void Resolve_BytesOnlySource_FindsTheMatches()
+    {
+        BytesOnlySource source = new(Bytes((0x08, 0x90), (0x20, 0x90)));
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(Resolve(ScanStep.Forward("90"), source, 0x40, 0), Is.EqualTo([0x08, 0x20]));
+            Assert.That(Resolve(ScanStep.Backward("90"), source, 0x40, 0), Is.EqualTo([0x20, 0x08]));
+            Assert.That(Resolve(ScanStep.Within(4).Forward("90"), source, 0x40, 0x1E), Is.EqualTo([0x20]));
+            Assert.That(Resolve(ScanStep.Within(4).Backward("90"), source, 0x40, 0x0A), Is.EqualTo([0x08]));
+        }
+    }
+
+    // A source that is only bytes splits a failed read at pages of 4096 bytes. The whole page before its unreadable end is
+    // searched. The readable start of the page at the end is left out.
+    [Test]
+    public void Resolve_BytesOnlySourceWithAnUnreadableEnd_SplitsAtTheDefaultPageSize()
+    {
+        byte[] bytes = new byte[0x1F00];
+        bytes[0x0F00] = 0x90;
+        bytes[0x1010] = 0x90;
+        BytesOnlySource source = new(bytes);
+
+        Assert.That(Resolve(ScanStep.Forward("90"), source, 0x3000, 0), Is.EqualTo([0x0F00]));
     }
 
     // A step that uses the position before it runs after the first step from the position that step reaches. A custom step
@@ -212,7 +252,7 @@ public class ScanBufferTests
     {
         var bytes = Bytes((0x0E, 0x90), (0x12, 0x90));
 
-        Assert.That(Scan.Buffer(bytes, [ScanStep.Offset(0x10), step]), Is.EqualTo([expected]));
+        Assert.That(AobScan.Buffer(bytes, [ScanStep.Offset(0x10), step]), Is.EqualTo([expected]));
     }
 
     // A window of 0 bytes returns an empty result.
@@ -223,8 +263,8 @@ public class ScanBufferTests
 
         using (Assert.EnterMultipleScope())
         {
-            Assert.That(Scan.Buffer(bytes, [ScanStep.Offset(0x10), ScanStep.Within(0).Forward("90")]), Is.Empty);
-            Assert.That(Scan.Buffer(bytes, [ScanStep.Offset(0x10), ScanStep.Within(0).Backward("90")]), Is.Empty);
+            Assert.That(AobScan.Buffer(bytes, [ScanStep.Offset(0x10), ScanStep.Within(0).Forward("90")]), Is.Empty);
+            Assert.That(AobScan.Buffer(bytes, [ScanStep.Offset(0x10), ScanStep.Within(0).Backward("90")]), Is.Empty);
         }
     }
 
@@ -244,7 +284,7 @@ public class ScanBufferTests
     {
         var bytes = Bytes((0x00, 0x90), (0x20, 0x90));
 
-        Assert.That(Scan.Buffer(bytes, [ScanStep.Offset(0x10), ScanStep.Within(0x1000).Backward("90")]), Is.EqualTo([0]));
+        Assert.That(AobScan.Buffer(bytes, [ScanStep.Offset(0x10), ScanStep.Within(0x1000).Backward("90")]), Is.EqualTo([0]));
     }
 
     // A window from a position below 0 reaches only the top of the address space, which the buffer isn't at.
@@ -253,7 +293,7 @@ public class ScanBufferTests
     {
         var bytes = Bytes((0x00, 0x90));
 
-        Assert.That(Scan.Buffer(bytes, [ScanStep.Offset(-1), ScanStep.Within(4).Forward("90")]), Is.Empty);
+        Assert.That(AobScan.Buffer(bytes, [ScanStep.Offset(-1), ScanStep.Within(4).Forward("90")]), Is.Empty);
     }
 
     // An empty pattern doesn't match anything.
@@ -264,9 +304,9 @@ public class ScanBufferTests
 
         using (Assert.EnterMultipleScope())
         {
-            Assert.That(Scan.Buffer(bytes, [ScanStep.Forward(default(ScanPattern))]), Is.Empty);
-            Assert.That(Scan.Buffer(bytes, [ScanStep.Backward(default(ScanPattern))]), Is.Empty);
-            Assert.That(Scan.Buffer(bytes, [default(ScanWindow).Forward("90")]), Is.Empty);
+            Assert.That(AobScan.Buffer(bytes, [ScanStep.Forward(default(ScanPattern))]), Is.Empty);
+            Assert.That(AobScan.Buffer(bytes, [ScanStep.Backward(default(ScanPattern))]), Is.Empty);
+            Assert.That(AobScan.Buffer(bytes, [default(ScanWindow).Forward("90")]), Is.Empty);
         }
     }
 
@@ -287,12 +327,26 @@ public class ScanBufferTests
         return bytes;
     }
 
+    private static IEnumerable<TestCaseData> NullSteps()
+    {
+        yield return new TestCaseData(new IScanStep<IMemoryBytes>[] { null! }, 1).SetArgDisplayNames("First");
+        yield return new TestCaseData(new IScanStep<IMemoryBytes>[] { ScanStep.Forward("90"), null! }, 2).SetArgDisplayNames("Second");
+    }
+
     private static IEnumerable<TestCaseData> PositionSteps()
     {
         yield return new TestCaseData(new CountingStep(), 0x10).SetArgDisplayNames("Custom");
         yield return new TestCaseData(ScanStep.Offset(1), 0x11).SetArgDisplayNames("Offset");
         yield return new TestCaseData(ScanStep.Within(4).Backward("90"), 0x0E).SetArgDisplayNames("WithinBackward");
         yield return new TestCaseData(ScanStep.Within(4).Forward("90"), 0x12).SetArgDisplayNames("WithinForward");
+    }
+
+    // Resolves the step over the first bytes of the source from the position. Returns the reached positions as offsets.
+    private static List<int> Resolve(IScanStep<IMemoryBytes> step, IMemoryBytes source, int size, int position)
+    {
+        ScanArea area = new(new MemoryRange(Address.Zero, (ulong)size));
+
+        return [.. step.Resolve(source, area, new Address((ulong)position)).Unwrap().Select(reached => (int)reached.Value)];
     }
 }
 
@@ -313,5 +367,25 @@ internal sealed class CountingStep : IScanStep<IMemoryBytes>
         Positions.Add(position);
 
         return Result.Ok<IEnumerable<Address>>([position]);
+    }
+}
+
+/// <summary>
+///     Represents bytes at address 0 that are neither a memory nor a scanner. A search reads them in chunks.
+/// </summary>
+/// <param name="bytes">The bytes.</param>
+file sealed class BytesOnlySource(
+    byte[] bytes) : IMemoryBytes
+{
+    public Result Read(Address address, Span<byte> buffer)
+    {
+        ulong length = (ulong)bytes.Length;
+        if (address.Value > length || (ulong)buffer.Length > length - address.Value)
+        {
+            return new UnreadableError(address, buffer.Length);
+        }
+
+        bytes.AsSpan((int)address.Value, buffer.Length).CopyTo(buffer);
+        return Result.Ok();
     }
 }

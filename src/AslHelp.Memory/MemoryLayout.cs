@@ -14,6 +14,11 @@ namespace AslHelp.Memory;
 public abstract class MemoryLayout
 {
     /// <summary>
+    ///     The page size in bytes of a layout that doesn't override <see cref="PageSize"/>.
+    /// </summary>
+    internal const int DefaultPageSize = 4096;
+
+    /// <summary>
     ///     Gets the size of a target's memory page in bytes.
     /// </summary>
     /// <value>
@@ -22,7 +27,7 @@ public abstract class MemoryLayout
     /// <remarks>
     ///     Memory is readable per page, so a read that stops at a page border doesn't fail for the page after it.
     /// </remarks>
-    public virtual int PageSize => 4096;
+    public virtual int PageSize => DefaultPageSize;
 
     /// <summary>
     ///     Gets the size of a pointer in bytes.
@@ -62,19 +67,23 @@ public abstract class MemoryLayout
     /// <remarks>
     ///     This reads the operand as an absolute pointer. A layout whose instructions address memory in another way,
     ///     like the RIP-relative operands of <see cref="MemoryLayouts.X64"/>, overrides it. A custom x64 layout
-    ///     returns <c>memory.ReadDisplacementAddress(operand, instructionRest)</c> to keep the rule of
+    ///     returns <c>memory.ReadDisplacementAddress(operand, trailing)</c> to keep the rule of
     ///     <see cref="MemoryLayouts.X64"/>.
     /// </remarks>
     /// <param name="memory">The memory the instruction is in.</param>
     /// <param name="operand">The address of the operand, such as a scan match plus the bytes before the operand.</param>
-    /// <param name="instructionRest">The number of bytes from the operand to the end of the instruction.</param>
+    /// <param name="trailing">The number of bytes of the instruction after its 4-byte operand.</param>
     /// <returns>
     ///     The referenced address, or the error of the read.
     /// </returns>
     /// <exception cref="ArgumentNullException">
     ///     <paramref name="memory"/> is <see langword="null"/>.
     /// </exception>
-    public virtual Result<Address> ReadCodeReference(IMemory memory, Address operand, int instructionRest)
+    /// <exception cref="ArgumentOutOfRangeException">
+    ///     The layout rejects the value of <paramref name="trailing"/>, as <see cref="MemoryLayouts.X64"/> does for a
+    ///     negative value.
+    /// </exception>
+    public virtual Result<Address> ReadCodeReference(IMemory memory, Address operand, int trailing)
     {
         ArgumentNullException.ThrowIfNull(memory);
 

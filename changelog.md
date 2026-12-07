@@ -8,18 +8,17 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/2.0.0/),
 
 ### Added
 - Added `MemoryLayout<TPointer>`, a layout with pointers of any size in either byte order. A pointer of 1, 2, 4 or 8 bytes decodes as that number. Any other size up to 8 is put together byte by byte. A larger pointer keeps its 8 low-order bytes.
-- Added `MemoryLayouts.X86` and `MemoryLayouts.X64`, 1 instance each.
 - Added `ReadPointer`, `ReadPointers`, `Truncate`, `ToHostOrder`, `Read<T>`, `ReadCodeReference` and `PageSize` to `MemoryLayout`, so a derived layout decides how its values decode, such as pointers with tag bits.
-- Added `IMemoryBytes`, the interface with the raw `Read` that `IMemory` derives from.
-- Added `Read<T>(address, destination)`, which fills a span of values with 1 read.
-- Added `ReadPointer(address, index)`, which reads the pointer at an index of a run of pointers.
 - Added `MemoryLayouts.Arm` and `MemoryLayouts.Arm64`, 1 instance each.
 - Added `MemoryLayouts.FromArchitecture`, which returns the layout of a processor architecture or a `LayoutNotMappedError`.
 - Added `RemoteProcessMemory.Open(process, layout, logger)`, which opens a process with any layout.
+- Added `IMemoryBytes`, the interface with the raw `Read` that `IMemory` derives from.
+- Added `Read<T>(address, destination)`, which fills a span of values with 1 read.
+- Added `ReadPointer(address, index)`, which reads the pointer at an index of a run of pointers.
 - Added `PointerPath`, a start address with offsets. `Resolve` follows it as `Deref` does.
-- Added `Scan.Buffer` and `Scan.Memory`, which run a list of steps over a buffer or over a range or module of a memory and return every result lazily.
-- Added `ScanStep` and `ScanWindow` with the steps `Forward`, `Backward`, `Offset`, `Within(size).Forward`, `Within(size).Backward`, `Export`, `Global`, `Displacement` and `Pointer`. `Forward`, `Backward` and `Export` only run as the first step.
-- Added `IScanStep<TSource>` for a custom step. A step that needs a memory doesn't compile in `Scan.Buffer`.
+- Added `AobScan.Buffer` and `AobScan.Memory`, which run a list of steps over a buffer or over a range or module of a memory and return every result lazily. A `null` step throws `ArgumentException` at the call.
+- Added `ScanStep` and `ScanWindow` with the steps `Forward`, `Backward`, `Offset`, `Within(size).Forward`, `Within(size).Backward`, `Export`, `Global`, `Displacement` and `Pointer`. `Forward`, `Backward` and `Export` only run as the first step. `Global` and `Displacement` take `trailing`, the number of bytes of the instruction after its 4-byte operand.
+- Added `IScanStep<TSource>` for a custom step. A step that needs a memory doesn't compile in `AobScan.Buffer`.
 - Added `ScanArea`, the range or module a step searches.
 - Added `IMemoryScanner` for a memory that searches its own bytes. `BufferMemory` implements it.
 - Added `FindExport(range, name)`, which finds an export of the image that a range starts at.
@@ -30,10 +29,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/2.0.0/),
 - **Breaking:** Moved `MemoryLayout.X86` and `MemoryLayout.X64` to `MemoryLayouts.X86` and `MemoryLayouts.X64`.
 - **Breaking:** Changed `MemoryLayout.PointerSize` from a `byte` to an `int`.
 - **Breaking:** Made `ReadRelativeAddress` read a RIP-relative operand only on `MemoryLayouts.X64`, through its `ReadCodeReference`. Any other layout reads an absolute pointer of its own size.
+- **Breaking:** Replaced the `instructionRest` parameter of `ReadRelativeAddress` and `ReadDisplacementAddress` with `trailing`, the number of bytes after the 4-byte operand, which defaults to 0. `instructionRest: 6` -> `trailing: 2`, the old value minus 4.
+- Made `ReadRelativeAddress` and `ReadDisplacementAddress` throw for a negative `trailing`.
+- **Breaking:** Replaced the `size` key of a `read` step in a route document with `trailing`, the old value minus 4. `"size": 5` -> `"trailing": 1`.
 - **Breaking:** Renamed `IMemoryReader` to `IMemory`. Its `Read` moved to `IMemoryBytes`.
 - **Breaking:** Renamed `IMemoryRegionProvider` to `IMemoryRegions`.
 - **Breaking:** Renamed `IMemoryModuleProvider` to `IMemoryModules`.
 - **Breaking:** Renamed `MemoryReaderExtensions` to `MemoryReadExtensions`.
+- **Breaking:** Renamed `PeReaderExtensions` to `PeReadExtensions`.
 - **Breaking:** Renamed `MemoryModuleProviderExtensions` to `MemoryModulesExtensions`.
 - **Breaking:** Renamed the `reader` parameter of `MemoryLocator.Locate`, `GlobalPointer` and the memory watchers to `memory`.
 - **Breaking:** Made `MemoryWatcher<T>`, `StringWatcher` and `ArrayWatcher<T>` take a `PointerPath` right after the memory instead of an address and offsets at the end. `new StringWatcher(ticks, memory, type, length, address, 0x10)` -> `new StringWatcher(ticks, memory, new PointerPath(address, 0x10), type, length)`.
@@ -41,13 +44,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/2.0.0/),
 - Made `Deref` and `ReadDisplacementAddress` cut each address to the layout's pointer width.
 - Made `ReadString` and a scan that splits a failed read stop at the page borders of `MemoryLayout.PageSize`.
 - Made `RemoteProcessMemory.Open` pick the layout from the machine of the process. An Arm or Arm64 process gets its own layout. An x64 process under emulation on Arm64 Windows gets `MemoryLayouts.X64`.
-- Made a scan of a memory that can't list its regions read the range in chunks instead of returning the error of the listing.
-- Removed the 16 MiB limit of `within` in a route document.
+- Made a scan read the range in chunks when the region listing fails, instead of returning the error of the listing.
+- Made `within` in a route document take any size.
 - Made a `within` of 0 in a route document search an empty window.
 
 ### Removed
 - **Breaking:** Removed `MemoryLayout.ByteOrder`. A layout decodes values itself.
-- **Breaking:** Removed `MemoryScan`. `MemoryScan.ScanRegions(memory, range, pattern)` -> `Scan.Memory(memory, range, [ScanStep.Forward(pattern)])` and `MemoryScan.ScanBuffer(bytes, pattern)` -> `Scan.Buffer(bytes, [ScanStep.Forward(pattern)])`.
+- **Breaking:** Removed `MemoryScan`. `MemoryScan.ScanRegions(memory, range, pattern)` -> `AobScan.Memory(memory, range, [ScanStep.Forward(pattern)])`, which returns the matches without a `Result`. Drop the `Unwrap`. `MemoryScan.ScanBuffer(bytes, pattern)` -> `AobScan.Buffer(bytes, [ScanStep.Forward(pattern)])`.
 
 ## [1.0.0-preview.1] - 2026-11-29
 
