@@ -1,5 +1,6 @@
 using AslHelp.Logging;
 using AslHelp.Memory.Locating.Errors;
+using AslHelp.Memory.Scanning;
 using System;
 using System.Collections.Generic;
 using System.Text.Json.Serialization;
@@ -25,19 +26,23 @@ namespace AslHelp.Memory.Locating;
 ///         written as a JSON number without a fraction or an exponent, or as a <c>0x</c> or <c>-0x</c> hex string.
 ///     </para>
 ///     <para>
+///         Each route is a list of scan steps over the module, built through <see cref="ScanStep"/>. A route succeeds
+///         when every path through its steps that reaches the end reaches the same address.
+///     </para>
+///     <para>
 ///         A locator can't be written to JSON.
 ///     </para>
 /// </remarks>
 [JsonConverter(typeof(MemoryLocatorConverter))]
 public sealed class MemoryLocator
 {
-    private readonly LocatorRoute[] _routes;
+    private readonly (string Name, IScanStep<IMemory>[] Steps)[] _routes;
 
     /// <summary>
     ///     Initializes a new instance of the <see cref="MemoryLocator"/> class.
     /// </summary>
     /// <param name="routes">The routes to try in order, each with its own name.</param>
-    internal MemoryLocator(params LocatorRoute[] routes)
+    internal MemoryLocator(params (string Name, IScanStep<IMemory>[] Steps)[] routes)
     {
         _routes = routes;
     }
@@ -63,7 +68,7 @@ public sealed class MemoryLocator
 
         foreach (var route in _routes)
         {
-            if (route.Locate(memory, module).TryUnwrap(out var address, out var error))
+            if (LocateRoute(memory, module, route.Steps).TryUnwrap(out var address, out var error))
             {
                 // Interpolates the message, because the handler skips the lookup when the level is off.
                 logger?.Log(LogLevel.Debug, $"{SR.FormatLogRouteLocated(route.Name, address)}");
@@ -74,6 +79,47 @@ public sealed class MemoryLocator
             failures.Add(SR.FormatRouteFailure(route.Name, error.Message));
         }
 
-        return LocatorError.NoRouteLocated(failures);
+        return new NoRouteLocatedError(failures);
+    }
+
+    /// <summary>
+    ///     Runs the steps of 1 route from the base of <paramref name="module"/>.
+    /// </summary>
+    /// <param name="memory">The memory to read from.</param>
+    /// <param name="module">The module the route starts at.</param>
+    /// <param name="steps">The steps of the route.</param>
+    /// <returns>
+    ///     The address every path that reached the end agrees on, or the error of the last step that failed.
+    /// </returns>
+    internal static Result<Address> LocateRoute(IMemory memory, MemoryModule module, IScanStep<IMemory>[] steps)
+    {
+        Address? reached = null;
+        ScanOutcome failure = default;
+
+        foreach (var outcome in Scan.Follow(memory, new ScanArea(module), steps))
+        {
+            // Keeps only the last failure, because a search can fail on many matches.
+            if (outcome.Error is not null)
+            {
+                failure = outcome;
+                continue;
+            }
+
+            if (reached is not { } first)
+            {
+                reached = outcome.Address;
+            }
+            else if (outcome.Address != first)
+            {
+                return new RouteAmbiguousError(first, outcome.Address);
+            }
+        }
+
+        if (reached is { } located)
+        {
+            return located;
+        }
+
+        return new RouteStepError(failure.FailedStep, failure.Error!);
     }
 }

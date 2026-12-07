@@ -48,15 +48,6 @@
   <data name="LocatorNoRouteLocated" xml:space="preserve">
     <value>No route located the address. {0}</value>
   </data>
-  <data name="LocatorNotFoundBefore" xml:space="preserve">
-    <value>'{0}' isn't in the {1} bytes before {2}.</value>
-  </data>
-  <data name="LocatorNotFoundFrom" xml:space="preserve">
-    <value>'{0}' isn't in the {1} bytes from {2}.</value>
-  </data>
-  <data name="LocatorNotFoundInModule" xml:space="preserve">
-    <value>'{0}' isn't in '{1}'.</value>
-  </data>
   <data name="LocatorNotObject" xml:space="preserve">
     <value>A locator has to be an object whose keys are route names and whose values are arrays of steps.</value>
   </data>
@@ -128,6 +119,18 @@
   </data>
   <data name="RouteStepNotFirst" xml:space="preserve">
     <value>Step {0} of the route '{1}' doesn't use the address before it, so it has to be the first step.</value>
+  </data>
+  <data name="ScanNotFoundBefore" xml:space="preserve">
+    <value>'{0}' isn't in the {1} bytes before {2}.</value>
+  </data>
+  <data name="ScanNotFoundFrom" xml:space="preserve">
+    <value>'{0}' isn't in the {1} bytes from {2}.</value>
+  </data>
+  <data name="ScanNotFoundInModule" xml:space="preserve">
+    <value>'{0}' isn't in '{1}'.</value>
+  </data>
+  <data name="ScanStepEmpty" xml:space="preserve">
+    <value>The step returned neither an address nor an error.</value>
   </data>
   <data name="SignatureEmpty" xml:space="preserve">
     <value>The signature is empty. Write the bytes to search for as hex pairs, as in '48 8B ?? 05'.</value>

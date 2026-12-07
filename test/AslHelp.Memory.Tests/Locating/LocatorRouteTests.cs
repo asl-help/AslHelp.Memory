@@ -4,6 +4,7 @@ using AslHelp.Memory.Tests.Pe;
 using NUnit.Framework;
 using System;
 using System.Buffers.Binary;
+using System.Collections.Generic;
 
 namespace AslHelp.Memory.Tests.Locating;
 
@@ -19,9 +20,9 @@ public class LocatorRouteTests
         var image = PeImage.Create(true, ["Alpha", "Beta"]);
         BufferMemory memory = new(_base, image.Bytes, MemoryLayouts.X64);
 
-        LocatorRoute route = new("release", new ExportStep("Beta", 2));
+        IScanStep<IMemory>[] route = [ScanStep.Export("Beta", 2)];
 
-        Assert.That(route.Locate(memory, Module(memory)).Unwrap(), Is.EqualTo(_base + image.GetFunctionRva("Beta") + 2));
+        Assert.That(MemoryLocator.LocateRoute(memory, Module(memory), route).Unwrap(), Is.EqualTo(_base + image.GetFunctionRva("Beta") + 2));
     }
 
     // A missing export fails the step with the reason of the step.
@@ -31,7 +32,7 @@ public class LocatorRouteTests
         var image = PeImage.Create(true, ["Alpha"]);
         BufferMemory memory = new(_base, image.Bytes, MemoryLayouts.X64);
 
-        var located = new LocatorRoute("release", new ExportStep("Gamma", 0)).Locate(memory, Module(memory));
+        var located = MemoryLocator.LocateRoute(memory, Module(memory), [ScanStep.Export("Gamma")]);
 
         Assert.That(located.Error!.Message, Is.EqualTo("Step 1 failed. 'test.dll' doesn't export 'Gamma'."));
     }
@@ -42,9 +43,9 @@ public class LocatorRouteTests
     {
         var memory = Memory((0x08, 0x90), (0x20, 0x90));
 
-        LocatorRoute route = new("release", new OffsetStep(0x04), new ForwardSearchStep(ScanPattern.Parse("90"), 0x30, 0));
+        IScanStep<IMemory>[] route = [ScanStep.Offset(0x04), ScanStep.Within(0x30).Forward("90")];
 
-        Assert.That(route.Locate(memory, Module(memory)).Unwrap(), Is.EqualTo(_base + 0x08));
+        Assert.That(MemoryLocator.LocateRoute(memory, Module(memory), route).Unwrap(), Is.EqualTo(_base + 0x08));
     }
 
     // A backward window takes the match nearest before the previous address.
@@ -53,9 +54,9 @@ public class LocatorRouteTests
     {
         var memory = Memory((0x08, 0x90), (0x20, 0x90));
 
-        LocatorRoute route = new("release", new OffsetStep(0x30), new BackwardSearchStep(ScanPattern.Parse("90"), 0x30, 0));
+        IScanStep<IMemory>[] route = [ScanStep.Offset(0x30), ScanStep.Within(0x30).Backward("90")];
 
-        Assert.That(route.Locate(memory, Module(memory)).Unwrap(), Is.EqualTo(_base + 0x20));
+        Assert.That(MemoryLocator.LocateRoute(memory, Module(memory), route).Unwrap(), Is.EqualTo(_base + 0x20));
     }
 
     // A window without the pattern fails with the step number, the pattern and the window.
@@ -64,14 +65,28 @@ public class LocatorRouteTests
     {
         var memory = Memory();
 
-        LocatorRoute route = new(
-            "release",
-            new OffsetStep(0),
-            new ForwardSearchStep(ScanPattern.Parse("AB CD"), 0x10, 0));
+        IScanStep<IMemory>[] route =
+        [
+            ScanStep.Offset(0),
+            ScanStep.Within(0x10).Forward("AB CD"),
+        ];
 
-        var located = route.Locate(memory, Module(memory));
+        var located = MemoryLocator.LocateRoute(memory, Module(memory), route);
 
         Assert.That(located.Error!.Message, Is.EqualTo("Step 2 failed. 'AB CD' isn't in the 16 bytes from 0x400000."));
+    }
+
+    // A backward window without the pattern fails with the step number, the pattern and the window.
+    [Test]
+    public void Locate_BackwardWindowWithoutAMatch_ShowsThePatternAndTheWindow()
+    {
+        var memory = Memory();
+
+        IScanStep<IMemory>[] route = [ScanStep.Offset(0x10), ScanStep.Within(0x10).Backward("AB CD")];
+
+        var located = MemoryLocator.LocateRoute(memory, Module(memory), route);
+
+        Assert.That(located.Error!.Message, Is.EqualTo("Step 2 failed. 'AB CD' isn't in the 16 bytes before 0x400010."));
     }
 
     // A whole-module search's offset moves each match.
@@ -80,9 +95,9 @@ public class LocatorRouteTests
     {
         var memory = Memory((0x08, 0x90));
 
-        LocatorRoute route = new("release", new ModuleSearchStep(ScanPattern.Parse("90"), 3));
+        IScanStep<IMemory>[] route = [ScanStep.Forward("90", 3)];
 
-        Assert.That(route.Locate(memory, Module(memory)).Unwrap(), Is.EqualTo(_base + 0x0B));
+        Assert.That(MemoryLocator.LocateRoute(memory, Module(memory), route).Unwrap(), Is.EqualTo(_base + 0x0B));
     }
 
     // A whole-module search without a match fails the first step.
@@ -91,7 +106,7 @@ public class LocatorRouteTests
     {
         var memory = Memory();
 
-        var located = new LocatorRoute("release", new ModuleSearchStep(ScanPattern.Parse("90"), 0)).Locate(memory, Module(memory));
+        var located = MemoryLocator.LocateRoute(memory, Module(memory), [ScanStep.Forward("90")]);
 
         Assert.That(located.Error!.Message, Is.EqualTo("Step 1 failed. '90' isn't in 'test.dll'."));
     }
@@ -105,9 +120,9 @@ public class LocatorRouteTests
         BinaryPrimitives.WriteInt32LittleEndian(bytes.AsSpan(0x13), 0x20);
         BufferMemory memory = new(_base, bytes, MemoryLayouts.X64);
 
-        LocatorRoute route = new("release", new ModuleSearchStep(ScanPattern.Parse("48 8B 05"), 3), new ReadStep(ReadKind.Global, 4, 0));
+        IScanStep<IMemory>[] route = [ScanStep.Forward("48 8B 05", 3), ScanStep.Read(ScanRead.Global)];
 
-        Assert.That(route.Locate(memory, Module(memory)).Unwrap(), Is.EqualTo(_base + 0x17 + 0x20));
+        Assert.That(MemoryLocator.LocateRoute(memory, Module(memory), route).Unwrap(), Is.EqualTo(_base + 0x17 + 0x20));
     }
 
     // A global read at a pointer size of 4 returns the operand as the absolute address.
@@ -119,9 +134,9 @@ public class LocatorRouteTests
         BinaryPrimitives.WriteUInt32LittleEndian(bytes.AsSpan(0x11), 0x401000);
         BufferMemory memory = new(_base, bytes, MemoryLayouts.X86);
 
-        LocatorRoute route = new("release", new ModuleSearchStep(ScanPattern.Parse("A1"), 1), new ReadStep(ReadKind.Global, 4, 0));
+        IScanStep<IMemory>[] route = [ScanStep.Forward("A1", 1), ScanStep.Read(ScanRead.Global)];
 
-        Assert.That(route.Locate(memory, Module(memory)).Unwrap(), Is.EqualTo(new Address(0x401000)));
+        Assert.That(MemoryLocator.LocateRoute(memory, Module(memory), route).Unwrap(), Is.EqualTo(new Address(0x401000)));
     }
 
     // A displacement read adds the signed distance to the end of the instruction.
@@ -133,9 +148,9 @@ public class LocatorRouteTests
         BinaryPrimitives.WriteInt32LittleEndian(bytes.AsSpan(0x21), -0x15);
         BufferMemory memory = new(_base, bytes, MemoryLayouts.X64);
 
-        LocatorRoute route = new("release", new ModuleSearchStep(ScanPattern.Parse("E8"), 1), new ReadStep(ReadKind.Displacement, 4, 0));
+        IScanStep<IMemory>[] route = [ScanStep.Forward("E8", 1), ScanStep.Read(ScanRead.Displacement)];
 
-        Assert.That(route.Locate(memory, Module(memory)).Unwrap(), Is.EqualTo(_base + 0x10));
+        Assert.That(MemoryLocator.LocateRoute(memory, Module(memory), route).Unwrap(), Is.EqualTo(_base + 0x10));
     }
 
     // A pointer read reads the target's pointer size and adds the offset.
@@ -146,9 +161,9 @@ public class LocatorRouteTests
         BinaryPrimitives.WriteUInt64LittleEndian(bytes.AsSpan(0x10), 0xDEAD0);
         BufferMemory memory = new(_base, bytes, MemoryLayouts.X64);
 
-        LocatorRoute route = new("release", new OffsetStep(0x10), new ReadStep(ReadKind.Pointer, 4, -0x10));
+        IScanStep<IMemory>[] route = [ScanStep.Offset(0x10), ScanStep.Read(ScanRead.Pointer, -0x10)];
 
-        Assert.That(route.Locate(memory, Module(memory)).Unwrap(), Is.EqualTo(new Address(0xDEAC0)));
+        Assert.That(MemoryLocator.LocateRoute(memory, Module(memory), route).Unwrap(), Is.EqualTo(new Address(0xDEAC0)));
     }
 
     // A whole-module search whose matches all lead to one address succeeds.
@@ -157,9 +172,9 @@ public class LocatorRouteTests
     {
         var memory = Memory((0x00, 0x90), (0x10, 0x90));
 
-        LocatorRoute route = new("release", new ModuleSearchStep(ScanPattern.Parse("90"), 0), new ReadStep(ReadKind.Pointer, 4, 0));
+        IScanStep<IMemory>[] route = [ScanStep.Forward("90"), ScanStep.Read(ScanRead.Pointer)];
 
-        Assert.That(route.Locate(memory, Module(memory)).Unwrap(), Is.EqualTo(new Address(0x90)));
+        Assert.That(MemoryLocator.LocateRoute(memory, Module(memory), route).Unwrap(), Is.EqualTo(new Address(0x90)));
     }
 
     // A whole-module search with 2 matches that disagree fails with both addresses.
@@ -168,7 +183,7 @@ public class LocatorRouteTests
     {
         var memory = Memory((0x00, 0x90), (0x10, 0x90));
 
-        var located = new LocatorRoute("release", new ModuleSearchStep(ScanPattern.Parse("90"), 0)).Locate(memory, Module(memory));
+        var located = MemoryLocator.LocateRoute(memory, Module(memory), [ScanStep.Forward("90")]);
 
         Assert.That(located.Error!.Message, Does.Contain("0x400000").And.Contain("0x400010"));
     }
@@ -179,9 +194,9 @@ public class LocatorRouteTests
     {
         var memory = Memory((0x00, 0x90), (0x3C, 0x90));
 
-        LocatorRoute route = new("release", new ModuleSearchStep(ScanPattern.Parse("90"), 0), new ReadStep(ReadKind.Pointer, 4, 0));
+        IScanStep<IMemory>[] route = [ScanStep.Forward("90"), ScanStep.Read(ScanRead.Pointer)];
 
-        Assert.That(route.Locate(memory, Module(memory)).Unwrap(), Is.EqualTo(new Address(0x90)));
+        Assert.That(MemoryLocator.LocateRoute(memory, Module(memory), route).Unwrap(), Is.EqualTo(new Address(0x90)));
     }
 
     // When every match fails at a later step, the route fails with the number of that step.
@@ -190,14 +205,59 @@ public class LocatorRouteTests
     {
         var memory = Memory((0x3C, 0x90));
 
-        LocatorRoute route = new(
-            "release",
-            new ModuleSearchStep(ScanPattern.Parse("90"), 0),
-            new ReadStep(ReadKind.Pointer, 4, 0));
+        IScanStep<IMemory>[] route =
+        [
+            ScanStep.Forward("90"),
+            ScanStep.Read(ScanRead.Pointer),
+        ];
 
-        var located = route.Locate(memory, Module(memory));
+        var located = MemoryLocator.LocateRoute(memory, Module(memory), route);
 
         Assert.That(located.Error!.Message, Does.StartWith("Step 2 failed."));
+    }
+
+    // When the matches fail at different steps, the route fails with the step of the last match.
+    [TestCase(0x00, 0x30, "Step 3 failed.")]
+    [TestCase(0x30, 0x00, "Step 2 failed.")]
+    public void Locate_MatchesFailingAtDifferentSteps_ShowsTheStepOfTheLastMatch(int failsAtWindow, int failsAtLast, string expected)
+    {
+        // The match at failsAtLast finds its CC, then fails to find a DD. The match at failsAtWindow fails to find a CC.
+        var memory = Memory((failsAtWindow, 0x90), (failsAtLast, 0x90), (failsAtLast + 0x0C, 0xCC));
+
+        IScanStep<IMemory>[] route =
+        [
+            ScanStep.Forward("90"),
+            ScanStep.Within(0x0D).Forward("CC"),
+            ScanStep.Within(1).Forward("DD"),
+        ];
+
+        var located = MemoryLocator.LocateRoute(memory, Module(memory), route);
+
+        Assert.That(located.Error!.Message, Does.StartWith(expected));
+    }
+
+    // A matching address reached by 2 matches counts as 1 address.
+    [Test]
+    public void Locate_SameAddressReachedTwice_Succeeds()
+    {
+        var memory = Memory((0x00, 0x90), (0x08, 0x90), (0x20, 0xCC));
+
+        IScanStep<IMemory>[] route = [ScanStep.Forward("90"), ScanStep.Within(0x30).Forward("CC")];
+
+        Assert.That(MemoryLocator.LocateRoute(memory, Module(memory), route).Unwrap(), Is.EqualTo(_base + 0x20));
+    }
+
+    // A custom step that returns neither an address nor an error fails the route with its step number.
+    [Test]
+    public void Locate_StepReturningNothing_ShowsTheStep()
+    {
+        var memory = Memory();
+
+        IScanStep<IMemory>[] route = [ScanStep.Offset(4), new EmptyStep()];
+
+        var located = MemoryLocator.LocateRoute(memory, Module(memory), route);
+
+        Assert.That(located.Error!.Message, Is.EqualTo("Step 2 failed. The step returned neither an address nor an error."));
     }
 
     private static BufferMemory Memory(params (int At, byte Value)[] bytes)
@@ -214,5 +274,13 @@ public class LocatorRouteTests
     private static MemoryModule Module(BufferMemory memory)
     {
         return new("test.dll", null, memory.Range);
+    }
+}
+
+file sealed class EmptyStep : IScanStep<IMemoryBytes>
+{
+    public Result<IEnumerable<Address>> Resolve(IMemoryBytes source, ScanArea area, Address position)
+    {
+        return Result.Ok<IEnumerable<Address>>([]);
     }
 }

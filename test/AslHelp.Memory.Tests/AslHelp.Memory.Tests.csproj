@@ -18,6 +18,11 @@
     <PackageReference Include="NUnit3TestAdapter" />
   </ItemGroup>
 
+  <!-- Compiles the snippets of the compile rule tests, which only run on .NET. -->
+  <ItemGroup Condition="'$(TargetFrameworkIdentifier)' == '.NETCoreApp'">
+    <PackageReference Include="Microsoft.CodeAnalysis.CSharp" />
+  </ItemGroup>
+
   <!-- AsmResolver brings MonoMod.Backports on .NET Framework, whose Span clashes with System.Memory's. -->
   <ItemGroup Condition="'$(TargetFrameworkIdentifier)' == '.NETFramework'">
     <PackageReference Include="MonoMod.Backports" Aliases="MonoModBackports" />
