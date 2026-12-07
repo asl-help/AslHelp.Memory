@@ -120,7 +120,7 @@ public class LocatorRouteTests
         BinaryPrimitives.WriteInt32LittleEndian(bytes.AsSpan(0x13), 0x20);
         BufferMemory memory = new(_base, bytes, MemoryLayouts.X64);
 
-        IScanStep<IMemory>[] route = [ScanStep.Forward("48 8B 05", 3), ScanStep.Read(ScanRead.Global)];
+        IScanStep<IMemory>[] route = [ScanStep.Forward("48 8B 05", 3), ScanStep.Global()];
 
         Assert.That(MemoryLocator.LocateRoute(memory, Module(memory), route).Unwrap(), Is.EqualTo(_base + 0x17 + 0x20));
     }
@@ -134,7 +134,7 @@ public class LocatorRouteTests
         BinaryPrimitives.WriteUInt32LittleEndian(bytes.AsSpan(0x11), 0x401000);
         BufferMemory memory = new(_base, bytes, MemoryLayouts.X86);
 
-        IScanStep<IMemory>[] route = [ScanStep.Forward("A1", 1), ScanStep.Read(ScanRead.Global)];
+        IScanStep<IMemory>[] route = [ScanStep.Forward("A1", 1), ScanStep.Global()];
 
         Assert.That(MemoryLocator.LocateRoute(memory, Module(memory), route).Unwrap(), Is.EqualTo(new Address(0x401000)));
     }
@@ -148,7 +148,7 @@ public class LocatorRouteTests
         BinaryPrimitives.WriteInt32LittleEndian(bytes.AsSpan(0x21), -0x15);
         BufferMemory memory = new(_base, bytes, MemoryLayouts.X64);
 
-        IScanStep<IMemory>[] route = [ScanStep.Forward("E8", 1), ScanStep.Read(ScanRead.Displacement)];
+        IScanStep<IMemory>[] route = [ScanStep.Forward("E8", 1), ScanStep.Displacement()];
 
         Assert.That(MemoryLocator.LocateRoute(memory, Module(memory), route).Unwrap(), Is.EqualTo(_base + 0x10));
     }
@@ -161,7 +161,7 @@ public class LocatorRouteTests
         BinaryPrimitives.WriteUInt64LittleEndian(bytes.AsSpan(0x10), 0xDEAD0);
         BufferMemory memory = new(_base, bytes, MemoryLayouts.X64);
 
-        IScanStep<IMemory>[] route = [ScanStep.Offset(0x10), ScanStep.Read(ScanRead.Pointer, -0x10)];
+        IScanStep<IMemory>[] route = [ScanStep.Offset(0x10), ScanStep.Pointer(-0x10)];
 
         Assert.That(MemoryLocator.LocateRoute(memory, Module(memory), route).Unwrap(), Is.EqualTo(new Address(0xDEAC0)));
     }
@@ -172,7 +172,7 @@ public class LocatorRouteTests
     {
         var memory = Memory((0x00, 0x90), (0x10, 0x90));
 
-        IScanStep<IMemory>[] route = [ScanStep.Forward("90"), ScanStep.Read(ScanRead.Pointer)];
+        IScanStep<IMemory>[] route = [ScanStep.Forward("90"), ScanStep.Pointer()];
 
         Assert.That(MemoryLocator.LocateRoute(memory, Module(memory), route).Unwrap(), Is.EqualTo(new Address(0x90)));
     }
@@ -194,7 +194,7 @@ public class LocatorRouteTests
     {
         var memory = Memory((0x00, 0x90), (0x3C, 0x90));
 
-        IScanStep<IMemory>[] route = [ScanStep.Forward("90"), ScanStep.Read(ScanRead.Pointer)];
+        IScanStep<IMemory>[] route = [ScanStep.Forward("90"), ScanStep.Pointer()];
 
         Assert.That(MemoryLocator.LocateRoute(memory, Module(memory), route).Unwrap(), Is.EqualTo(new Address(0x90)));
     }
@@ -208,7 +208,7 @@ public class LocatorRouteTests
         IScanStep<IMemory>[] route =
         [
             ScanStep.Forward("90"),
-            ScanStep.Read(ScanRead.Pointer),
+            ScanStep.Pointer(),
         ];
 
         var located = MemoryLocator.LocateRoute(memory, Module(memory), route);

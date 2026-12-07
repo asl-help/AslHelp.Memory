@@ -48,57 +48,57 @@ public class ScanMemoryTests
         }
     }
 
-    // A global read on x64 adds the RIP-relative displacement to the end of the instruction.
+    // A global step on x64 adds the RIP-relative displacement to the end of the instruction.
     [Test]
-    public void Memory_GlobalReadOnX64_FollowsTheDisplacement()
+    public void Memory_GlobalOnX64_FollowsTheDisplacement()
     {
         byte[] bytes = new byte[0x40];
         new byte[] { 0x48, 0x8B, 0x05 }.CopyTo(bytes, 0x10);
         BinaryPrimitives.WriteInt32LittleEndian(bytes.AsSpan(0x13), 0x20);
         BufferMemory memory = new(_base, bytes, MemoryLayouts.X64);
 
-        var found = Scan.Memory(memory, memory.Range, [ScanStep.Forward("48 8B 05", 3), ScanStep.Read(ScanRead.Global)]);
+        var found = Scan.Memory(memory, memory.Range, [ScanStep.Forward("48 8B 05", 3), ScanStep.Global()]);
 
         Assert.That(found, Is.EqualTo([_base + 0x17 + 0x20]));
     }
 
-    // A global read on x86 returns the operand as the absolute address.
+    // A global step on x86 returns the operand as the absolute address.
     [Test]
-    public void Memory_GlobalReadOnX86_ReturnsTheAbsoluteOperand()
+    public void Memory_GlobalOnX86_ReturnsTheAbsoluteOperand()
     {
         byte[] bytes = new byte[0x40];
         bytes[0x10] = 0xA1;
         BinaryPrimitives.WriteUInt32LittleEndian(bytes.AsSpan(0x11), 0x401000);
         BufferMemory memory = new(_base, bytes, MemoryLayouts.X86);
 
-        var found = Scan.Memory(memory, memory.Range, [ScanStep.Forward("A1", 1), ScanStep.Read(ScanRead.Global)]);
+        var found = Scan.Memory(memory, memory.Range, [ScanStep.Forward("A1", 1), ScanStep.Global()]);
 
         Assert.That(found, Is.EqualTo([new Address(0x401000)]));
     }
 
-    // A displacement read counts the distance from the end of the instruction and adds the offset after the read.
+    // A displacement step counts the distance from the end of the instruction and adds the offset after the read.
     [Test]
-    public void Memory_DisplacementRead_CountsFromTheInstructionEnd()
+    public void Memory_Displacement_CountsFromTheInstructionEnd()
     {
         byte[] bytes = new byte[0x40];
         bytes[0x20] = 0xE8;
         BinaryPrimitives.WriteInt32LittleEndian(bytes.AsSpan(0x21), -0x15);
         BufferMemory memory = new(_base, bytes, MemoryLayouts.X64);
 
-        var found = Scan.Memory(memory, memory.Range, [ScanStep.Forward("E8", 1), ScanStep.Read(ScanRead.Displacement, 2, 6)]);
+        var found = Scan.Memory(memory, memory.Range, [ScanStep.Forward("E8", 1), ScanStep.Displacement(2, 6)]);
 
         Assert.That(found, Is.EqualTo([_base + 0x21 + 6 - 0x15 + 2]));
     }
 
-    // A pointer read reads the layout's pointer size and adds the offset after the read.
+    // A pointer step reads the layout's pointer size and adds the offset after the read.
     [Test]
-    public void Memory_PointerRead_FollowsThePointerPlusTheOffset()
+    public void Memory_Pointer_FollowsThePointerPlusTheOffset()
     {
         byte[] bytes = new byte[0x20];
         BinaryPrimitives.WriteUInt64LittleEndian(bytes.AsSpan(0x10), 0xDEAD0);
         BufferMemory memory = new(_base, bytes, MemoryLayouts.X64);
 
-        var found = Scan.Memory(memory, memory.Range, [ScanStep.Offset(0x10), ScanStep.Read(ScanRead.Pointer, -0x10)]);
+        var found = Scan.Memory(memory, memory.Range, [ScanStep.Offset(0x10), ScanStep.Pointer(-0x10)]);
 
         Assert.That(found, Is.EqualTo([new Address(0xDEAC0)]));
     }
@@ -109,20 +109,74 @@ public class ScanMemoryTests
     {
         var memory = Memory((0x00, 0x90), (0x3C, 0x90));
 
-        var found = Scan.Memory(memory, memory.Range, [ScanStep.Forward("90"), ScanStep.Read(ScanRead.Pointer)]);
+        var found = Scan.Memory(memory, memory.Range, [ScanStep.Forward("90"), ScanStep.Pointer()]);
 
         Assert.That(found, Is.EqualTo([new Address(0x90)]));
     }
 
-    // A read derived from ScanRead gets the operand and the instruction rest. The read step adds the offset after it.
+    // An instruction ends after its 4-byte operand, so a global step refuses a rest below 4 when it's created.
     [Test]
-    public void Memory_ACustomRead_Runs()
+    public void Global_InstructionRestBelow4_Throws()
+    {
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(
+                () => ScanStep.Global(instructionRest: 3),
+                Throws.TypeOf<ArgumentOutOfRangeException>().With.Property(nameof(ArgumentException.ParamName)).EqualTo("instructionRest"));
+            Assert.That(() => ScanStep.Global(instructionRest: 4), Throws.Nothing);
+        }
+    }
+
+    // An instruction ends after its 4-byte operand, so a displacement step refuses a rest below 4 when it's created.
+    [Test]
+    public void Displacement_InstructionRestBelow4_Throws()
+    {
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(
+                () => ScanStep.Displacement(instructionRest: 3),
+                Throws.TypeOf<ArgumentOutOfRangeException>().With.Property(nameof(ArgumentException.ParamName)).EqualTo("instructionRest"));
+            Assert.That(() => ScanStep.Displacement(instructionRest: 4), Throws.Nothing);
+        }
+    }
+
+    // A step that ignores the position before it fails both memory scans at the call, before anything is enumerated.
+    [TestCaseSource(nameof(AreaSteps))]
+    public void Memory_AreaStepAfterTheFirst_ThrowsAtTheCall(IScanStep<IMemory> step)
+    {
+        var memory = Memory();
+        IScanStep<IMemory>[] steps = [ScanStep.Offset(1), step];
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(
+                () => Scan.Memory(memory, memory.Range, steps),
+                Throws.ArgumentException.With.Property(nameof(ArgumentException.ParamName)).EqualTo("steps"));
+            Assert.That(
+                () => Scan.Memory(memory, Module(memory), steps),
+                Throws.ArgumentException.With.Property(nameof(ArgumentException.ParamName)).EqualTo("steps"));
+        }
+    }
+
+    // A step that ignores the position before it fails a follow at the call, before anything is enumerated.
+    [TestCaseSource(nameof(AreaSteps))]
+    public void Follow_AreaStepAfterTheFirst_ThrowsAtTheCall(IScanStep<IMemory> step)
     {
         var memory = Memory();
 
-        var found = Scan.Memory(memory, memory.Range, [ScanStep.Offset(0x10), ScanStep.Read(new InstructionEndRead(), 2, 6)]);
+        Assert.That(
+            () => Scan.Follow(memory, new ScanArea(memory.Range), [ScanStep.Offset(1), step]),
+            Throws.ArgumentException.With.Property(nameof(ArgumentException.ParamName)).EqualTo("steps"));
+    }
 
-        Assert.That(found, Is.EqualTo([_base + 0x10 + 6 + 2]));
+    // A step that uses the position before it runs after the first step from the position that step reaches. A custom step
+    // runs there too.
+    [TestCaseSource(nameof(PositionSteps))]
+    public void Memory_PositionStepAfterTheFirst_Runs(IScanStep<IMemory> step, Address expected)
+    {
+        var memory = Memory((0x0E, 0x90), (0x12, 0x90));
+
+        Assert.That(Scan.Memory(memory, memory.Range, [ScanStep.Offset(0x10), step]), Is.EqualTo([expected]));
     }
 
     // A step that needs a memory runs in a memory scan and gets the memory and the position.
@@ -220,7 +274,7 @@ public class ScanMemoryTests
         [
             ScanStep.Export("Alpha"),
             ScanStep.Within(0x100).Forward("E8 ????????", 1),
-            ScanStep.Read(ScanRead.Displacement),
+            ScanStep.Displacement(),
         ]).FirstOrDefault();
 
         Assert.That(target, Is.EqualTo(_base + rva + 7 + 0x40));
@@ -472,18 +526,6 @@ public class ScanMemoryTests
         Assert.That(found, Is.EqualTo([_base + 0x0C]));
     }
 
-    // An export step after another step finds the export of the area and ignores the position before it.
-    [Test]
-    public void Memory_ExportAsALaterStep_IgnoresThePosition()
-    {
-        var image = PeImage.Create(true, ["Alpha", "Beta"]);
-        BufferMemory memory = new(_base, image.Bytes, MemoryLayouts.X64);
-
-        var found = Scan.Memory(memory, memory.Range, [ScanStep.Offset(0x100), ScanStep.Export("Beta")]);
-
-        Assert.That(found, Is.EqualTo([_base + image.GetFunctionRva("Beta")]));
-    }
-
     // An export step in a range that starts inside an image returns an empty result.
     [Test]
     public void Memory_ExportInARangeNotAtAnImage_FindsNothing()
@@ -515,15 +557,15 @@ public class ScanMemoryTests
         Assert.That(found, Is.EqualTo([new Address(ulong.MaxValue)]));
     }
 
-    // A pointer read follows the byte order and the pointer size of the layout.
+    // A pointer step follows the byte order and the pointer size of the layout.
     [Test]
-    public void Memory_PointerReadOnABigEndianLayout_ReadsInThatOrder()
+    public void Memory_PointerOnABigEndianLayout_ReadsInThatOrder()
     {
         byte[] bytes = new byte[0x40];
         BinaryPrimitives.WriteUInt32BigEndian(bytes.AsSpan(0x10), 0x401234);
         BufferMemory memory = new(_base, bytes, new MemoryLayout<uint>(ByteOrder.BigEndian));
 
-        var found = Scan.Memory(memory, memory.Range, [ScanStep.Offset(0x10), ScanStep.Read(ScanRead.Pointer, 4)]);
+        var found = Scan.Memory(memory, memory.Range, [ScanStep.Offset(0x10), ScanStep.Pointer(4)]);
 
         Assert.That(found, Is.EqualTo([new Address(0x401238)]));
     }
@@ -534,7 +576,14 @@ public class ScanMemoryTests
     {
         var memory = Memory((0x3C, 0xE8));
 
-        Assert.That(Scan.Memory(memory, memory.Range, [ScanStep.Forward("E8", 1), ScanStep.Read(ScanRead.Displacement)]), Is.Empty);
+        Assert.That(Scan.Memory(memory, memory.Range, [ScanStep.Forward("E8", 1), ScanStep.Displacement()]), Is.Empty);
+    }
+
+    private static IEnumerable<TestCaseData> AreaSteps()
+    {
+        yield return new TestCaseData(ScanStep.Backward("90")).SetArgDisplayNames("Backward");
+        yield return new TestCaseData(ScanStep.Export("Beta")).SetArgDisplayNames("Export");
+        yield return new TestCaseData(ScanStep.Forward("90")).SetArgDisplayNames("Forward");
     }
 
     private static IEnumerable<Address> Find(IMemory memory, MemoryRange range, string signature)
@@ -561,6 +610,18 @@ public class ScanMemoryTests
     private static MemoryModule Module(BufferMemory memory)
     {
         return new("test.dll", null, memory.Range);
+    }
+
+    private static IEnumerable<TestCaseData> PositionSteps()
+    {
+        // The bytes from 0x10 are 00 00 90 00, so the operand and the pointer there are 0x900000.
+        yield return new TestCaseData(new PointerSizeStep(), _base + 0x18).SetArgDisplayNames("Custom");
+        yield return new TestCaseData(ScanStep.Displacement(), _base + 0x14 + 0x900000).SetArgDisplayNames("Displacement");
+        yield return new TestCaseData(ScanStep.Global(), _base + 0x14 + 0x900000).SetArgDisplayNames("Global");
+        yield return new TestCaseData(ScanStep.Offset(1), _base + 0x11).SetArgDisplayNames("Offset");
+        yield return new TestCaseData(ScanStep.Pointer(), new Address(0x900000)).SetArgDisplayNames("Pointer");
+        yield return new TestCaseData(ScanStep.Within(4).Backward("90"), _base + 0x0E).SetArgDisplayNames("WithinBackward");
+        yield return new TestCaseData(ScanStep.Within(4).Forward("90"), _base + 0x12).SetArgDisplayNames("WithinForward");
     }
 }
 
@@ -650,14 +711,6 @@ file sealed class FlakyListingMemory(
         }
 
         return new MemoryRegion[] { new(memory.Range, MemoryProtection.Read) };
-    }
-}
-
-file sealed class InstructionEndRead : ScanRead
-{
-    public override Result<Address> Read(IMemory memory, Address operand, int instructionRest)
-    {
-        return operand + instructionRest;
     }
 }
 

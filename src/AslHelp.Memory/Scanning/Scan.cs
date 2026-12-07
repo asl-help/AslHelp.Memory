@@ -12,7 +12,8 @@ namespace AslHelp.Memory.Scanning;
 ///     The position starts at the start of the area. Each step turns 1 position into the positions it reaches. Each of
 ///     those runs through the later steps before the next one does. Results come back lazily in the order of the first
 ///     step's matches, so taking the first result stops the scan there. A position whose step fails is skipped. Results
-///     aren't deduplicated. A scan without steps returns the start of the area.
+///     aren't deduplicated. A scan without steps returns the start of the area. A step that ignores the position before it
+///     has to be the first step.
 /// </remarks>
 public static class Scan
 {
@@ -24,6 +25,9 @@ public static class Scan
     /// <returns>
     ///     The offsets in <paramref name="buffer"/> that the steps reach.
     /// </returns>
+    /// <exception cref="ArgumentException">
+    ///     A step after the first one ignores the position before it.
+    /// </exception>
     /// <exception cref="ArgumentNullException">
     ///     <paramref name="steps"/> is <see langword="null"/>.
     /// </exception>
@@ -31,7 +35,10 @@ public static class Scan
     {
         ArgumentNullException.ThrowIfNull(steps);
 
-        return BufferIterator(buffer, [.. steps]);
+        IScanStep<IMemoryBytes>[] copied = [.. steps];
+        ThrowIfAreaStepAfterFirst(copied);
+
+        return BufferIterator(buffer, copied);
     }
 
     /// <summary>
@@ -43,6 +50,9 @@ public static class Scan
     /// <returns>
     ///     The addresses the steps reach.
     /// </returns>
+    /// <exception cref="ArgumentException">
+    ///     A step after the first one ignores the position before it.
+    /// </exception>
     /// <exception cref="ArgumentNullException">
     ///     <paramref name="memory"/> or <paramref name="steps"/> is <see langword="null"/>.
     /// </exception>
@@ -51,7 +61,10 @@ public static class Scan
         ArgumentNullException.ThrowIfNull(memory);
         ArgumentNullException.ThrowIfNull(steps);
 
-        return MemoryIterator(memory, new ScanArea(range), [.. steps]);
+        IScanStep<IMemory>[] copied = [.. steps];
+        ThrowIfAreaStepAfterFirst(copied);
+
+        return MemoryIterator(memory, new ScanArea(range), copied);
     }
 
     /// <summary>
@@ -63,6 +76,9 @@ public static class Scan
     /// <returns>
     ///     The addresses the steps reach.
     /// </returns>
+    /// <exception cref="ArgumentException">
+    ///     A step after the first one ignores the position before it.
+    /// </exception>
     /// <exception cref="ArgumentNullException">
     ///     <paramref name="memory"/>, <paramref name="module"/> or <paramref name="steps"/> is <see langword="null"/>.
     /// </exception>
@@ -71,7 +87,10 @@ public static class Scan
         ArgumentNullException.ThrowIfNull(memory);
         ArgumentNullException.ThrowIfNull(steps);
 
-        return MemoryIterator(memory, new ScanArea(module), [.. steps]);
+        IScanStep<IMemory>[] copied = [.. steps];
+        ThrowIfAreaStepAfterFirst(copied);
+
+        return MemoryIterator(memory, new ScanArea(module), copied);
     }
 
     /// <summary>
@@ -84,9 +103,14 @@ public static class Scan
     /// <returns>
     ///     An outcome for each path, with the address it reached or the step that failed.
     /// </returns>
+    /// <exception cref="ArgumentException">
+    ///     A step after the first one ignores the position before it.
+    /// </exception>
     internal static IEnumerable<ScanOutcome> Follow<TSource>(TSource source, ScanArea area, IScanStep<TSource>[] steps)
         where TSource : IMemoryBytes
     {
+        ThrowIfAreaStepAfterFirst(steps);
+
         return FollowFrom(source, area, steps, 0, area.Range.Start);
     }
 
@@ -95,7 +119,7 @@ public static class Scan
         BufferSource source = new(buffer);
         ScanArea area = new(new MemoryRange(Address.Zero, (ulong)buffer.Length));
 
-        foreach (var outcome in Follow(source, area, steps))
+        foreach (var outcome in FollowFrom(source, area, steps, 0, area.Range.Start))
         {
             if (outcome.Error is null)
             {
@@ -145,11 +169,25 @@ public static class Scan
 
     private static IEnumerable<Address> MemoryIterator(IMemory memory, ScanArea area, IScanStep<IMemory>[] steps)
     {
-        foreach (var outcome in Follow(memory, area, steps))
+        foreach (var outcome in FollowFrom(memory, area, steps, 0, area.Range.Start))
         {
             if (outcome.Error is null)
             {
                 yield return outcome.Address;
+            }
+        }
+    }
+
+    // Checks the steps at the call and not in the iterator, because a wrong list has to fail before anything is
+    // enumerated. Skips a custom step, because only a built-in step marks that it ignores the position.
+    private static void ThrowIfAreaStepAfterFirst<TSource>(IScanStep<TSource>[] steps)
+        where TSource : IMemoryBytes
+    {
+        for (int i = 1; i < steps.Length; i++)
+        {
+            if (steps[i] is IAreaStep)
+            {
+                throw new ArgumentException(SR.FormatScanStepNotFirst(i + 1), nameof(steps));
             }
         }
     }

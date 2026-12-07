@@ -2,6 +2,7 @@ using AslHelp.Memory.Pe;
 using AslHelp.Memory.Scanning.Errors;
 using System;
 using System.Collections.Generic;
+using System.Diagnostics.CodeAnalysis;
 
 namespace AslHelp.Memory.Scanning;
 
@@ -11,7 +12,8 @@ namespace AslHelp.Memory.Scanning;
 /// <remarks>
 ///     A step that returns <c>IScanStep&lt;IMemoryBytes&gt;</c> runs in <see cref="Scan.Buffer"/> and in
 ///     <see cref="Scan.Memory(IMemory, MemoryRange, IEnumerable{IScanStep{IMemory}})"/>. A step that returns
-///     <c>IScanStep&lt;IMemory&gt;</c> needs a layout, so it only runs in a memory scan.
+///     <c>IScanStep&lt;IMemory&gt;</c> needs a layout, so it only runs in a memory scan. Another instruction form is a
+///     custom <c>IScanStep&lt;IMemory&gt;</c>.
 /// </remarks>
 public static class ScanStep
 {
@@ -24,7 +26,7 @@ public static class ScanStep
     ///     Creates the step that returns the address of every match of a signature in the area, nearest the end first.
     /// </summary>
     /// <remarks>
-    ///     The step searches the whole area and ignores the position before it.
+    ///     The step searches the whole area and ignores the position before it, so it only runs as the first step.
     /// </remarks>
     /// <param name="signature">The signature to search for, as in <c>48 8B 05 ????????</c>.</param>
     /// <param name="offset">The number of bytes to add to each match.</param>
@@ -46,7 +48,7 @@ public static class ScanStep
     ///     Creates the step that returns the address of every match of a pattern in the area, nearest the end first.
     /// </summary>
     /// <remarks>
-    ///     The step searches the whole area and ignores the position before it.
+    ///     The step searches the whole area and ignores the position before it, so it only runs as the first step.
     /// </remarks>
     /// <param name="pattern">The pattern to search for.</param>
     /// <param name="offset">The number of bytes to add to each match.</param>
@@ -59,10 +61,33 @@ public static class ScanStep
     }
 
     /// <summary>
+    ///     Creates the step that reads the signed 32-bit distance of a near call or jump at the position.
+    /// </summary>
+    /// <remarks>
+    ///     The distance counts from the end of the instruction, which is <paramref name="instructionRest"/> bytes after
+    ///     the position.
+    /// </remarks>
+    /// <param name="offset">The number of bytes to add to the address that was read.</param>
+    /// <param name="instructionRest">The number of bytes from the operand to the end of its instruction.</param>
+    /// <returns>
+    ///     The step that reaches the target of the call or jump plus <paramref name="offset"/>.
+    /// </returns>
+    /// <exception cref="ArgumentOutOfRangeException">
+    ///     <paramref name="instructionRest"/> is less than 4.
+    /// </exception>
+    public static IScanStep<IMemory> Displacement(int offset = 0, int instructionRest = OperandSize)
+    {
+        ArgumentOutOfRangeException.ThrowIfLessThan(instructionRest, OperandSize);
+
+        return new DisplacementStep(offset, instructionRest);
+    }
+
+    /// <summary>
     ///     Creates the step that returns the address of an export of the image the area starts at.
     /// </summary>
     /// <remarks>
-    ///     The step ignores the position before it. An error shows the module of the area, or the start of a bare range.
+    ///     The step ignores the position before it, so it only runs as the first step. An error shows the module of the
+    ///     area, or the start of a bare range.
     /// </remarks>
     /// <param name="name">The name of the export, such as <c>mono_get_root_domain</c>.</param>
     /// <param name="offset">The number of bytes to add to the address of the export.</param>
@@ -83,7 +108,7 @@ public static class ScanStep
     ///     Creates the step that returns the address of every match of a signature in the area, in ascending order.
     /// </summary>
     /// <remarks>
-    ///     The step searches the whole area and ignores the position before it.
+    ///     The step searches the whole area and ignores the position before it, so it only runs as the first step.
     /// </remarks>
     /// <param name="signature">The signature to search for, as in <c>48 8B 05 ????????</c>.</param>
     /// <param name="offset">The number of bytes to add to each match.</param>
@@ -105,7 +130,7 @@ public static class ScanStep
     ///     Creates the step that returns the address of every match of a pattern in the area, in ascending order.
     /// </summary>
     /// <remarks>
-    ///     The step searches the whole area and ignores the position before it.
+    ///     The step searches the whole area and ignores the position before it, so it only runs as the first step.
     /// </remarks>
     /// <param name="pattern">The pattern to search for.</param>
     /// <param name="offset">The number of bytes to add to each match.</param>
@@ -115,6 +140,29 @@ public static class ScanStep
     public static IScanStep<IMemoryBytes> Forward(ScanPattern pattern, int offset = 0)
     {
         return new ForwardStep(pattern, offset);
+    }
+
+    /// <summary>
+    ///     Creates the step that reads the address of the global the operand at the position refers to.
+    /// </summary>
+    /// <remarks>
+    ///     The step reads through <see cref="MemoryLayout.ReadCodeReference"/>. On <see cref="MemoryLayouts.X64"/> the
+    ///     operand is a signed 32-bit displacement from the end of the instruction. On a layout that doesn't override the
+    ///     rule, it's the absolute address.
+    /// </remarks>
+    /// <param name="offset">The number of bytes to add to the address that was read.</param>
+    /// <param name="instructionRest">The number of bytes from the operand to the end of its instruction.</param>
+    /// <returns>
+    ///     The step that reaches the global plus <paramref name="offset"/>.
+    /// </returns>
+    /// <exception cref="ArgumentOutOfRangeException">
+    ///     <paramref name="instructionRest"/> is less than 4.
+    /// </exception>
+    public static IScanStep<IMemory> Global(int offset = 0, int instructionRest = OperandSize)
+    {
+        ArgumentOutOfRangeException.ThrowIfLessThan(instructionRest, OperandSize);
+
+        return new GlobalStep(offset, instructionRest);
     }
 
     /// <summary>
@@ -130,22 +178,19 @@ public static class ScanStep
     }
 
     /// <summary>
-    ///     Creates the step that reads the address the operand at the position refers to.
+    ///     Creates the step that reads the pointer at the position.
     /// </summary>
-    /// <param name="read">How the operand encodes the address.</param>
-    /// <param name="offset">The number of bytes to add to the address that was read.</param>
-    /// <param name="instructionRest">The number of bytes from the operand to the end of its instruction.</param>
+    /// <remarks>
+    ///     The pointer has the pointer size and the byte order of the layout.
+    /// </remarks>
+    /// <param name="offset">The number of bytes to add to the pointer that was read.</param>
     /// <returns>
-    ///     The step that reaches the address that was read plus <paramref name="offset"/>.
+    ///     The step that reaches the pointer plus <paramref name="offset"/>.
     /// </returns>
-    /// <exception cref="ArgumentNullException">
-    ///     <paramref name="read"/> is <see langword="null"/>.
-    /// </exception>
-    public static IScanStep<IMemory> Read(ScanRead read, int offset = 0, int instructionRest = OperandSize)
+    [SuppressMessage("Naming", "CA1720:Identifier contains type name", Justification = "A route document spells this read 'pointer'.")]
+    public static IScanStep<IMemory> Pointer(int offset = 0)
     {
-        ArgumentNullException.ThrowIfNull(read);
-
-        return new ReadStep(read, offset, instructionRest);
+        return new PointerStep(offset);
     }
 
     /// <summary>
@@ -155,15 +200,20 @@ public static class ScanStep
     /// <returns>
     ///     The window, whose methods create the step.
     /// </returns>
+    /// <exception cref="ArgumentOutOfRangeException">
+    ///     <paramref name="size"/> is negative.
+    /// </exception>
     public static ScanWindow Within(int size)
     {
+        ArgumentOutOfRangeException.ThrowIfNegative(size);
+
         return new(size);
     }
 }
 
 file sealed class BackwardStep(
     ScanPattern pattern,
-    int offset) : IScanStep<IMemoryBytes>
+    int offset) : IScanStep<IMemoryBytes>, IAreaStep
 {
     // Collects every match, because the search only runs in ascending order.
     public Result<IEnumerable<Address>> Resolve(IMemoryBytes source, ScanArea area, Address position)
@@ -184,9 +234,24 @@ file sealed class BackwardStep(
     }
 }
 
+file sealed class DisplacementStep(
+    int offset,
+    int instructionRest) : IScanStep<IMemory>
+{
+    public Result<IEnumerable<Address>> Resolve(IMemory source, ScanArea area, Address position)
+    {
+        if (!source.ReadDisplacementAddress(position, instructionRest).TryUnwrap(out var address, out var error))
+        {
+            return error;
+        }
+
+        return Result.Ok<IEnumerable<Address>>([address + offset]);
+    }
+}
+
 file sealed class ExportStep(
     string name,
-    int offset) : IScanStep<IMemory>
+    int offset) : IScanStep<IMemory>, IAreaStep
 {
     public Result<IEnumerable<Address>> Resolve(IMemory source, ScanArea area, Address position)
     {
@@ -205,7 +270,7 @@ file sealed class ExportStep(
 
 file sealed class ForwardStep(
     ScanPattern pattern,
-    int offset) : IScanStep<IMemoryBytes>
+    int offset) : IScanStep<IMemoryBytes>, IAreaStep
 {
     // Finds the first match before it returns, because a pattern that isn't in the area fails the step. Ends that search
     // there, so a caller that never enumerates the matches doesn't keep a rented buffer.
@@ -232,6 +297,21 @@ file sealed class ForwardStep(
     }
 }
 
+file sealed class GlobalStep(
+    int offset,
+    int instructionRest) : IScanStep<IMemory>
+{
+    public Result<IEnumerable<Address>> Resolve(IMemory source, ScanArea area, Address position)
+    {
+        if (!source.Layout.ReadCodeReference(source, position, instructionRest).TryUnwrap(out var address, out var error))
+        {
+            return error;
+        }
+
+        return Result.Ok<IEnumerable<Address>>([address + offset]);
+    }
+}
+
 file sealed class OffsetStep(
     int offset) : IScanStep<IMemoryBytes>
 {
@@ -241,14 +321,12 @@ file sealed class OffsetStep(
     }
 }
 
-file sealed class ReadStep(
-    ScanRead read,
-    int offset,
-    int instructionRest) : IScanStep<IMemory>
+file sealed class PointerStep(
+    int offset) : IScanStep<IMemory>
 {
     public Result<IEnumerable<Address>> Resolve(IMemory source, ScanArea area, Address position)
     {
-        if (!read.Read(source, position, instructionRest).TryUnwrap(out var address, out var error))
+        if (!source.ReadPointer(position).TryUnwrap(out var address, out var error))
         {
             return error;
         }

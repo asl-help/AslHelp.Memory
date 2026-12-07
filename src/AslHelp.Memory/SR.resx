@@ -132,6 +132,9 @@
   <data name="ScanStepEmpty" xml:space="preserve">
     <value>The step returned neither an address nor an error.</value>
   </data>
+  <data name="ScanStepNotFirst" xml:space="preserve">
+    <value>Step {0} ignores the position before it, so it has to be the first step.</value>
+  </data>
   <data name="SignatureEmpty" xml:space="preserve">
     <value>The signature is empty. Write the bytes to search for as hex pairs, as in '48 8B ?? 05'.</value>
   </data>
@@ -162,11 +165,8 @@
   <data name="StepSizeTooSmall" xml:space="preserve">
     <value>'size' of the '{0}' read is {1}. Write at least 4, because the instruction ends after its 4-byte operand.</value>
   </data>
-  <data name="StepWithinInvalid" xml:space="preserve">
-    <value>'within' of the '{0}' step is {1}. Write a positive size, or leave it out to search the whole module.</value>
-  </data>
-  <data name="StepWithinTooLarge" xml:space="preserve">
-    <value>'within' of the '{0}' step is {1}. Write at most {2} bytes, or leave it out to search the whole module.</value>
+  <data name="StepWithinNegative" xml:space="preserve">
+    <value>'within' of the '{0}' step is {1}. Write 0 or more, or leave it out to search the whole module.</value>
   </data>
   <data name="StringTypeNotDefined" xml:space="preserve">
     <value>The string type isn't defined.</value>

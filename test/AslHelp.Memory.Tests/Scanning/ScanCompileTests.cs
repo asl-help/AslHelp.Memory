@@ -16,7 +16,7 @@ public class ScanCompileTests
     [Test]
     public void Buffer_AMemoryStep_FailsWithCS0029()
     {
-        string[] errors = Compile("_ = Scan.Buffer(bytes, [ScanStep.Forward(\"AA\"), ScanStep.Read(ScanRead.Global)]);");
+        string[] errors = Compile("_ = Scan.Buffer(bytes, [ScanStep.Forward(\"AA\"), ScanStep.Global()]);");
 
         Assert.That(errors, Is.EqualTo(["CS0029"]));
     }
@@ -36,7 +36,7 @@ public class ScanCompileTests
     {
         string[] errors = Compile(
             """
-            _ = Scan.Memory(memory, range, [ScanStep.Forward("AA"), ScanStep.Read(ScanRead.Global)]);
+            _ = Scan.Memory(memory, range, [ScanStep.Forward("AA"), ScanStep.Global()]);
             IScanStep<IMemoryBytes>[] kept = [ScanStep.Forward("AA")];
             _ = Scan.Memory(memory, range, kept);
             """);

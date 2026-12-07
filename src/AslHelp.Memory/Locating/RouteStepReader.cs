@@ -18,24 +18,17 @@ namespace AslHelp.Memory.Locating;
 /// </remarks>
 internal static class RouteStepReader
 {
-    // Bounds the bytes a window search reads, because a route document can ask for any size.
-    private const int MaxWithin = 16 * 1024 * 1024;
-
     /// <summary>
     ///     Reads the step object that <paramref name="reader"/> stands at.
     /// </summary>
     /// <param name="reader">The reader, at the start of the step object.</param>
-    /// <param name="ignoresPosition">
-    ///     When this method returns, <see langword="true"/> for a step that ignores the address before it. A route
-    ///     allows such a step only as the first step.
-    /// </param>
     /// <returns>
     ///     The step.
     /// </returns>
     /// <exception cref="JsonException">
     ///     The object isn't a step.
     /// </exception>
-    public static IScanStep<IMemory> Read(ref Utf8JsonReader reader, out bool ignoresPosition)
+    public static IScanStep<IMemory> Read(ref Utf8JsonReader reader)
     {
         if (reader.TokenType != JsonTokenType.StartObject)
         {
@@ -94,13 +87,11 @@ internal static class RouteStepReader
         ThrowIfPresent(kind, "within", within is not null && kind is not ("forward" or "backward"));
         ThrowIfPresent(kind, "size", size is not null && kind is not "read");
 
-        ignoresPosition = kind == "export" || (kind is "forward" or "backward" && within is null);
-
         return kind switch
         {
             "export" => ScanStep.Export(value!, offset ?? 0),
             "forward" or "backward" => CreateSearch(kind, value!, within, offset ?? 0),
-            "read" => ScanStep.Read(ParseRead(value!, size), offset ?? 0, size ?? ScanStep.OperandSize),
+            "read" => CreateRead(value!, size, offset ?? 0),
             _ => ScanStep.Offset(offset!.Value),
         };
     }
@@ -226,14 +217,10 @@ internal static class RouteStepReader
                 : ScanStep.Forward(pattern, offset);
         }
 
-        if (size <= 0)
+        // Checks the size here and not in the factory, because the message has to point at the key.
+        if (size < 0)
         {
-            throw new JsonException(SR.FormatStepWithinInvalid(kind, size));
-        }
-
-        if (size > MaxWithin)
-        {
-            throw new JsonException(SR.FormatStepWithinTooLarge(kind, size, MaxWithin));
+            throw new JsonException(SR.FormatStepWithinNegative(kind, size));
         }
 
         return kind == "backward"
@@ -241,23 +228,19 @@ internal static class RouteStepReader
             : ScanStep.Within(size).Forward(pattern, offset);
     }
 
-    private static ScanRead ParseRead(string value, int? size)
+    // Creates the step for the read kind. Fails for a size on a pointer, because a pointer read uses the pointer size of
+    // the target. Fails for a size below the operand, because the instruction ends after its 4-byte operand. Checks the
+    // size here and not in the factory, because the message has to point at the key.
+    private static IScanStep<IMemory> CreateRead(string read, int? size, int offset)
     {
-        var read = value switch
+        return read switch
         {
-            "global" => ScanRead.Global,
-            "displacement" => ScanRead.Displacement,
             "pointer" when size is not null => throw new JsonException(SR.PointerReadTakesNoSize),
-            "pointer" => ScanRead.Pointer,
-            _ => throw new JsonException(SR.FormatReadKindUnknown(value)),
+            "pointer" => ScanStep.Pointer(offset),
+            "global" or "displacement" when size < ScanStep.OperandSize => throw new JsonException(SR.FormatStepSizeTooSmall(read, size)),
+            "global" => ScanStep.Global(offset, size ?? ScanStep.OperandSize),
+            "displacement" => ScanStep.Displacement(offset, size ?? ScanStep.OperandSize),
+            _ => throw new JsonException(SR.FormatReadKindUnknown(read)),
         };
-
-        // Refuses a size below the operand, because the instruction ends after its 4-byte operand.
-        if (size < ScanStep.OperandSize)
-        {
-            throw new JsonException(SR.FormatStepSizeTooSmall(value, size));
-        }
-
-        return read;
     }
 }

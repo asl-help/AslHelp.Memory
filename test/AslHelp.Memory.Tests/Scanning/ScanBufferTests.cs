@@ -196,28 +196,46 @@ public class ScanBufferTests
         Assert.That(found.Concat(found), Is.EqualTo([0x0A, 0x22, 0x0A, 0x22]));
     }
 
-    // A search without a window as a later step searches the whole buffer again for each position.
-    [Test]
-    public void Buffer_UnwindowedSearchAsALaterStep_SearchesTheBufferForEachPosition()
+    // A search without a window ignores the position before it, so it fails the scan at the call as a later step.
+    [TestCaseSource(nameof(AreaSteps))]
+    public void Buffer_AreaStepAfterTheFirst_ThrowsAtTheCall(IScanStep<IMemoryBytes> step)
     {
-        var bytes = Bytes((0x08, 0x90), (0x20, 0x90), (0x30, 0xCC));
-
-        Assert.That(Scan.Buffer(bytes, [ScanStep.Forward("90"), ScanStep.Forward("CC")]), Is.EqualTo([0x30, 0x30]));
+        Assert.That(
+            () => Scan.Buffer(new byte[8], [ScanStep.Offset(1), step]),
+            Throws.ArgumentException.With.Property(nameof(ArgumentException.ParamName)).EqualTo("steps"));
     }
 
-    // A window of 0 bytes or below 0 bytes returns an empty result without an overflow.
-    [TestCase(0)]
-    [TestCase(-1)]
-    [TestCase(int.MinValue)]
-    public void Buffer_EmptyWindow_FindsNothing(int size)
+    // A step that uses the position before it runs after the first step from the position that step reaches. A custom step
+    // runs there too.
+    [TestCaseSource(nameof(PositionSteps))]
+    public void Buffer_PositionStepAfterTheFirst_Runs(IScanStep<IMemoryBytes> step, int expected)
+    {
+        var bytes = Bytes((0x0E, 0x90), (0x12, 0x90));
+
+        Assert.That(Scan.Buffer(bytes, [ScanStep.Offset(0x10), step]), Is.EqualTo([expected]));
+    }
+
+    // A window of 0 bytes returns an empty result.
+    [Test]
+    public void Buffer_EmptyWindow_FindsNothing()
     {
         var bytes = Bytes((0x08, 0x90), (0x20, 0x90));
 
         using (Assert.EnterMultipleScope())
         {
-            Assert.That(Scan.Buffer(bytes, [ScanStep.Offset(0x10), ScanStep.Within(size).Forward("90")]), Is.Empty);
-            Assert.That(Scan.Buffer(bytes, [ScanStep.Offset(0x10), ScanStep.Within(size).Backward("90")]), Is.Empty);
+            Assert.That(Scan.Buffer(bytes, [ScanStep.Offset(0x10), ScanStep.Within(0).Forward("90")]), Is.Empty);
+            Assert.That(Scan.Buffer(bytes, [ScanStep.Offset(0x10), ScanStep.Within(0).Backward("90")]), Is.Empty);
         }
+    }
+
+    // A window can't span fewer than 0 bytes, so a negative size fails when the window is created.
+    [TestCase(-1)]
+    [TestCase(int.MinValue)]
+    public void Within_NegativeSize_Throws(int size)
+    {
+        Assert.That(
+            () => ScanStep.Within(size),
+            Throws.TypeOf<ArgumentOutOfRangeException>().With.Property(nameof(ArgumentException.ParamName)).EqualTo("size"));
     }
 
     // A backward window larger than the distance to address 0 stops at address 0.
@@ -252,6 +270,12 @@ public class ScanBufferTests
         }
     }
 
+    private static IEnumerable<TestCaseData> AreaSteps()
+    {
+        yield return new TestCaseData(ScanStep.Backward("90")).SetArgDisplayNames("Backward");
+        yield return new TestCaseData(ScanStep.Forward("90")).SetArgDisplayNames("Forward");
+    }
+
     private static byte[] Bytes(params (int At, byte Value)[] values)
     {
         byte[] bytes = new byte[0x40];
@@ -261,6 +285,14 @@ public class ScanBufferTests
         }
 
         return bytes;
+    }
+
+    private static IEnumerable<TestCaseData> PositionSteps()
+    {
+        yield return new TestCaseData(new CountingStep(), 0x10).SetArgDisplayNames("Custom");
+        yield return new TestCaseData(ScanStep.Offset(1), 0x11).SetArgDisplayNames("Offset");
+        yield return new TestCaseData(ScanStep.Within(4).Backward("90"), 0x0E).SetArgDisplayNames("WithinBackward");
+        yield return new TestCaseData(ScanStep.Within(4).Forward("90"), 0x12).SetArgDisplayNames("WithinForward");
     }
 }
 

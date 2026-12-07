@@ -100,8 +100,7 @@ file sealed class WindowBackwardStep(
 {
     public Result<IEnumerable<Address>> Resolve(IMemoryBytes source, ScanArea area, Address position)
     {
-        // Treats a size below 0 as 0, because a window can't span fewer than 0 bytes.
-        ulong bytes = (ulong)Math.Max(size, 0);
+        ulong bytes = (ulong)size;
         MemoryRange window = bytes >= position.Value
             ? new(Address.Zero, position.Value)
             : new(new Address(position.Value - bytes), bytes);
@@ -128,9 +127,8 @@ file sealed class WindowForwardStep(
 {
     public Result<IEnumerable<Address>> Resolve(IMemoryBytes source, ScanArea area, Address position)
     {
-        // Treats a size below 0 as 0, because a window can't span fewer than 0 bytes. Cuts the window at the top of the
-        // address space, because a longer window would go on at address 0.
-        ulong bytes = (ulong)Math.Max(size, 0);
+        // Cuts the window at the top of the address space, because a longer window would go on at address 0.
+        ulong bytes = (ulong)size;
         ulong last = ulong.MaxValue - position.Value;
         MemoryRange window = new(position, bytes <= last ? bytes : last + 1);
 

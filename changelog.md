@@ -18,8 +18,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/2.0.0/),
 - Added `RemoteProcessMemory.Open(process, layout, logger)`, which opens a process with any layout.
 - Added `PointerPath`, a start address with offsets. `Resolve` follows it as `Deref` does.
 - Added `Scan.Buffer` and `Scan.Memory`, which run a list of steps over a buffer or over a range or module of a memory and return every result lazily.
-- Added `ScanStep` and `ScanWindow` with the steps `Forward`, `Backward`, `Offset`, `Within(size).Forward`, `Within(size).Backward`, `Export` and `Read`.
-- Added `ScanRead.Global`, `ScanRead.Displacement` and `ScanRead.Pointer` for the `Read` step.
+- Added `ScanStep` and `ScanWindow` with the steps `Forward`, `Backward`, `Offset`, `Within(size).Forward`, `Within(size).Backward`, `Export`, `Global`, `Displacement` and `Pointer`. `Forward`, `Backward` and `Export` only run as the first step.
 - Added `IScanStep<TSource>` for a custom step. A step that needs a memory doesn't compile in `Scan.Buffer`.
 - Added `ScanArea`, the range or module a step searches.
 - Added `IMemoryScanner` for a memory that searches its own bytes. `BufferMemory` implements it.
@@ -43,6 +42,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/2.0.0/),
 - Made `ReadString` and a scan that splits a failed read stop at the page borders of `MemoryLayout.PageSize`.
 - Made `RemoteProcessMemory.Open` pick the layout from the machine of the process. An Arm or Arm64 process gets its own layout. An x64 process under emulation on Arm64 Windows gets `MemoryLayouts.X64`.
 - Made a scan of a memory that can't list its regions read the range in chunks instead of returning the error of the listing.
+- Removed the 16 MiB limit of `within` in a route document.
+- Made a `within` of 0 in a route document search an empty window.
 
 ### Removed
 - **Breaking:** Removed `MemoryLayout.ByteOrder`. A layout decodes values itself.

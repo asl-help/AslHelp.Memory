@@ -18,7 +18,7 @@ namespace AslHelp.Memory.Locating;
 ///     </para>
 ///     <para>
 ///         A step is an object with one key that names what it does. <c>forward</c> and <c>backward</c> search for a
-///         signature, in the whole module or, with <c>within</c>, in a window of up to 16 MiB that starts or ends at
+///         signature, in the whole module or, with <c>within</c>, in a window of 0 or more bytes that starts or ends at
 ///         the address before. <c>export</c> finds a named export of the module. <c>read</c> reads the next address as
 ///         a <c>global</c>, a <c>displacement</c> or a <c>pointer</c>, with <c>size</c> as the number of bytes from the
 ///         operand to the end of its instruction, 4 or more. Every step takes an <c>offset</c>. A step with only an

@@ -53,7 +53,7 @@ IEnumerable<int> offsets = Scan.Buffer(bytes, [ScanStep.Forward("48 8B 05 ??????
 var globals = Scan.Memory(memory, module,
 [
     ScanStep.Forward("48 8B 05 ????????", 3),
-    ScanStep.Read(ScanRead.Global),
+    ScanStep.Global(),
 ]);
 
 // The target of the first call after an export.
@@ -61,7 +61,7 @@ var target = Scan.Memory(memory, module,
 [
     ScanStep.Export("mono_get_root_domain"),
     ScanStep.Within(0x100).Forward("E8 ????????", 1),
-    ScanStep.Read(ScanRead.Displacement),
+    ScanStep.Displacement(),
 ]).FirstOrDefault();
 ```
 
@@ -73,21 +73,16 @@ var target = Scan.Memory(memory, module,
 | `Within(size).Backward(signature, offset)` | the last match in the `size` bytes before the position |
 | `Offset(offset)` | the position plus `offset` |
 | `Export(name, offset)` | the export of the image the area starts at, in `Scan.Memory` only |
-| `Read(read, offset, instructionRest)` | the address the operand at the position refers to, in `Scan.Memory` only |
+| `Global(offset, instructionRest)` | the global the operand at the position refers to, as `ReadRelativeAddress` reads it, in `Scan.Memory` only |
+| `Displacement(offset, instructionRest)` | the target of the call or jump at the position, as `ReadDisplacementAddress` reads it, in `Scan.Memory` only |
+| `Pointer(offset)` | the pointer at the position, as `ReadPointer` reads it, in `Scan.Memory` only |
 
-`??` matches any byte and `?` any digit. A scan starts at the start of the range or module. It returns results lazily and skips a match whose later step fails.
-
-| `ScanRead` | Reads | Same as |
-|---|---|---|
-| `Global` | a RIP-relative operand on x64, an absolute address on other layouts | `ReadRelativeAddress` |
-| `Displacement` | the 32-bit distance of a call or jump | `ReadDisplacementAddress` |
-| `Pointer` | a pointer of the layout's size | `ReadPointer` |
+`??` matches any byte and `?` any digit. A scan starts at the start of the range or module. It returns results lazily and skips a match whose later step fails. `Forward`, `Backward` and `Export` search the whole area, so they only run as the first step. `instructionRest` is the number of bytes from the operand to the end of its instruction, 4 or more.
 
 | Custom class | Runs in |
 |---|---|
 | implements `IScanStep<IMemoryBytes>` | `Scan.Buffer` and `Scan.Memory` |
-| implements `IScanStep<IMemory>` | `Scan.Memory` |
-| derives from `ScanRead` | `ScanStep.Read`, for any other instruction form |
+| implements `IScanStep<IMemory>` | `Scan.Memory`, also for any other instruction form |
 
 ### Exports
 

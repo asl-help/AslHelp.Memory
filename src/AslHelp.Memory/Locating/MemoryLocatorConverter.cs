@@ -72,10 +72,10 @@ internal sealed class MemoryLocatorConverter : JsonConverter<MemoryLocator>
 
         while (reader.Read() && reader.TokenType != JsonTokenType.EndArray)
         {
-            var step = ReadStep(ref reader, name, out bool ignoresPosition);
+            var step = ReadStep(ref reader, name);
 
-            // A whole-module search and an export ignore the address before them, so they only run first.
-            if (steps.Count > 0 && ignoresPosition)
+            // Checks the order here too, because the message of the scan doesn't point at the route.
+            if (steps.Count > 0 && step is IAreaStep)
             {
                 throw new JsonException(SR.FormatRouteStepNotFirst(steps.Count + 1, name));
             }
@@ -91,11 +91,11 @@ internal sealed class MemoryLocatorConverter : JsonConverter<MemoryLocator>
         return [.. steps];
     }
 
-    private static IScanStep<IMemory> ReadStep(ref Utf8JsonReader reader, string routeName, out bool ignoresPosition)
+    private static IScanStep<IMemory> ReadStep(ref Utf8JsonReader reader, string routeName)
     {
         try
         {
-            return RouteStepReader.Read(ref reader, out ignoresPosition);
+            return RouteStepReader.Read(ref reader);
         }
         catch (JsonException ex)
         {
