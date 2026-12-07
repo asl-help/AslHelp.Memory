@@ -8,21 +8,16 @@ using System.Text.Json;
 namespace AslHelp.Memory.Locating;
 
 /// <summary>
-///     Reads a <see cref="RouteStep"/> from JSON: an object whose one key names what the step does, with the settings
-///     the step takes next to it.
+///     Reads a scan step of a route from JSON. The step is an object with 1 key for what it does and the settings it
+///     takes next to that key.
 /// </summary>
 /// <remarks>
 ///     For example <c>{ "forward": "48 8B 0D", "within": "0x100", "offset": 3 }</c>. A number is a 32-bit integer,
 ///     written as a JSON number without a fraction or an exponent, or as a <c>0x</c> or <c>-0x</c> hex string. An object
-///     with only <c>offset</c> is an <see cref="OffsetStep"/>.
+///     with only <c>offset</c> is the step of <see cref="ScanStep.Offset"/>.
 /// </remarks>
 internal static class RouteStepReader
 {
-    private const int DefaultSize = 4;
-
-    // Bounds the bytes a window search reads, because a route document can ask for any size.
-    private const int MaxWithin = 16 * 1024 * 1024;
-
     /// <summary>
     ///     Reads the step object that <paramref name="reader"/> stands at.
     /// </summary>
@@ -33,7 +28,7 @@ internal static class RouteStepReader
     /// <exception cref="JsonException">
     ///     The object isn't a step.
     /// </exception>
-    public static RouteStep Read(ref Utf8JsonReader reader)
+    public static IScanStep<IMemory> Read(ref Utf8JsonReader reader)
     {
         if (reader.TokenType != JsonTokenType.StartObject)
         {
@@ -94,10 +89,10 @@ internal static class RouteStepReader
 
         return kind switch
         {
-            "export" => new ExportStep(value!, offset ?? 0),
+            "export" => ScanStep.Export(value!, offset ?? 0),
             "forward" or "backward" => CreateSearch(kind, value!, within, offset ?? 0),
-            "read" => new ReadStep(ParseReadKind(value!, size), size ?? DefaultSize, offset ?? 0),
-            _ => new OffsetStep(offset!.Value),
+            "read" => CreateRead(value!, size, offset ?? 0),
+            _ => ScanStep.Offset(offset!.Value),
         };
     }
 
@@ -208,7 +203,7 @@ internal static class RouteStepReader
     }
 
     // Without a window, a search goes through the whole module in either direction.
-    private static RouteStep CreateSearch(string kind, string signature, int? within, int offset)
+    private static IScanStep<IMemoryBytes> CreateSearch(string kind, string signature, int? within, int offset)
     {
         if (!ScanPattern.TryParse(signature, out var pattern))
         {
@@ -217,45 +212,35 @@ internal static class RouteStepReader
 
         if (within is not { } size)
         {
-            return new ModuleSearchStep(pattern, offset);
+            return kind == "backward"
+                ? ScanStep.Backward(pattern, offset)
+                : ScanStep.Forward(pattern, offset);
         }
 
-        if (size <= 0)
+        // Checks the size here and not in the factory, because the message has to point at the key.
+        if (size < 0)
         {
-            throw new JsonException(SR.FormatStepWithinInvalid(kind, size));
-        }
-
-        if (size > MaxWithin)
-        {
-            throw new JsonException(SR.FormatStepWithinTooLarge(kind, size, MaxWithin));
+            throw new JsonException(SR.FormatStepWithinNegative(kind, size));
         }
 
         return kind == "backward"
-            ? new BackwardSearchStep(pattern, size, offset)
-            : new ForwardSearchStep(pattern, size, offset);
+            ? ScanStep.Within(size).Backward(pattern, offset)
+            : ScanStep.Within(size).Forward(pattern, offset);
     }
 
-    private static ReadKind ParseReadKind(string value, int? size)
+    // Creates the step for the read kind. Fails for a size on a pointer, because a pointer read uses the pointer size of
+    // the target. Fails for a size below the operand, because the instruction ends after its 4-byte operand. Checks the
+    // size here and not in the factory, because the message has to point at the key.
+    private static IScanStep<IMemory> CreateRead(string read, int? size, int offset)
     {
-        var kind = value switch
+        return read switch
         {
-            "global" => ReadKind.Global,
-            "displacement" => ReadKind.Displacement,
-            "pointer" => ReadKind.Pointer,
-            _ => throw new JsonException(SR.FormatReadKindUnknown(value)),
+            "pointer" when size is not null => throw new JsonException(SR.PointerReadTakesNoSize),
+            "pointer" => ScanStep.Pointer(offset),
+            "global" or "displacement" when size < ScanStep.OperandSize => throw new JsonException(SR.FormatStepSizeTooSmall(read, size)),
+            "global" => ScanStep.Global(offset, size ?? ScanStep.OperandSize),
+            "displacement" => ScanStep.Displacement(offset, size ?? ScanStep.OperandSize),
+            _ => throw new JsonException(SR.FormatReadKindUnknown(read)),
         };
-
-        if (kind == ReadKind.Pointer && size is not null)
-        {
-            throw new JsonException(SR.PointerReadTakesNoSize);
-        }
-
-        // Refuses a size below the operand, because the instruction ends after its 4-byte operand.
-        if (size < DefaultSize)
-        {
-            throw new JsonException(SR.FormatStepSizeTooSmall(value, size));
-        }
-
-        return kind;
     }
 }

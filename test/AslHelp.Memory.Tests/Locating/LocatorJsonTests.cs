@@ -122,6 +122,38 @@ public class LocatorJsonTests
         Assert.That(Locate("""{ "a": [ { "backward": "90" } ] }""", memory).Unwrap(), Is.EqualTo(_base + 0x08));
     }
 
+    // A backward step without a window fails with both addresses when 2 matches disagree.
+    [Test]
+    public void Deserialize_BackwardWithoutWithinOnMatchesThatDisagree_FailsWithBoth()
+    {
+        var memory = Memory(0x08, [0x90]);
+        memory.Write(_base + 0x20, [0x90]).Unwrap();
+
+        var located = Locate("""{ "a": [ { "backward": "90" } ] }""", memory);
+
+        Assert.That(located.Error!.Message, Does.Contain("0x400008").And.Contain("0x400020"));
+    }
+
+    // A window above 16 MiB is read and searched like any other window.
+    [Test]
+    public void Deserialize_WithinAbove16MiB_Searches()
+    {
+        var memory = Memory(0x08, [0x90]);
+
+        Assert.That(Locate("""{ "a": [ { "forward": "90", "within": "0x1000001" } ] }""", memory).Unwrap(), Is.EqualTo(_base + 0x08));
+    }
+
+    // A window of 0 bytes is read and doesn't find anything.
+    [Test]
+    public void Deserialize_WithinZero_FindsNothing()
+    {
+        var memory = Memory(0x08, [0x90]);
+
+        var located = Locate("""{ "a": [ { "forward": "90", "within": 0 } ] }""", memory);
+
+        Assert.That(located.Error!.Message, Does.Contain("isn't in the 0 bytes from 0x400000"));
+    }
+
     // A displacement read counts from the end of an instruction of the given size.
     [Test]
     public void Deserialize_DisplacementReadWithASize_CountsFromTheInstructionEnd()
@@ -180,8 +212,7 @@ public class LocatorJsonTests
     [TestCase("""{ "a": [ { "read": "branch" } ] }""", "global, displacement or pointer")]
     [TestCase("""{ "a": [ { "forward": "48 8B 0", "within": 64 } ] }""", "isn't a signature")]
     [TestCase("""{ "a": [ { "forward": [], "within": 64 } ] }""", "empty array")]
-    [TestCase("""{ "a": [ { "forward": "48", "within": 0 } ] }""", "positive size")]
-    [TestCase("""{ "a": [ { "forward": "48", "within": "0x7FFFFFFF" } ] }""", "at most 16777216 bytes")]
+    [TestCase("""{ "a": [ { "forward": "48", "within": -1 } ] }""", "Write 0 or more")]
     [TestCase("""{ "a": [ { "export": "x", "within": 64 } ] }""", "doesn't take 'within'")]
     [TestCase("""{ "a": [ { "offset": 1, "offset": 2 } ] }""", "The step has 'offset' twice")]
     [TestCase("""{ "a": [ { "forward": "90", "forward": "91" } ] }""", "The step has 'forward' twice")]
@@ -196,6 +227,8 @@ public class LocatorJsonTests
     [TestCase("42", "A locator has to be an object")]
     [TestCase("""{ "a": [ { "read": "pointer" }, { "export": "x" } ] }""", "Step 2 of the route 'a'")]
     [TestCase("""{ "a": [ { "read": "pointer" }, { "forward": "48" } ] }""", "has to be the first step")]
+    [TestCase("""{ "a": [ { "offset": 1 }, { "offset": 2 }, { "backward": "48" } ] }""", "Step 3 of the route 'a'")]
+    [TestCase("""{ "a": [ { "offset": 1 }, { "offset": 2 }, { "export": "x" } ] }""", "Step 3 of the route 'a'")]
     public void Deserialize_MalformedDocument_Throws(string json, string message)
     {
         Assert.That(() => Parse(json), Throws.InstanceOf<JsonException>().With.Message.Contains(message));

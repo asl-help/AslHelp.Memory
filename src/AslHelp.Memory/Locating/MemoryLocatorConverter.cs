@@ -1,3 +1,4 @@
+using AslHelp.Memory.Scanning;
 using System;
 using System.Collections.Generic;
 using System.Text.Json;
@@ -24,7 +25,7 @@ internal sealed class MemoryLocatorConverter : JsonConverter<MemoryLocator>
             throw new JsonException(SR.LocatorNotObject);
         }
 
-        List<LocatorRoute> routes = [];
+        List<(string Name, IScanStep<IMemory>[] Steps)> routes = [];
         HashSet<string> names = [with(StringComparer.Ordinal)];
 
         while (reader.Read() && reader.TokenType == JsonTokenType.PropertyName)
@@ -38,7 +39,7 @@ internal sealed class MemoryLocatorConverter : JsonConverter<MemoryLocator>
                 throw new JsonException(SR.FormatRouteNameDuplicate(name));
             }
 
-            routes.Add(ReadRoute(ref reader, name));
+            routes.Add((name, ReadRoute(ref reader, name)));
         }
 
         if (routes.Count == 0)
@@ -60,21 +61,21 @@ internal sealed class MemoryLocatorConverter : JsonConverter<MemoryLocator>
         throw new NotSupportedException(SR.LocatorNotWritable);
     }
 
-    private static LocatorRoute ReadRoute(ref Utf8JsonReader reader, string name)
+    private static IScanStep<IMemory>[] ReadRoute(ref Utf8JsonReader reader, string name)
     {
         if (reader.TokenType != JsonTokenType.StartArray)
         {
             throw new JsonException(SR.FormatRouteNotArray(name));
         }
 
-        List<RouteStep> steps = [];
+        List<IScanStep<IMemory>> steps = [];
 
         while (reader.Read() && reader.TokenType != JsonTokenType.EndArray)
         {
             var step = ReadStep(ref reader, name);
 
-            // A whole-module search and an export ignore the address before them, so they only run first.
-            if (steps.Count > 0 && step is ModuleSearchStep or ExportStep)
+            // Checks the order here too, because the message of the scan doesn't point at the route.
+            if (steps.Count > 0 && step is IAreaStep)
             {
                 throw new JsonException(SR.FormatRouteStepNotFirst(steps.Count + 1, name));
             }
@@ -87,10 +88,10 @@ internal sealed class MemoryLocatorConverter : JsonConverter<MemoryLocator>
             throw new JsonException(SR.FormatRouteNeedsStep(name));
         }
 
-        return new LocatorRoute(name, [.. steps]);
+        return [.. steps];
     }
 
-    private static RouteStep ReadStep(ref Utf8JsonReader reader, string routeName)
+    private static IScanStep<IMemory> ReadStep(ref Utf8JsonReader reader, string routeName)
     {
         try
         {

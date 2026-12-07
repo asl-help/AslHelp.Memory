@@ -12,8 +12,8 @@ public class MemoryLocatorTests
     private static readonly Address _base = new(0x400000);
 
     private static readonly MemoryLocator _locator = new(
-        new LocatorRoute("release", new ModuleSearchStep(ScanPattern.Parse("90"), 0)),
-        new LocatorRoute("master", new ModuleSearchStep(ScanPattern.Parse("91"), 0)));
+        ("release", [ScanStep.Forward("90")]),
+        ("master", [ScanStep.Forward("91")]));
 
     // A route that succeeds gives the address.
     [Test]

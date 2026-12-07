@@ -5,76 +5,89 @@ using System.Collections.Generic;
 namespace AslHelp.Memory.Scanning;
 
 /// <summary>
-///     Provides pattern scans over the memory of a target and over a buffer.
+///     Provides the pattern search that the search steps of a scan run.
 /// </summary>
 /// <remarks>
-///     Matches come back lazily in ascending order, so taking the first match stops the scan there. A scan of a target
-///     lists its regions when it's called and returns the error when the target can't list them. The pages of a region
-///     that turn unreadable after the listing are skipped, because the target keeps running and can free or protect
-///     them before the scan reaches them.
+///     Matches come back lazily in ascending order, so taking the first match stops the search there. The pages of a
+///     region that turn unreadable after the listing are skipped, because the target keeps running and can free or
+///     protect them before the search reaches them.
 /// </remarks>
-public static class MemoryScan
+internal static class PatternSearch
 {
-    // The number of bytes read at a time.
-    internal const int ChunkSize = 64 * 1024;
+    /// <summary>
+    ///     The number of bytes read at a time.
+    /// </summary>
+    public const int ChunkSize = 64 * 1024;
 
     /// <summary>
-    ///     Searches <paramref name="buffer"/> for <paramref name="pattern"/>.
+    ///     Searches <paramref name="range"/> of <paramref name="source"/> for <paramref name="pattern"/>.
     /// </summary>
-    /// <param name="buffer">The bytes to search.</param>
+    /// <remarks>
+    ///     A source that implements <see cref="IMemoryScanner"/> searches its own bytes. A source that lists its regions
+    ///     is searched only in its readable regions. When the listing fails, it's searched in chunks. Any other source is
+    ///     searched in chunks.
+    /// </remarks>
+    /// <param name="source">The bytes to search.</param>
+    /// <param name="range">The bytes to search. A match counts only when all of its bytes are inside it.</param>
     /// <param name="pattern">The pattern to search for.</param>
     /// <returns>
-    ///     The offsets in <paramref name="buffer"/> the pattern matches at, overlapping matches included.
+    ///     The addresses the pattern matches at.
     /// </returns>
-    public static IEnumerable<int> ScanBuffer(ReadOnlyMemory<byte> buffer, ScanPattern pattern)
+    public static IEnumerable<Address> Find(IMemoryBytes source, MemoryRange range, ScanPattern pattern)
     {
-        if (pattern.Length == 0)
+        if (source is IMemoryScanner scanner)
+        {
+            return scanner.Scan(range, pattern);
+        }
+
+        // Casts, because only a memory gets here. A buffer scan always searches through the scanner of its source.
+        var memory = (IMemory)source;
+
+        return memory is IMemoryRegions regions
+            ? RegionsIterator(memory, regions, range, pattern)
+            : ScanRange(memory, range, pattern);
+    }
+
+    /// <summary>
+    ///     Searches the bytes of <paramref name="buffer"/> inside <paramref name="range"/> for <paramref name="pattern"/>.
+    /// </summary>
+    /// <param name="buffer">The bytes, mapped at <paramref name="baseAddress"/>.</param>
+    /// <param name="baseAddress">The address of the first byte of <paramref name="buffer"/>.</param>
+    /// <param name="range">The bytes to search. A match counts only when all of its bytes are inside it.</param>
+    /// <param name="pattern">The pattern to search for.</param>
+    /// <returns>
+    ///     The addresses the pattern matches at.
+    /// </returns>
+    public static IEnumerable<Address> FindInBuffer(ReadOnlyMemory<byte> buffer, Address baseAddress, MemoryRange range, ScanPattern pattern)
+    {
+        if (pattern.Length == 0 || !TryClamp(new MemoryRange(baseAddress, (ulong)buffer.Length), range, out var part))
         {
             yield break;
         }
 
-        for (int from = 0, match; (match = NextMatch(pattern, buffer.Span, ref from)) >= 0;)
+        int from = (int)(part.Start.Value - baseAddress.Value);
+        int end = from + (int)part.Size;
+
+        for (int match; (match = NextMatch(pattern, buffer.Span[..end], ref from)) >= 0;)
         {
-            yield return match;
+            yield return baseAddress + match;
         }
     }
 
     /// <summary>
-    ///     Searches the readable regions of <paramref name="memory"/> inside <paramref name="range"/> for
-    ///     <paramref name="pattern"/>.
+    ///     Searches <paramref name="range"/> of <paramref name="memory"/> for <paramref name="pattern"/> in chunks of
+    ///     <see cref="ChunkSize"/> bytes.
     /// </summary>
     /// <remarks>
-    ///     Each region is cut to <paramref name="range"/>, so a match is only found when all of its bytes are inside the
-    ///     range. Adjacent readable regions are searched as one range, so a match that spans two of them is found.
+    ///     A chunk whose read fails is searched only in its readable parts.
     /// </remarks>
-    /// <typeparam name="TMemory">The type of memory that reads bytes and lists its regions.</typeparam>
     /// <param name="memory">The memory to read from.</param>
-    /// <param name="range">The bytes to search.</param>
+    /// <param name="range">The bytes to search. A match counts only when all of its bytes are inside it.</param>
     /// <param name="pattern">The pattern to search for.</param>
     /// <returns>
-    ///     The addresses the pattern matches at, or the error of the failed region listing.
+    ///     The addresses the pattern matches at in ascending order, overlapping matches included.
     /// </returns>
-    /// <exception cref="ArgumentNullException">
-    ///     <paramref name="memory"/> is <see langword="null"/>.
-    /// </exception>
-    public static Result<IEnumerable<Address>> ScanRegions<TMemory>(TMemory memory, MemoryRange range, ScanPattern pattern)
-        where TMemory : IMemory, IMemoryRegions
-    {
-        ArgumentNullException.ThrowIfNull(memory);
-
-        if (!ReadableRanges(memory, range).TryUnwrap(out var readable, out var error))
-        {
-            return error;
-        }
-
-        return Result.Ok(RangesIterator(memory, ClampIterator(readable, range), pattern));
-    }
-
-    /// <summary>
-    ///     Searches <paramref name="range"/> for <paramref name="pattern"/> in chunks of <see cref="ChunkSize"/> bytes,
-    ///     and only searches the readable parts of a chunk whose read fails.
-    /// </summary>
-    internal static IEnumerable<Address> ScanRange(IMemory memory, MemoryRange range, ScanPattern pattern)
+    public static IEnumerable<Address> ScanRange(IMemory memory, MemoryRange range, ScanPattern pattern)
     {
         int length = pattern.Length;
         if (length == 0 || range.Size < (ulong)length)
@@ -161,33 +174,57 @@ public static class MemoryScan
         return Result.Ok(list.MergeReadable());
     }
 
-    // Cuts with offsets from the start of each range, because End wraps to 0 for a range at the top of memory.
     private static IEnumerable<MemoryRange> ClampIterator(IEnumerable<MemoryRange> readable, MemoryRange range)
     {
         foreach (var merged in readable)
         {
-            ulong skip = range.Start > merged.Start ? range.Start.Value - merged.Start.Value : 0;
-            if (skip >= merged.Size)
+            if (TryClamp(merged, range, out var part))
             {
-                continue;
+                yield return part;
             }
-
-            Address start = new(merged.Start.Value + skip);
-            ulong offset = start.Value - range.Start.Value;
-            if (offset >= range.Size)
-            {
-                continue;
-            }
-
-            yield return new(start, Math.Min(merged.Size - skip, range.Size - offset));
         }
     }
 
-    private static IEnumerable<Address> RangesIterator(IMemory memory, IEnumerable<MemoryRange> ranges, ScanPattern pattern)
+    // Cuts a region to the range. Compares with offsets from the start of each, because End wraps to 0 for a range at
+    // the top of memory.
+    private static bool TryClamp(MemoryRange region, MemoryRange range, out MemoryRange part)
     {
-        foreach (var range in ranges)
+        part = default;
+
+        ulong skip = range.Start > region.Start ? range.Start.Value - region.Start.Value : 0;
+        if (skip >= region.Size)
+        {
+            return false;
+        }
+
+        Address start = new(region.Start.Value + skip);
+        ulong offset = start.Value - range.Start.Value;
+        if (offset >= range.Size)
+        {
+            return false;
+        }
+
+        part = new(start, Math.Min(region.Size - skip, range.Size - offset));
+        return true;
+    }
+
+    // Lists the regions when the first match is asked for, because the caller may never enumerate the search. Searches
+    // the whole range in chunks when the listing fails, because a chunk read still finds the readable bytes.
+    private static IEnumerable<Address> RegionsIterator(IMemory memory, IMemoryRegions regions, MemoryRange range, ScanPattern pattern)
+    {
+        if (!ReadableRanges(regions, range).TryUnwrap(out var readable))
         {
             foreach (var match in ScanRange(memory, range, pattern))
+            {
+                yield return match;
+            }
+
+            yield break;
+        }
+
+        foreach (var part in ClampIterator(readable, range))
+        {
+            foreach (var match in ScanRange(memory, part, pattern))
             {
                 yield return match;
             }

@@ -73,6 +73,27 @@ public class PeReaderExtensionsTests
         Assert.That(memory.FindExport(module, "Zeta").Unwrap(), Is.EqualTo(_base + image.GetFunctionRva("Zeta")));
     }
 
+    // A range finds the export of the image it starts at, as the module of that range does.
+    [Test]
+    public void FindExport_ByRange_FindsTheExport()
+    {
+        var image = PeImage.Create(true, _sorted);
+        var (memory, _) = Load(image);
+
+        Assert.That(memory.FindExport(memory.Range, "Gamma").Unwrap(), Is.EqualTo(_base + image.GetFunctionRva("Gamma")));
+    }
+
+    // The error for a range without the export shows the start address of the image.
+    [Test]
+    public void FindExport_ByRangeMissingExport_ShowsTheStartOfTheImage()
+    {
+        var (memory, _) = Load(PeImage.Create(true, _sorted));
+
+        var export = memory.FindExport(memory.Range, "Carrot");
+
+        Assert.That(export.Error!.Message, Is.EqualTo("'0x7FF600000000' doesn't export 'Carrot'."));
+    }
+
     // An export whose function points into the export directory is a forwarder and returns an error.
     [Test]
     public void FindExport_AForwardedExport_ReturnsAnError()

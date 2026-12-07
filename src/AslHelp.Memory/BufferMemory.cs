@@ -1,5 +1,7 @@
 using AslHelp.Memory.Errors;
+using AslHelp.Memory.Scanning;
 using System;
+using System.Collections.Generic;
 
 namespace AslHelp.Memory;
 
@@ -19,7 +21,7 @@ namespace AslHelp.Memory;
 public sealed class BufferMemory(
     Address baseAddress,
     byte[] bytes,
-    MemoryLayout layout) : IMemory, IMemoryWriter
+    MemoryLayout layout) : IMemory, IMemoryScanner, IMemoryWriter
 {
     private readonly byte[] _bytes = bytes ?? throw new ArgumentNullException(nameof(bytes));
 
@@ -41,6 +43,12 @@ public sealed class BufferMemory(
 
         _bytes.AsSpan(offset, buffer.Length).CopyTo(buffer);
         return Result.Ok();
+    }
+
+    /// <inheritdoc/>
+    public IEnumerable<Address> Scan(MemoryRange range, ScanPattern pattern)
+    {
+        return PatternSearch.FindInBuffer(_bytes, Range.Start, range, pattern);
     }
 
     /// <inheritdoc/>

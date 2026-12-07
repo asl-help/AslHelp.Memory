@@ -11,7 +11,7 @@ public class GlobalPointerTests
 {
     private static readonly Address _base = new(0x400000);
 
-    private static readonly MemoryLocator _locator = new(new LocatorRoute("release", new ModuleSearchStep(ScanPattern.Parse("90 AB"), 2)));
+    private static readonly MemoryLocator _locator = new(("release", [ScanStep.Forward("90 AB", 2)]));
 
     // The global is located once and the pointer in it is read fresh on each access.
     [Test]

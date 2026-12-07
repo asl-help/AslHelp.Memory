@@ -17,6 +17,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/2.0.0/),
 - Added `MemoryLayouts.FromArchitecture`, which returns the layout of a processor architecture or a `LayoutNotMappedError`.
 - Added `RemoteProcessMemory.Open(process, layout, logger)`, which opens a process with any layout.
 - Added `PointerPath`, a start address with offsets. `Resolve` follows it as `Deref` does.
+- Added `Scan.Buffer` and `Scan.Memory`, which run a list of steps over a buffer or over a range or module of a memory and return every result lazily.
+- Added `ScanStep` and `ScanWindow` with the steps `Forward`, `Backward`, `Offset`, `Within(size).Forward`, `Within(size).Backward`, `Export`, `Global`, `Displacement` and `Pointer`. `Forward`, `Backward` and `Export` only run as the first step.
+- Added `IScanStep<TSource>` for a custom step. A step that needs a memory doesn't compile in `Scan.Buffer`.
+- Added `ScanArea`, the range or module a step searches.
+- Added `IMemoryScanner` for a memory that searches its own bytes. `BufferMemory` implements it.
+- Added `FindExport(range, name)`, which finds an export of the image that a range starts at.
 
 ### Changed
 - Bumped AslHelp.Logging and AslHelp.Results to 1.0.0-preview.1.
@@ -29,15 +35,19 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/2.0.0/),
 - **Breaking:** Renamed `IMemoryModuleProvider` to `IMemoryModules`.
 - **Breaking:** Renamed `MemoryReaderExtensions` to `MemoryReadExtensions`.
 - **Breaking:** Renamed `MemoryModuleProviderExtensions` to `MemoryModulesExtensions`.
-- **Breaking:** Renamed the `reader` parameter of `MemoryLocator.Locate`, `GlobalPointer`, `MemoryScan.ScanRegions` and the memory watchers to `memory`.
+- **Breaking:** Renamed the `reader` parameter of `MemoryLocator.Locate`, `GlobalPointer` and the memory watchers to `memory`.
 - **Breaking:** Made `MemoryWatcher<T>`, `StringWatcher` and `ArrayWatcher<T>` take a `PointerPath` right after the memory instead of an address and offsets at the end. `new StringWatcher(ticks, memory, type, length, address, 0x10)` -> `new StringWatcher(ticks, memory, new PointerPath(address, 0x10), type, length)`.
 - Made `Read` and `ReadArray` read an enum in the layout's byte order.
 - Made `Deref` and `ReadDisplacementAddress` cut each address to the layout's pointer width.
 - Made `ReadString` and a scan that splits a failed read stop at the page borders of `MemoryLayout.PageSize`.
 - Made `RemoteProcessMemory.Open` pick the layout from the machine of the process. An Arm or Arm64 process gets its own layout. An x64 process under emulation on Arm64 Windows gets `MemoryLayouts.X64`.
+- Made a scan of a memory that can't list its regions read the range in chunks instead of returning the error of the listing.
+- Removed the 16 MiB limit of `within` in a route document.
+- Made a `within` of 0 in a route document search an empty window.
 
 ### Removed
 - **Breaking:** Removed `MemoryLayout.ByteOrder`. A layout decodes values itself.
+- **Breaking:** Removed `MemoryScan`. `MemoryScan.ScanRegions(memory, range, pattern)` -> `Scan.Memory(memory, range, [ScanStep.Forward(pattern)])` and `MemoryScan.ScanBuffer(bytes, pattern)` -> `Scan.Buffer(bytes, [ScanStep.Forward(pattern)])`.
 
 ## [1.0.0-preview.1] - 2026-11-29
 
