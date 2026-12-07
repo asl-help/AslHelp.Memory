@@ -8,7 +8,7 @@ namespace AslHelp.Memory;
 public interface IMemoryReader
 {
     /// <summary>
-    ///     Gets the pointer size and byte order of the memory.
+    ///     Gets the layout that decodes the values of the memory.
     /// </summary>
     MemoryLayout Layout { get; }
 

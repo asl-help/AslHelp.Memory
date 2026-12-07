@@ -11,7 +11,7 @@ public partial class MemoryReaderExtensionsTests
     [Test]
     public void ReadFixedString_Ascii_CutsAtTheTerminator()
     {
-        var memory = AtPageEnd([(byte)'a', (byte)'b', 0, (byte)'c'], MemoryLayout.X86);
+        var memory = AtPageEnd([(byte)'a', (byte)'b', 0, (byte)'c'], MemoryLayouts.X86);
 
         Assert.That(memory.ReadFixedString(memory.Range.Start, StringType.Ascii, 4).Unwrap(), Is.EqualTo("ab"));
     }
@@ -20,7 +20,7 @@ public partial class MemoryReaderExtensionsTests
     [Test]
     public void ReadFixedString_Utf8_DecodesMultiByteCharacters()
     {
-        var memory = AtPageEnd([0xC3, 0xA9, (byte)'e'], MemoryLayout.X86);
+        var memory = AtPageEnd([0xC3, 0xA9, (byte)'e'], MemoryLayouts.X86);
 
         Assert.That(memory.ReadFixedString(memory.Range.Start, StringType.Utf8, 3).Unwrap(), Is.EqualTo("ée"));
     }
@@ -29,8 +29,8 @@ public partial class MemoryReaderExtensionsTests
     [Test]
     public void ReadFixedString_Utf16_FollowsTheByteOrder()
     {
-        var little = AtPageEnd([(byte)'h', 0, (byte)'i', 0], MemoryLayout.X86);
-        var big = AtPageEnd([0, (byte)'h', 0, (byte)'i'], new MemoryLayout(4, ByteOrder.BigEndian));
+        var little = AtPageEnd([(byte)'h', 0, (byte)'i', 0], MemoryLayouts.X86);
+        var big = AtPageEnd([0, (byte)'h', 0, (byte)'i'], new MemoryLayout<uint>(ByteOrder.BigEndian));
 
         using (Assert.EnterMultipleScope())
         {
@@ -43,7 +43,7 @@ public partial class MemoryReaderExtensionsTests
     [Test]
     public void ReadString_Utf16BigEndian_StopsAtTheTerminator()
     {
-        var memory = AtPageEnd([0, (byte)'o', 0, (byte)'k', 0, 0], new MemoryLayout(4, ByteOrder.BigEndian));
+        var memory = AtPageEnd([0, (byte)'o', 0, (byte)'k', 0, 0], new MemoryLayout<uint>(ByteOrder.BigEndian));
 
         Assert.That(memory.ReadString(memory.Range.Start, StringType.Utf16, 3).Unwrap(), Is.EqualTo("ok"));
     }
@@ -53,7 +53,7 @@ public partial class MemoryReaderExtensionsTests
     [Test]
     public void ReadString_NoTerminatorWithinTheBound_CutsAtTheBound()
     {
-        var memory = AtPageEnd([(byte)'a', (byte)'b', (byte)'c', (byte)'d', 0], MemoryLayout.X86);
+        var memory = AtPageEnd([(byte)'a', (byte)'b', (byte)'c', (byte)'d', 0], MemoryLayouts.X86);
 
         Assert.That(memory.ReadString(memory.Range.Start, StringType.Ascii, 3).Unwrap(), Is.EqualTo("abc"));
     }
@@ -62,7 +62,7 @@ public partial class MemoryReaderExtensionsTests
     [Test]
     public void ReadString_TerminatorRightAfterTheBound_ReturnsTheWholeString()
     {
-        var memory = AtPageEnd([(byte)'a', (byte)'b', (byte)'c', 0], MemoryLayout.X86);
+        var memory = AtPageEnd([(byte)'a', (byte)'b', (byte)'c', 0], MemoryLayouts.X86);
 
         Assert.That(memory.ReadString(memory.Range.Start, StringType.Ascii, 3).Unwrap(), Is.EqualTo("abc"));
     }
@@ -71,7 +71,7 @@ public partial class MemoryReaderExtensionsTests
     [Test]
     public void ReadString_Utf16WithoutATerminatorWithinTheBound_CutsAtTheBound()
     {
-        var memory = AtPageEnd([(byte)'a', 0, (byte)'b', 0, (byte)'c', 0, (byte)'d', 0], MemoryLayout.X86);
+        var memory = AtPageEnd([(byte)'a', 0, (byte)'b', 0, (byte)'c', 0, (byte)'d', 0], MemoryLayouts.X86);
 
         Assert.That(memory.ReadString(memory.Range.Start, StringType.Utf16, 3).Unwrap(), Is.EqualTo("abc"));
     }
@@ -80,7 +80,7 @@ public partial class MemoryReaderExtensionsTests
     [Test]
     public void ReadString_NoTerminatorAtTheEnd_CutsAtTheBound()
     {
-        var memory = AtPageEnd([(byte)'a', (byte)'b', (byte)'c'], MemoryLayout.X86);
+        var memory = AtPageEnd([(byte)'a', (byte)'b', (byte)'c'], MemoryLayouts.X86);
 
         Assert.That(memory.ReadString(memory.Range.Start, StringType.Ascii, 3).Unwrap(), Is.EqualTo("abc"));
     }
@@ -89,7 +89,7 @@ public partial class MemoryReaderExtensionsTests
     [Test]
     public void ReadString_NearTheEnd_ReadsTheString()
     {
-        var memory = AtPageEnd([(byte)'x', 0], MemoryLayout.X86);
+        var memory = AtPageEnd([(byte)'x', 0], MemoryLayouts.X86);
 
         Assert.That(memory.ReadString(memory.Range.Start, StringType.Utf8).Unwrap(), Is.EqualTo("x"));
     }
@@ -101,7 +101,7 @@ public partial class MemoryReaderExtensionsTests
         string text = new('z', 2000);
         byte[] bytes = new byte[(text.Length + 1) * 2];
         System.Text.Encoding.Unicode.GetBytes(text, 0, text.Length, bytes, 0);
-        var memory = AtPageEnd(bytes, MemoryLayout.X86);
+        var memory = AtPageEnd(bytes, MemoryLayouts.X86);
 
         using (Assert.EnterMultipleScope())
         {
@@ -114,7 +114,7 @@ public partial class MemoryReaderExtensionsTests
     [Test]
     public void StringTypeAuto_AsciiLooking_ReadsUtf8()
     {
-        var memory = AtPageEnd([(byte)'h', 0xC3, 0xA9, 0], MemoryLayout.X86);
+        var memory = AtPageEnd([(byte)'h', 0xC3, 0xA9, 0], MemoryLayouts.X86);
 
         using (Assert.EnterMultipleScope())
         {
@@ -128,7 +128,7 @@ public partial class MemoryReaderExtensionsTests
     [Test]
     public void StringTypeAuto_Utf16Looking_ReadsUtf16WithALength()
     {
-        var memory = AtPageEnd([(byte)'h', 0, (byte)'i', 0, 0, 0], MemoryLayout.X86);
+        var memory = AtPageEnd([(byte)'h', 0, (byte)'i', 0, 0, 0], MemoryLayouts.X86);
 
         using (Assert.EnterMultipleScope())
         {
@@ -141,8 +141,8 @@ public partial class MemoryReaderExtensionsTests
     [Test]
     public void StringTypeAuto_OneChar_ReadsTheChar()
     {
-        var utf8 = AtPageEnd([(byte)'x'], MemoryLayout.X86);
-        var utf16 = AtPageEnd([(byte)'x', 0, 0, 0], MemoryLayout.X86);
+        var utf8 = AtPageEnd([(byte)'x'], MemoryLayouts.X86);
+        var utf16 = AtPageEnd([(byte)'x', 0, 0, 0], MemoryLayouts.X86);
 
         using (Assert.EnterMultipleScope())
         {
@@ -156,7 +156,7 @@ public partial class MemoryReaderExtensionsTests
     [Test]
     public void StringTypeAuto_Empty_IsEmpty()
     {
-        var memory = AtPageEnd([0, 0, 0, 0], MemoryLayout.X86);
+        var memory = AtPageEnd([0, 0, 0, 0], MemoryLayouts.X86);
 
         using (Assert.EnterMultipleScope())
         {
@@ -170,8 +170,8 @@ public partial class MemoryReaderExtensionsTests
     [Test]
     public void StringTypeAuto_OddLength_ReadsEveryUnit()
     {
-        var utf8 = AtPageEnd([(byte)'a', (byte)'b', (byte)'c'], MemoryLayout.X86);
-        var utf16 = AtPageEnd([(byte)'a', 0, (byte)'b', 0, (byte)'c', 0], MemoryLayout.X86);
+        var utf8 = AtPageEnd([(byte)'a', (byte)'b', (byte)'c'], MemoryLayouts.X86);
+        var utf16 = AtPageEnd([(byte)'a', 0, (byte)'b', 0, (byte)'c', 0], MemoryLayouts.X86);
 
         using (Assert.EnterMultipleScope())
         {
@@ -185,9 +185,9 @@ public partial class MemoryReaderExtensionsTests
     [Test]
     public void StringTypeAuto_AtTheEnd_ReadsTheString()
     {
-        var utf8 = AtPageEnd([(byte)'h', (byte)'i', 0], MemoryLayout.X86);
-        var utf16 = AtPageEnd([(byte)'h', 0, (byte)'i', 0, 0, 0], MemoryLayout.X86);
-        var empty = AtPageEnd([0], MemoryLayout.X86);
+        var utf8 = AtPageEnd([(byte)'h', (byte)'i', 0], MemoryLayouts.X86);
+        var utf16 = AtPageEnd([(byte)'h', 0, (byte)'i', 0, 0, 0], MemoryLayouts.X86);
+        var empty = AtPageEnd([0], MemoryLayouts.X86);
 
         using (Assert.EnterMultipleScope())
         {
@@ -202,7 +202,7 @@ public partial class MemoryReaderExtensionsTests
     [Test]
     public void ReadFixedString_AutoUtf16PastTheEnd_ReturnsAnError()
     {
-        var memory = AtPageEnd([(byte)'h', 0, (byte)'i', 0, (byte)'!'], MemoryLayout.X86);
+        var memory = AtPageEnd([(byte)'h', 0, (byte)'i', 0, (byte)'!'], MemoryLayouts.X86);
 
         Assert.That(memory.ReadFixedString(memory.Range.Start, StringType.Auto, 3).IsErr, Is.True);
     }
@@ -211,7 +211,7 @@ public partial class MemoryReaderExtensionsTests
     [Test]
     public void ReadFixedString_AutoFewerThan4Bytes_ReadsUtf8()
     {
-        var memory = AtPageEnd([(byte)'h', 0, (byte)'i'], MemoryLayout.X86);
+        var memory = AtPageEnd([(byte)'h', 0, (byte)'i'], MemoryLayouts.X86);
 
         Assert.That(memory.ReadFixedString(memory.Range.Start, StringType.Auto, 3).Unwrap(), Is.EqualTo("h"));
     }
@@ -220,9 +220,9 @@ public partial class MemoryReaderExtensionsTests
     [Test]
     public void StringTypeAuto_BigEndian_FollowsTheByteOrder()
     {
-        var utf16 = AtPageEnd([0, (byte)'h', 0, (byte)'i', 0, 0], new MemoryLayout(4, ByteOrder.BigEndian));
-        var utf8 = AtPageEnd([(byte)'h', 0, (byte)'i', 0], new MemoryLayout(4, ByteOrder.BigEndian));
-        var nonLatin = AtPageEnd([0, (byte)'A', 0x30, 0x42], new MemoryLayout(4, ByteOrder.BigEndian));
+        var utf16 = AtPageEnd([0, (byte)'h', 0, (byte)'i', 0, 0], new MemoryLayout<uint>(ByteOrder.BigEndian));
+        var utf8 = AtPageEnd([(byte)'h', 0, (byte)'i', 0], new MemoryLayout<uint>(ByteOrder.BigEndian));
+        var nonLatin = AtPageEnd([0, (byte)'A', 0x30, 0x42], new MemoryLayout<uint>(ByteOrder.BigEndian));
 
         using (Assert.EnterMultipleScope())
         {
@@ -245,7 +245,7 @@ public partial class MemoryReaderExtensionsTests
     [TestCase(new byte[] { 0x41 }, 1, "A")]
     public void ReadFixedString_Auto_PicksUtf16OnlyForLatinUtf16(byte[] bytes, int length, string expected)
     {
-        BufferMemory memory = new(new Address(Base), bytes, MemoryLayout.X86);
+        BufferMemory memory = new(new Address(Base), bytes, MemoryLayouts.X86);
 
         Assert.That(memory.ReadFixedString(new Address(Base), StringType.Auto, length).Unwrap(), Is.EqualTo(expected));
     }
@@ -254,7 +254,7 @@ public partial class MemoryReaderExtensionsTests
     [Test]
     public void ReadString_UnreadableAddress_ReadsTwice()
     {
-        CountingReader memory = new(AtPageEnd([(byte)'x', 0], MemoryLayout.X86));
+        CountingReader memory = new(AtPageEnd([(byte)'x', 0], MemoryLayouts.X86));
 
         var read = memory.ReadString(Address.Zero, StringType.Utf8);
 
@@ -272,7 +272,7 @@ public partial class MemoryReaderExtensionsTests
         byte[] bytes = new byte[6 + 0x1000];
         bytes[1] = (byte)'h';
         bytes[3] = (byte)'i';
-        BufferMemory memory = new(new Address(PageEnd - 6), bytes, MemoryLayout.X86);
+        BufferMemory memory = new(new Address(PageEnd - 6), bytes, MemoryLayouts.X86);
 
         Assert.That(memory.ReadString(new Address(PageEnd - 5), StringType.Utf16).Unwrap(), Is.EqualTo("hi"));
     }
@@ -281,7 +281,7 @@ public partial class MemoryReaderExtensionsTests
     [Test]
     public void ReadString_MemoryEndsInsideAPage_ReadsTheString()
     {
-        BufferMemory memory = new(new Address(Base + 0x10), [(byte)'h', (byte)'i', 0], MemoryLayout.X86);
+        BufferMemory memory = new(new Address(Base + 0x10), [(byte)'h', (byte)'i', 0], MemoryLayouts.X86);
 
         Assert.That(memory.ReadString(memory.Range.Start, StringType.Ascii).Unwrap(), Is.EqualTo("hi"));
     }
@@ -293,7 +293,7 @@ public partial class MemoryReaderExtensionsTests
     {
         byte[] bytes = new byte[17];
         bytes.AsSpan().Fill(0x41);
-        BufferMemory memory = new(new Address(0x1FFF), bytes, MemoryLayout.X86);
+        BufferMemory memory = new(new Address(0x1FFF), bytes, MemoryLayouts.X86);
 
         var read = memory.ReadString(memory.Range.Start, StringType.Utf16, 8);
 
@@ -304,7 +304,7 @@ public partial class MemoryReaderExtensionsTests
     [Test]
     public void ReadString_AnUndefinedTypeOrALengthPastTheBound_Throws()
     {
-        var memory = AtPageEnd([(byte)'x', 0], MemoryLayout.X86);
+        var memory = AtPageEnd([(byte)'x', 0], MemoryLayouts.X86);
         var start = memory.Range.Start;
 
         using (Assert.EnterMultipleScope())

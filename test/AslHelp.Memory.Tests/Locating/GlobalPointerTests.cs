@@ -18,7 +18,7 @@ public class GlobalPointerTests
     public void ReadPointer_GlobalRewritten_ReadsTheNewPointer()
     {
         byte[] bytes = Code();
-        BufferMemory memory = new(_base, bytes, MemoryLayout.X64);
+        BufferMemory memory = new(_base, bytes, MemoryLayouts.X64);
         GlobalPointer pointer = new(memory, Module(memory), _locator, TimeSpan.Zero);
 
         BinaryPrimitives.WriteUInt64LittleEndian(bytes.AsSpan(0x0A), 0x1000);
@@ -37,7 +37,7 @@ public class GlobalPointerTests
     [Test]
     public void ReadPointer_WithinTheWait_DoesNotSearchAgain()
     {
-        CountingMemory memory = new(new(_base, new byte[0x40], MemoryLayout.X64));
+        CountingMemory memory = new(new(_base, new byte[0x40], MemoryLayouts.X64));
         GlobalPointer pointer = new(memory, Module(memory.Inner), _locator, TimeSpan.FromHours(1));
 
         _ = pointer.ReadPointer();
@@ -60,7 +60,7 @@ public class GlobalPointerTests
     public void ReadPointer_CodeWrittenAfterAFailure_IsFoundOnTheRetry()
     {
         byte[] bytes = new byte[0x40];
-        BufferMemory memory = new(_base, bytes, MemoryLayout.X64);
+        BufferMemory memory = new(_base, bytes, MemoryLayouts.X64);
         GlobalPointer pointer = new(memory, Module(memory), _locator, TimeSpan.Zero);
 
         var before = pointer.ReadPointer();
@@ -77,7 +77,7 @@ public class GlobalPointerTests
     [Test]
     public void Constructor_ANegativeWait_Throws()
     {
-        BufferMemory memory = new(_base, Code(), MemoryLayout.X64);
+        BufferMemory memory = new(_base, Code(), MemoryLayouts.X64);
 
         Assert.That(
             () => new GlobalPointer(memory, Module(memory), _locator, TimeSpan.FromSeconds(-1)),
@@ -88,7 +88,7 @@ public class GlobalPointerTests
     [Test]
     public void ReadPointer_TheLongestWait_DoesNotSearchAgain()
     {
-        CountingMemory memory = new(new(_base, new byte[0x40], MemoryLayout.X64));
+        CountingMemory memory = new(new(_base, new byte[0x40], MemoryLayouts.X64));
         GlobalPointer pointer = new(memory, Module(memory.Inner), _locator, TimeSpan.MaxValue);
 
         _ = pointer.ReadPointer();
@@ -106,7 +106,7 @@ public class GlobalPointerTests
     [Test]
     public void ReadPointer_LocatedGlobal_DoesNotAllocate()
     {
-        BufferMemory memory = new(_base, Code(), MemoryLayout.X64);
+        BufferMemory memory = new(_base, Code(), MemoryLayouts.X64);
         GlobalPointer pointer = new(memory, Module(memory), _locator, TimeSpan.Zero);
         _ = pointer.ReadPointer();
 

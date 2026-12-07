@@ -17,7 +17,7 @@ public class ScanHoleTests
     {
         byte[] bytes = new byte[0x3000];
         bytes[0x2FF0] = 0x99;
-        BufferMemory memory = new(_base, bytes, MemoryLayout.X64);
+        BufferMemory memory = new(_base, bytes, MemoryLayouts.X64);
 
         var found = MemoryScan.ScanRange(memory, new(_base, 0x8000), ScanPattern.Parse("99"));
 
@@ -31,7 +31,7 @@ public class ScanHoleTests
         byte[] bytes = new byte[0x4000];
         bytes[0x800] = 0x99;
         bytes[0x3800] = 0x99;
-        HoleMemory memory = new(new(_base, bytes, MemoryLayout.X64), new(_base + 0x2000, 0x1000));
+        HoleMemory memory = new(new(_base, bytes, MemoryLayouts.X64), new(_base + 0x2000, 0x1000));
 
         var found = MemoryScan.ScanRange(memory, new(_base, 0x4000), ScanPattern.Parse("99"));
 
@@ -44,7 +44,7 @@ public class ScanHoleTests
     {
         byte[] bytes = new byte[0x2000];
         bytes[0xE00] = 0x99;
-        HoleMemory memory = new(new(_base, bytes, MemoryLayout.X64), new(_base + 0x1000, 0x1000));
+        HoleMemory memory = new(new(_base, bytes, MemoryLayouts.X64), new(_base + 0x1000, 0x1000));
 
         var found = MemoryScan.ScanRange(memory, new(_base, 0x1800), ScanPattern.Parse("99"));
 
@@ -57,7 +57,7 @@ public class ScanHoleTests
     {
         byte[] bytes = new byte[0x3000];
         bytes[0xF00] = 0x99;
-        HoleMemory memory = new(new(_base, bytes, MemoryLayout.X64), new(_base + 0x1000, 0x1000));
+        HoleMemory memory = new(new(_base, bytes, MemoryLayouts.X64), new(_base + 0x1000, 0x1000));
 
         var found = MemoryScan.ScanRange(memory, new(_base + 0x100, 0x1800), ScanPattern.Parse("99"));
 
@@ -71,7 +71,7 @@ public class ScanHoleTests
         byte[] bytes = new byte[0x4000];
         bytes[0x800] = 0x99;
         bytes[0x3800] = 0x99;
-        RegionHoleMemory memory = new(new(_base, bytes, MemoryLayout.X64), new(_base + 0x2000, 0x1000));
+        RegionHoleMemory memory = new(new(_base, bytes, MemoryLayouts.X64), new(_base + 0x2000, 0x1000));
 
         var found = MemoryScan.ScanRange(memory, new(_base, 0x4000), ScanPattern.Parse("99")).ToList();
 
@@ -90,7 +90,7 @@ public class ScanHoleTests
         bytes[0x010] = 0x99;
         bytes[0x300] = 0x99;
         bytes[0x3FF] = 0x99;
-        BufferMemory memory = new(_base, bytes, MemoryLayout.X64);
+        BufferMemory memory = new(_base, bytes, MemoryLayouts.X64);
 
         var found = MemoryScan.ScanRange(memory, new(_base, 0x3FF), ScanPattern.Parse("99"));
 
@@ -101,7 +101,7 @@ public class ScanHoleTests
     [Test]
     public void ScanRange_TwoMatches_ReadsTheChunkOnce()
     {
-        BufferMemory inner = new(_base, [0xAB, 0x99, 0x00, 0x99], MemoryLayout.X64);
+        BufferMemory inner = new(_base, [0xAB, 0x99, 0x00, 0x99], MemoryLayouts.X64);
         CountingMemory memory = new(inner);
 
         var found = MemoryScan.ScanRange(memory, inner.Range, ScanPattern.Parse("99")).ToList();
@@ -122,7 +122,7 @@ public class ScanHoleTests
         bytes[MemoryScan.ChunkSize + 0x100] = 0x99;
         bytes[MemoryScan.ChunkSize + 0x3000] = 0x99;
         bytes[(2 * MemoryScan.ChunkSize) + 0x100] = 0x99;
-        HoleMemory memory = new(new(_base, bytes, MemoryLayout.X64), new(_base + MemoryScan.ChunkSize + 0x2000, 0x1000));
+        HoleMemory memory = new(new(_base, bytes, MemoryLayouts.X64), new(_base + MemoryScan.ChunkSize + 0x2000, 0x1000));
 
         var found = MemoryScan.ScanRange(memory, new(_base, (ulong)bytes.Length), ScanPattern.Parse("99"));
 
@@ -145,7 +145,7 @@ public class ScanHoleTests
         bytes[MemoryScan.ChunkSize - 1] = 0xBB;
         bytes[MemoryScan.ChunkSize] = 0xCC;
         bytes[MemoryScan.ChunkSize + 1] = 0xDD;
-        HoleMemory memory = new(new(_base, bytes, MemoryLayout.X64), new(_base + MemoryScan.ChunkSize + 0x1000, 0x1000));
+        HoleMemory memory = new(new(_base, bytes, MemoryLayouts.X64), new(_base + MemoryScan.ChunkSize + 0x1000, 0x1000));
 
         var found = MemoryScan.ScanRange(memory, new(_base, (ulong)bytes.Length), ScanPattern.Parse("AA BB CC DD"));
 
@@ -157,7 +157,7 @@ public class ScanHoleTests
     public void ScanRange_ChunkWithOneUnreadablePage_ReadsOnlyItsSplit()
     {
         byte[] bytes = new byte[MemoryScan.ChunkSize];
-        HoleMemory inner = new(new(_base, bytes, MemoryLayout.X64), new(_base + 0x8000, 0x1000));
+        HoleMemory inner = new(new(_base, bytes, MemoryLayouts.X64), new(_base + 0x8000, 0x1000));
         CountingMemory memory = new(inner);
 
         _ = MemoryScan.ScanRange(memory, new(_base, (ulong)bytes.Length), ScanPattern.Parse("99")).ToList();
@@ -165,6 +165,27 @@ public class ScanHoleTests
         // 1 failed chunk read, then 2 reads for each of the 4 halvings from 16 pages down to the hole page.
         Assert.That(memory.Reads, Is.EqualTo(1 + (2 * 4)));
     }
+
+    // A layout whose page size isn't a power of 2 splits a failed read at its own page borders, so the bytes right next
+    // to an unreadable page are still searched.
+    [Test]
+    public void ScanRange_PageSizeNotAPowerOfTwo_SplitsAtThoseBorders()
+    {
+        byte[] bytes = new byte[0x2000];
+        bytes[0x7FF] = 0x99;
+        bytes[0xE00] = 0x99;
+        HoleMemory memory = new(new(_base, bytes, new OddPageLayout()), new(_base + 0x800, 0x600));
+
+        var found = MemoryScan.ScanRange(memory, new(_base, (ulong)bytes.Length), ScanPattern.Parse("99"));
+
+        Assert.That(found, Is.EqualTo([_base + 0x7FF, _base + 0xE00]));
+    }
+}
+
+// Splits memory into pages of 0x600 bytes, which start at the multiples of 0x600.
+file sealed class OddPageLayout() : MemoryLayout<ulong>(ByteOrder.LittleEndian)
+{
+    public override int PageSize => 0x600;
 }
 
 // Fails every read that touches the hole, like a guard page in the middle of mapped memory.

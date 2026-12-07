@@ -17,7 +17,7 @@ public class LocatorRouteTests
     public void Locate_ExportStep_ReturnsTheExportPlusTheOffset()
     {
         var image = PeImage.Create(true, ["Alpha", "Beta"]);
-        BufferMemory memory = new(_base, image.Bytes, MemoryLayout.X64);
+        BufferMemory memory = new(_base, image.Bytes, MemoryLayouts.X64);
 
         LocatorRoute route = new("release", new ExportStep("Beta", 2));
 
@@ -29,7 +29,7 @@ public class LocatorRouteTests
     public void Locate_MissingExport_NamesTheStepAndTheReason()
     {
         var image = PeImage.Create(true, ["Alpha"]);
-        BufferMemory memory = new(_base, image.Bytes, MemoryLayout.X64);
+        BufferMemory memory = new(_base, image.Bytes, MemoryLayouts.X64);
 
         var located = new LocatorRoute("release", new ExportStep("Gamma", 0)).Locate(memory, Module(memory));
 
@@ -103,7 +103,7 @@ public class LocatorRouteTests
         byte[] bytes = new byte[0x40];
         new byte[] { 0x48, 0x8B, 0x05 }.CopyTo(bytes, 0x10);
         BinaryPrimitives.WriteInt32LittleEndian(bytes.AsSpan(0x13), 0x20);
-        BufferMemory memory = new(_base, bytes, MemoryLayout.X64);
+        BufferMemory memory = new(_base, bytes, MemoryLayouts.X64);
 
         LocatorRoute route = new("release", new ModuleSearchStep(ScanPattern.Parse("48 8B 05"), 3), new ReadStep(ReadKind.Global, 4, 0));
 
@@ -117,7 +117,7 @@ public class LocatorRouteTests
         byte[] bytes = new byte[0x40];
         bytes[0x10] = 0xA1;
         BinaryPrimitives.WriteUInt32LittleEndian(bytes.AsSpan(0x11), 0x401000);
-        BufferMemory memory = new(_base, bytes, MemoryLayout.X86);
+        BufferMemory memory = new(_base, bytes, MemoryLayouts.X86);
 
         LocatorRoute route = new("release", new ModuleSearchStep(ScanPattern.Parse("A1"), 1), new ReadStep(ReadKind.Global, 4, 0));
 
@@ -131,7 +131,7 @@ public class LocatorRouteTests
         byte[] bytes = new byte[0x40];
         bytes[0x20] = 0xE8;
         BinaryPrimitives.WriteInt32LittleEndian(bytes.AsSpan(0x21), -0x15);
-        BufferMemory memory = new(_base, bytes, MemoryLayout.X64);
+        BufferMemory memory = new(_base, bytes, MemoryLayouts.X64);
 
         LocatorRoute route = new("release", new ModuleSearchStep(ScanPattern.Parse("E8"), 1), new ReadStep(ReadKind.Displacement, 4, 0));
 
@@ -144,7 +144,7 @@ public class LocatorRouteTests
     {
         byte[] bytes = new byte[0x20];
         BinaryPrimitives.WriteUInt64LittleEndian(bytes.AsSpan(0x10), 0xDEAD0);
-        BufferMemory memory = new(_base, bytes, MemoryLayout.X64);
+        BufferMemory memory = new(_base, bytes, MemoryLayouts.X64);
 
         LocatorRoute route = new("release", new OffsetStep(0x10), new ReadStep(ReadKind.Pointer, 4, -0x10));
 
@@ -208,7 +208,7 @@ public class LocatorRouteTests
             buffer[at] = value;
         }
 
-        return new(_base, buffer, MemoryLayout.X64);
+        return new(_base, buffer, MemoryLayouts.X64);
     }
 
     private static MemoryModule Module(BufferMemory memory)

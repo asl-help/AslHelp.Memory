@@ -30,7 +30,7 @@ public partial class WatcherTests
     [Test]
     public void Current_Nint_ReadsAPointerOfTheTargetsSize()
     {
-        BufferMemory memory = new(Address.Zero, [0x78, 0x56, 0x34, 0x12, 0xFF, 0xFF, 0xFF, 0xFF], MemoryLayout.X86);
+        BufferMemory memory = new(Address.Zero, [0x78, 0x56, 0x34, 0x12, 0xFF, 0xFF, 0xFF, 0xFF], MemoryLayouts.X86);
         ManualTicks ticks = new();
 
         MemoryWatcher<nint> watcher = new(ticks, memory, Address.Zero);
@@ -475,7 +475,7 @@ public partial class WatcherTests
         byte[] bytes = new byte[0x20];
         BitConverter.GetBytes(0x10UL).CopyTo(bytes, 0);
         BitConverter.GetBytes(42).CopyTo(bytes, 0x18);
-        BufferMemory memory = new(Address.Zero, bytes, MemoryLayout.X64);
+        BufferMemory memory = new(Address.Zero, bytes, MemoryLayouts.X64);
 
         MemoryWatcher<int> watcher = new(new ManualTicks(), memory, Address.Zero, 0x8);
 
@@ -496,7 +496,7 @@ public partial class WatcherTests
     public void Changed_AStringThatChanged_IsTrue()
     {
         byte[] bytes = "hello\0!!"u8.ToArray();
-        BufferMemory memory = new(Address.Zero, bytes, MemoryLayout.X64);
+        BufferMemory memory = new(Address.Zero, bytes, MemoryLayouts.X64);
         ManualTicks ticks = new();
 
         StringWatcher watcher = new(ticks, memory, StringType.Utf8, bytes.Length, Address.Zero);
@@ -523,7 +523,7 @@ public partial class WatcherTests
     public void Current_AnAutoString_FollowsTheEncoding()
     {
         byte[] bytes = Encoding.Unicode.GetBytes("hi\0");
-        BufferMemory memory = new(Address.Zero, bytes, MemoryLayout.X64);
+        BufferMemory memory = new(Address.Zero, bytes, MemoryLayouts.X64);
         ManualTicks ticks = new();
 
         StringWatcher watcher = new(ticks, memory, StringType.Auto, 3, Address.Zero);
@@ -542,7 +542,7 @@ public partial class WatcherTests
 
     private static BufferMemory Memory(int value)
     {
-        return new(Address.Zero, BitConverter.GetBytes(value), MemoryLayout.X64);
+        return new(Address.Zero, BitConverter.GetBytes(value), MemoryLayouts.X64);
     }
 
     private static void Write(BufferMemory memory, int value)

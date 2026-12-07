@@ -99,7 +99,7 @@ public partial class WatcherTests
     public void UntypedCurrent_AString_IsTheTypedValue()
     {
         byte[] bytes = "hello\0"u8.ToArray();
-        BufferMemory memory = new(Address.Zero, bytes, MemoryLayout.X64);
+        BufferMemory memory = new(Address.Zero, bytes, MemoryLayouts.X64);
         ManualTicks ticks = new();
         StringWatcher watcher = new(ticks, memory, StringType.Utf8, bytes.Length, Address.Zero);
 

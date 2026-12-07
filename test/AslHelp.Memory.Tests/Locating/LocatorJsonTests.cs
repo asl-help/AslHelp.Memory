@@ -151,7 +151,7 @@ public class LocatorJsonTests
     public void Deserialize_ExportStep_FindsTheExport()
     {
         var image = PeImage.Create(true, ["Alpha", "Beta"]);
-        BufferMemory memory = new(_base, image.Bytes, MemoryLayout.X64);
+        BufferMemory memory = new(_base, image.Bytes, MemoryLayouts.X64);
 
         var located = Locate("""{ "a": [ { "export": "Beta", "offset": 2 } ] }""", memory);
 
@@ -225,6 +225,6 @@ public class LocatorJsonTests
         byte[] bytes = new byte[0x40];
         code.CopyTo(bytes, at);
 
-        return new(_base, bytes, MemoryLayout.X64);
+        return new(_base, bytes, MemoryLayouts.X64);
     }
 }

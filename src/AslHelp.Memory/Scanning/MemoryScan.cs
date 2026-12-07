@@ -18,9 +18,6 @@ public static class MemoryScan
     // The number of bytes read at a time.
     internal const int ChunkSize = 64 * 1024;
 
-    // The size a failed chunk read is split down to, because memory is readable per page.
-    private const int PageSize = MemoryReaderExtensions.PageSize;
-
     /// <summary>
     ///     Searches <paramref name="buffer"/> for <paramref name="pattern"/>.
     /// </summary>
@@ -243,13 +240,15 @@ public static class MemoryScan
     // part inside one page is left out.
     private static void SplitPart(IMemoryReader reader, Address start, byte[] buffer, int from, int to, List<(int Start, int End)> parts)
     {
-        // Page borders sit at the offsets where offset + misalign is a multiple of PageSize.
-        long misalign = (long)(start.Value & (PageSize - 1));
+        int pageSize = reader.Layout.PageSize;
+
+        // Page borders sit at the offsets where offset + misalign is a multiple of the page size.
+        long misalign = (long)(start.Value % (ulong)pageSize);
         long middle = from + ((to - from) / 2);
-        long border = ((middle + misalign) / PageSize * PageSize) - misalign;
+        long border = ((middle + misalign) / pageSize * pageSize) - misalign;
         if (border <= from)
         {
-            border += PageSize;
+            border += pageSize;
         }
 
         if (border >= to)

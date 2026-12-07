@@ -105,9 +105,6 @@
   <data name="PointerReadTakesNoSize" xml:space="preserve">
     <value>A 'pointer' read uses the target's pointer size, so it doesn't take 'size'. Only 'global' and 'displacement' do.</value>
   </data>
-  <data name="PointerSizeOutOfRange" xml:space="preserve">
-    <value>A pointer has to be 4 or 8 bytes.</value>
-  </data>
   <data name="ReadKindUnknown" xml:space="preserve">
     <value>'{0}' isn't a read. Use global, displacement or pointer.</value>
   </data>

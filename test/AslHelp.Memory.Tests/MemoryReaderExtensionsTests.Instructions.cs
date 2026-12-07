@@ -9,7 +9,7 @@ public partial class MemoryReaderExtensionsTests
     [Test]
     public void ReadRelativeAddress_X64_AddsTheDisplacementToTheInstructionEnd()
     {
-        BufferMemory memory = new(new Address(Base), [0x48, 0x8B, 0x05, 0x10, 0x00, 0x00, 0x00], MemoryLayout.X64);
+        BufferMemory memory = new(new Address(Base), [0x48, 0x8B, 0x05, 0x10, 0x00, 0x00, 0x00], MemoryLayouts.X64);
 
         var resolved = memory.ReadRelativeAddress(new Address(Base) + 3);
 
@@ -20,7 +20,7 @@ public partial class MemoryReaderExtensionsTests
     [Test]
     public void ReadRelativeAddress_X64NegativeDisplacement_MovesBack()
     {
-        BufferMemory memory = new(new Address(Base), [0x48, 0x8B, 0x05, 0xF0, 0xFF, 0xFF, 0xFF], MemoryLayout.X64);
+        BufferMemory memory = new(new Address(Base), [0x48, 0x8B, 0x05, 0xF0, 0xFF, 0xFF, 0xFF], MemoryLayouts.X64);
 
         var resolved = memory.ReadRelativeAddress(new Address(Base) + 3);
 
@@ -31,7 +31,7 @@ public partial class MemoryReaderExtensionsTests
     [Test]
     public void ReadRelativeAddress_X86_ReadsTheAbsoluteAddress()
     {
-        BufferMemory memory = new(new Address(Base), [0xA1, 0x78, 0x56, 0x34, 0x12], MemoryLayout.X86);
+        BufferMemory memory = new(new Address(Base), [0xA1, 0x78, 0x56, 0x34, 0x12], MemoryLayouts.X86);
 
         var resolved = memory.ReadRelativeAddress(new Address(Base) + 1);
 
@@ -42,7 +42,7 @@ public partial class MemoryReaderExtensionsTests
     [Test]
     public void ReadRelativeAddress_BigEndian32_ReadsHighByteFirst()
     {
-        BufferMemory memory = new(new Address(Base), [0x12, 0x34, 0x56, 0x78], new MemoryLayout(4, ByteOrder.BigEndian));
+        BufferMemory memory = new(new Address(Base), [0x12, 0x34, 0x56, 0x78], new MemoryLayout<uint>(ByteOrder.BigEndian));
 
         var resolved = memory.ReadRelativeAddress(new Address(Base));
 
@@ -53,7 +53,7 @@ public partial class MemoryReaderExtensionsTests
     [Test]
     public void ReadRelativeAddress_PastTheEnd_ReturnsAnError()
     {
-        BufferMemory memory = new(new Address(Base), [0x48, 0x8B, 0x05], MemoryLayout.X64);
+        BufferMemory memory = new(new Address(Base), [0x48, 0x8B, 0x05], MemoryLayouts.X64);
 
         Assert.That(memory.ReadRelativeAddress(new Address(Base) + 3).IsErr, Is.True);
     }
@@ -62,7 +62,7 @@ public partial class MemoryReaderExtensionsTests
     [Test]
     public void ReadDisplacementAddress_X86_AddsTheDistanceToTheInstructionEnd()
     {
-        BufferMemory memory = new(new Address(Base), [0xE8, 0x20, 0x00, 0x00, 0x00], MemoryLayout.X86);
+        BufferMemory memory = new(new Address(Base), [0xE8, 0x20, 0x00, 0x00, 0x00], MemoryLayouts.X86);
 
         var resolved = memory.ReadDisplacementAddress(new Address(Base) + 1);
 
@@ -73,7 +73,7 @@ public partial class MemoryReaderExtensionsTests
     [Test]
     public void ReadDisplacementAddress_ALongerTail_CountsFromItsEnd()
     {
-        BufferMemory memory = new(new Address(Base), [0x0F, 0x85, 0x08, 0x00, 0x00, 0x00, 0x00, 0x00], MemoryLayout.X64);
+        BufferMemory memory = new(new Address(Base), [0x0F, 0x85, 0x08, 0x00, 0x00, 0x00, 0x00, 0x00], MemoryLayouts.X64);
 
         var resolved = memory.ReadDisplacementAddress(new Address(Base) + 2, instructionRest: 6);
 
@@ -86,7 +86,7 @@ public partial class MemoryReaderExtensionsTests
     public void ReadDisplacementAddress_X86PastTheAddressSpace_WrapsAt4Gb(uint operand, int displacement, uint expected)
     {
         byte[] bytes = BitConverter.GetBytes(displacement);
-        BufferMemory memory = new(new Address(operand), bytes, MemoryLayout.X86);
+        BufferMemory memory = new(new Address(operand), bytes, MemoryLayouts.X86);
 
         var resolved = memory.ReadDisplacementAddress(new Address(operand));
 
@@ -97,7 +97,7 @@ public partial class MemoryReaderExtensionsTests
     [Test]
     public void ReadDisplacementAddress_X64PastFourGigabytes_DoesNotWrap()
     {
-        BufferMemory memory = new(new Address(0xFFFF_0000), BitConverter.GetBytes(0x7FFF_FFFF), MemoryLayout.X64);
+        BufferMemory memory = new(new Address(0xFFFF_0000), BitConverter.GetBytes(0x7FFF_FFFF), MemoryLayouts.X64);
 
         var resolved = memory.ReadDisplacementAddress(new Address(0xFFFF_0000));
 

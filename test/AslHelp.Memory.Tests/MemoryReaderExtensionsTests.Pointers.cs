@@ -4,7 +4,7 @@ namespace AslHelp.Memory.Tests;
 
 public partial class MemoryReaderExtensionsTests
 {
-    private static readonly MemoryLayout _bigEndian32 = new(4, ByteOrder.BigEndian);
+    private static readonly MemoryLayout _bigEndian32 = new MemoryLayout<uint>(ByteOrder.BigEndian);
 
     // A 4-byte big-endian pointer is read with its highest byte first and zero-extended.
     [Test]
@@ -19,7 +19,7 @@ public partial class MemoryReaderExtensionsTests
     [Test]
     public void ReadPointer_FourBytesLittleEndian_ReadsLowByteFirst()
     {
-        BufferMemory memory = new(new Address(Base), [0x30, 0x20, 0x10, 0x80], MemoryLayout.X86);
+        BufferMemory memory = new(new Address(Base), [0x30, 0x20, 0x10, 0x80], MemoryLayouts.X86);
 
         Assert.That(memory.ReadPointer(new Address(Base)).Unwrap(), Is.EqualTo(new Address(0x80102030)));
     }
@@ -28,7 +28,7 @@ public partial class MemoryReaderExtensionsTests
     [Test]
     public void ReadPointer_EightBytes_ReadsAllOfThem()
     {
-        BufferMemory memory = new(new Address(Base), [0x08, 0x07, 0x06, 0x05, 0x04, 0x03, 0x02, 0x81], MemoryLayout.X64);
+        BufferMemory memory = new(new Address(Base), [0x08, 0x07, 0x06, 0x05, 0x04, 0x03, 0x02, 0x81], MemoryLayouts.X64);
 
         Assert.That(memory.ReadPointer(new Address(Base)).Unwrap(), Is.EqualTo(new Address(0x8102030405060708)));
     }
@@ -51,7 +51,7 @@ public partial class MemoryReaderExtensionsTests
     [Test]
     public void Deref_NoOffsets_ReturnsTheStart()
     {
-        BufferMemory memory = new(new Address(Base), [], MemoryLayout.X64);
+        BufferMemory memory = new(new Address(Base), [], MemoryLayouts.X64);
 
         Assert.That(memory.Deref(new Address(0x1234)).Unwrap(), Is.EqualTo(new Address(0x1234)));
     }
@@ -60,7 +60,7 @@ public partial class MemoryReaderExtensionsTests
     [Test]
     public void Deref_AnUnreadableStep_ReturnsAnError()
     {
-        BufferMemory memory = new(new Address(Base), [0xFF, 0xFF, 0xFF, 0x00], MemoryLayout.X86);
+        BufferMemory memory = new(new Address(Base), [0xFF, 0xFF, 0xFF, 0x00], MemoryLayouts.X86);
 
         Assert.That(memory.Deref(new Address(Base), 0, 0).IsErr, Is.True);
     }
@@ -70,7 +70,7 @@ public partial class MemoryReaderExtensionsTests
     [TestCase(new byte[] { 0xF0, 0xFF, 0xFF, 0xFF }, 0x20L, 0x10UL)]
     public void Deref_X86PastTheAddressSpace_WrapsAt4Gb(byte[] bytes, long offset, ulong expected)
     {
-        BufferMemory memory = new(new Address(Base), bytes, MemoryLayout.X86);
+        BufferMemory memory = new(new Address(Base), bytes, MemoryLayouts.X86);
 
         Assert.That(memory.Deref(new Address(Base), offset).Unwrap(), Is.EqualTo(new Address(expected)));
     }
@@ -79,7 +79,7 @@ public partial class MemoryReaderExtensionsTests
     [Test]
     public void Deref_X64PastFourGigabytes_DoesNotWrap()
     {
-        BufferMemory memory = new(new Address(Base), [0xF0, 0xFF, 0xFF, 0xFF, 0x00, 0x00, 0x00, 0x00], MemoryLayout.X64);
+        BufferMemory memory = new(new Address(Base), [0xF0, 0xFF, 0xFF, 0xFF, 0x00, 0x00, 0x00, 0x00], MemoryLayouts.X64);
 
         Assert.That(memory.Deref(new Address(Base), 0x20).Unwrap(), Is.EqualTo(new Address(0x1_0000_0010)));
     }
@@ -89,7 +89,7 @@ public partial class MemoryReaderExtensionsTests
     [Test]
     public void Deref_OffsetsOnTheStack_DoesNotAllocate()
     {
-        BufferMemory memory = new(new Address(Base), [0x00, 0x10, 0x00, 0x00, 0x00, 0x10, 0x00, 0x00], MemoryLayout.X86);
+        BufferMemory memory = new(new Address(Base), [0x00, 0x10, 0x00, 0x00, 0x00, 0x10, 0x00, 0x00], MemoryLayouts.X86);
         System.ReadOnlySpan<long> offsets = [4, 0];
         _ = memory.Deref(new Address(Base), offsets);
 
