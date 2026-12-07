@@ -7,8 +7,8 @@
 
   <!-- AslHelp packages. -->
   <ItemGroup>
-    <PackageVersion Include="AslHelp.Logging" Version="0.1.0-preview.1" />
-    <PackageVersion Include="AslHelp.Results" Version="0.1.0-preview.1" />
+    <PackageVersion Include="AslHelp.Logging" Version="1.0.0-preview.1" />
+    <PackageVersion Include="AslHelp.Results" Version="1.0.0-preview.1" />
   </ItemGroup>
 
   <!-- Shared package versions. -->
