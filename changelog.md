@@ -6,6 +6,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/2.0.0/),
 
 ## [Unreleased]
 
+## [1.0.0-preview.2] - 2026-12-07
+
 ### Added
 - Added `MemoryLayout<TPointer>`, a layout with pointers of any size in either byte order. A pointer of 1, 2, 4 or 8 bytes decodes as that number. Any other size up to 8 is put together byte by byte. A larger pointer keeps its 8 low-order bytes.
 - Added `ReadPointer`, `ReadPointers`, `Truncate`, `ToHostOrder`, `Read<T>`, `ReadCodeReference` and `PageSize` to `MemoryLayout`, so a derived layout decides how its values decode, such as pointers with tag bits.
@@ -194,7 +196,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/2.0.0/),
 - `FailAction` for what a watcher does when a read fails: clear its values, keep them or throw with the error of the read.
 - `RemoteProcessMemory` in the new `AslHelp.Memory.Remote` package for reading, writing, regions and modules of another Windows process.
 
-[Unreleased]: https://github.com/asl-help/AslHelp.Memory/compare/1.0.0-preview.1...HEAD
+[Unreleased]: https://github.com/asl-help/AslHelp.Memory/compare/1.0.0-preview.2...HEAD
+[1.0.0-preview.2]: https://github.com/asl-help/AslHelp.Memory/compare/1.0.0-preview.1...1.0.0-preview.2
 [1.0.0-preview.1]: https://github.com/asl-help/AslHelp.Memory/compare/0.1.0-alpha.2...1.0.0-preview.1
 [0.1.0-alpha.2]: https://github.com/asl-help/AslHelp.Memory/compare/0.1.0-alpha.1...0.1.0-alpha.2
 [0.1.0-alpha.1]: https://github.com/asl-help/AslHelp.Memory/releases/tag/0.1.0-alpha.1
