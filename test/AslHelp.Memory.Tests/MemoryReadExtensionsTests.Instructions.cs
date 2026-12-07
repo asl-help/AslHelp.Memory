@@ -3,7 +3,7 @@ using System;
 
 namespace AslHelp.Memory.Tests;
 
-public partial class MemoryReaderExtensionsTests
+public partial class MemoryReadExtensionsTests
 {
     // On X64 ReadRelativeAddress adds the displacement to the end of the instruction.
     [Test]

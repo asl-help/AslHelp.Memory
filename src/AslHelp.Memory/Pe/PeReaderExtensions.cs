@@ -11,7 +11,7 @@ using static AslHelp.Memory.Pe.PeFormat;
 namespace AslHelp.Memory.Pe;
 
 /// <summary>
-///     Provides reads of the PE headers and exports of a loaded module over an <see cref="IMemoryReader"/>.
+///     Provides reads of the PE headers and exports of a loaded module over an <see cref="IMemory"/>.
 /// </summary>
 /// <remarks>
 ///     Every read stays inside the module's range. Each header is read as its PE structure in the host's byte order,
@@ -33,7 +33,7 @@ public static class PeReaderExtensions
     // Fits the name table of a module with up to 256 named exports.
     private const int NameTableStackBytes = 256 * sizeof(uint);
 
-    extension(IMemoryReader reader)
+    extension(IMemory memory)
     {
         /// <summary>
         ///     Finds the address of the export called <paramref name="name"/> in <paramref name="module"/>.
@@ -48,15 +48,15 @@ public static class PeReaderExtensions
         ///     The address of the export, or the reason it wasn't found.
         /// </returns>
         /// <exception cref="ArgumentNullException">
-        ///     The reader, <paramref name="module"/> or <paramref name="name"/> is <see langword="null"/>.
+        ///     The memory, <paramref name="module"/> or <paramref name="name"/> is <see langword="null"/>.
         /// </exception>
         public Result<Address> FindExport(MemoryModule module, string name)
         {
-            ArgumentNullException.ThrowIfNull(reader);
+            ArgumentNullException.ThrowIfNull(memory);
             ArgumentNullException.ThrowIfNull(module);
             ArgumentNullException.ThrowIfNull(name);
 
-            if (!ReadExportEntry(reader, module).TryUnwrap(out var directory, out var error))
+            if (!ReadExportEntry(memory, module).TryUnwrap(out var directory, out var error))
             {
                 return error;
             }
@@ -79,13 +79,13 @@ public static class PeReaderExtensions
             {
                 var bytes = rented.AsSpan(0, size);
 
-                var read = ReadImage(reader, module, directory.VirtualAddress, bytes);
+                var read = ReadImage(memory, module, directory.VirtualAddress, bytes);
                 if (read.IsErr)
                 {
                     return read.Error;
                 }
 
-                return FindExport(reader, module, directory, new ExportView(directory.VirtualAddress, bytes), name);
+                return FindExport(memory, module, directory, new ExportView(directory.VirtualAddress, bytes), name);
             }
             finally
             {
@@ -95,7 +95,7 @@ public static class PeReaderExtensions
     }
 
     private static Result<Address> FindExport(
-        IMemoryReader reader,
+        IMemory memory,
         MemoryModule module,
         PeDataDirectory directory,
         ExportView view,
@@ -123,7 +123,7 @@ public static class PeReaderExtensions
         using var namesRead = new Scratch<byte>(stackalloc byte[NameTableStackBytes], namesInView ? 0 : namesSize);
         if (!namesInView)
         {
-            var read = ReadImage(reader, module, table.AddressOfNames, namesRead.Buffer);
+            var read = ReadImage(memory, module, table.AddressOfNames, namesRead.Buffer);
             if (read.IsErr)
             {
                 return read.Error;
@@ -141,7 +141,7 @@ public static class PeReaderExtensions
         {
             int middle = low + ((high - low) / 2);
 
-            var read = CompareName(reader, module, view, NameRva(names, middle), target.Buffer, probe.Buffer, out int order);
+            var read = CompareName(memory, module, view, NameRva(names, middle), target.Buffer, probe.Buffer, out int order);
             if (read.IsErr)
             {
                 return read.Error;
@@ -149,7 +149,7 @@ public static class PeReaderExtensions
 
             if (order == 0)
             {
-                return ExportAt(reader, module, directory, view, table, middle, name);
+                return ExportAt(memory, module, directory, view, table, middle, name);
             }
 
             if (order < 0)
@@ -164,7 +164,7 @@ public static class PeReaderExtensions
 
         for (int i = 0; i < count; i++)
         {
-            var read = CompareName(reader, module, view, NameRva(names, i), target.Buffer, probe.Buffer, out int order);
+            var read = CompareName(memory, module, view, NameRva(names, i), target.Buffer, probe.Buffer, out int order);
             if (read.IsErr)
             {
                 return read.Error;
@@ -172,7 +172,7 @@ public static class PeReaderExtensions
 
             if (order == 0)
             {
-                return ExportAt(reader, module, directory, view, table, i, name);
+                return ExportAt(memory, module, directory, view, table, i, name);
             }
         }
 
@@ -180,9 +180,9 @@ public static class PeReaderExtensions
     }
 
     // Reads the export entry of the data directory. An image with no entries returns an empty one.
-    private static Result<PeDataDirectory> ReadExportEntry(IMemoryReader reader, MemoryModule module)
+    private static Result<PeDataDirectory> ReadExportEntry(IMemory memory, MemoryModule module)
     {
-        var dos = ReadImage<ImageDosHeader>(reader, module, 0);
+        var dos = ReadImage<ImageDosHeader>(memory, module, 0);
         if (!dos.TryUnwrap(out var dosHeader, out var error))
         {
             return error;
@@ -195,7 +195,7 @@ public static class PeReaderExtensions
 
         ulong ntOffset = dosHeader.Lfanew;
 
-        var nt = ReadImage<ImageNtHeaders>(reader, module, ntOffset);
+        var nt = ReadImage<ImageNtHeaders>(memory, module, ntOffset);
         if (!nt.TryUnwrap(out var ntHeaders, out error))
         {
             return error;
@@ -215,7 +215,7 @@ public static class PeReaderExtensions
         {
             case IMAGE_NT_OPTIONAL_HDR32_MAGIC:
             {
-                var optional = ReadImage<ImageOptionalHeader32>(reader, module, optionalOffset);
+                var optional = ReadImage<ImageOptionalHeader32>(memory, module, optionalOffset);
                 if (!optional.TryUnwrap(out var header, out error))
                 {
                     return error;
@@ -227,7 +227,7 @@ public static class PeReaderExtensions
             }
             case IMAGE_NT_OPTIONAL_HDR64_MAGIC:
             {
-                var optional = ReadImage<ImageOptionalHeader64>(reader, module, optionalOffset);
+                var optional = ReadImage<ImageOptionalHeader64>(memory, module, optionalOffset);
                 if (!optional.TryUnwrap(out var header, out error))
                 {
                     return error;
@@ -250,7 +250,7 @@ public static class PeReaderExtensions
 
         ulong entryOffset = entriesOffset + (IMAGE_DIRECTORY_ENTRY_EXPORT * (ulong)Unsafe.SizeOf<ImageDataDirectory>());
 
-        var entry = ReadImage<ImageDataDirectory>(reader, module, entryOffset);
+        var entry = ReadImage<ImageDataDirectory>(memory, module, entryOffset);
         if (!entry.TryUnwrap(out var data, out error))
         {
             return error;
@@ -260,7 +260,7 @@ public static class PeReaderExtensions
     }
 
     private static Result<Address> ExportAt(
-        IMemoryReader reader,
+        IMemory memory,
         MemoryModule module,
         PeDataDirectory directory,
         ExportView view,
@@ -268,7 +268,7 @@ public static class PeReaderExtensions
         int index,
         string name)
     {
-        var ordinalRead = ReadUInt16(reader, module, view, table.AddressOfNameOrdinals + ((ulong)index * sizeof(ushort)));
+        var ordinalRead = ReadUInt16(memory, module, view, table.AddressOfNameOrdinals + ((ulong)index * sizeof(ushort)));
         if (!ordinalRead.TryUnwrap(out ushort ordinal, out var error))
         {
             return error;
@@ -279,7 +279,7 @@ public static class PeReaderExtensions
             return PeError.OrdinalOutOfRange(module.Name, name, ordinal);
         }
 
-        var functionRead = ReadUInt32(reader, module, view, table.AddressOfFunctions + ((ulong)ordinal * sizeof(uint)));
+        var functionRead = ReadUInt32(memory, module, view, table.AddressOfFunctions + ((ulong)ordinal * sizeof(uint)));
         if (!functionRead.TryUnwrap(out uint function, out error))
         {
             return error;
@@ -302,7 +302,7 @@ public static class PeReaderExtensions
     // Compares the export name at `rva` to `target` the way an ordinal string comparison does, looking at only as many
     // bytes as `target` spans. Takes the name from the export directory when it's inside and reads it otherwise.
     private static Result CompareName(
-        IMemoryReader reader,
+        IMemory memory,
         MemoryModule module,
         ExportView view,
         uint rva,
@@ -325,7 +325,7 @@ public static class PeReaderExtensions
         ulong left = rva < module.Range.Size ? module.Range.Size - rva : 0;
         int length = (int)Math.Min((ulong)probe.Length, left);
 
-        var read = ReadImage(reader, module, rva, probe[..Math.Max(length, 1)]);
+        var read = ReadImage(memory, module, rva, probe[..Math.Max(length, 1)]);
         if (read.IsErr)
         {
             return read;
@@ -351,7 +351,7 @@ public static class PeReaderExtensions
         return 1;
     }
 
-    private static Result ReadImage(IMemoryReader reader, MemoryModule module, ulong rva, Span<byte> buffer)
+    private static Result ReadImage(IMemory memory, MemoryModule module, ulong rva, Span<byte> buffer)
     {
         ulong size = module.Range.Size;
         if (rva > size || (ulong)buffer.Length > size - rva)
@@ -359,15 +359,15 @@ public static class PeReaderExtensions
             return PeError.OutsideImage(module.Name, rva, buffer.Length);
         }
 
-        return reader.Read(module.Range.Start + (long)rva, buffer);
+        return memory.Read(module.Range.Start + (long)rva, buffer);
     }
 
-    private static Result<T> ReadImage<T>(IMemoryReader reader, MemoryModule module, ulong rva)
+    private static Result<T> ReadImage<T>(IMemory memory, MemoryModule module, ulong rva)
         where T : unmanaged
     {
         Span<byte> bytes = stackalloc byte[Unsafe.SizeOf<T>()];
 
-        var read = ReadImage(reader, module, rva, bytes);
+        var read = ReadImage(memory, module, rva, bytes);
         if (read.IsErr)
         {
             return read.Error;
@@ -398,17 +398,17 @@ public static class PeReaderExtensions
         return BinaryPrimitives.ReadUInt32LittleEndian(names[(index * sizeof(uint))..]);
     }
 
-    private static Result<ushort> ReadUInt16(IMemoryReader reader, MemoryModule module, ExportView view, ulong rva)
+    private static Result<ushort> ReadUInt16(IMemory memory, MemoryModule module, ExportView view, ulong rva)
     {
         return view.TrySlice(rva, sizeof(ushort), out var bytes)
             ? BinaryPrimitives.ReadUInt16LittleEndian(bytes)
-            : ReadImage<ushort>(reader, module, rva);
+            : ReadImage<ushort>(memory, module, rva);
     }
 
-    private static Result<uint> ReadUInt32(IMemoryReader reader, MemoryModule module, ExportView view, ulong rva)
+    private static Result<uint> ReadUInt32(IMemory memory, MemoryModule module, ExportView view, ulong rva)
     {
         return view.TrySlice(rva, sizeof(uint), out var bytes)
             ? BinaryPrimitives.ReadUInt32LittleEndian(bytes)
-            : ReadImage<uint>(reader, module, rva);
+            : ReadImage<uint>(memory, module, rva);
     }
 }

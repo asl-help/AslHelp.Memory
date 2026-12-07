@@ -21,11 +21,11 @@ internal abstract record AddressStep(
     /// <summary>
     ///     Resolves the address the previous step reached into the next one, before the offset is added.
     /// </summary>
-    /// <param name="reader">The memory to read from.</param>
+    /// <param name="memory">The memory to read from.</param>
     /// <param name="module">The module the route starts at.</param>
     /// <param name="from">The address the previous step reached, or the base of the module for the first step.</param>
     /// <returns>
     ///     The next address, or the reason the step didn't reach one.
     /// </returns>
-    public abstract Result<Address> Resolve(IMemoryReader reader, MemoryModule module, Address from);
+    public abstract Result<Address> Resolve(IMemory memory, MemoryModule module, Address from);
 }

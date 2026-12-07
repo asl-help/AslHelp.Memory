@@ -40,41 +40,41 @@ public static class MemoryScan
     }
 
     /// <summary>
-    ///     Searches the readable regions of <paramref name="reader"/> inside <paramref name="range"/> for
+    ///     Searches the readable regions of <paramref name="memory"/> inside <paramref name="range"/> for
     ///     <paramref name="pattern"/>.
     /// </summary>
     /// <remarks>
     ///     Each region is cut to <paramref name="range"/>, so a match is only found when all of its bytes are inside the
     ///     range. Adjacent readable regions are searched as one range, so a match that spans two of them is found.
     /// </remarks>
-    /// <typeparam name="TReader">The type of memory that reads bytes and lists its regions.</typeparam>
-    /// <param name="reader">The memory to read from.</param>
+    /// <typeparam name="TMemory">The type of memory that reads bytes and lists its regions.</typeparam>
+    /// <param name="memory">The memory to read from.</param>
     /// <param name="range">The bytes to search.</param>
     /// <param name="pattern">The pattern to search for.</param>
     /// <returns>
     ///     The addresses the pattern matches at, or the error of the failed region listing.
     /// </returns>
     /// <exception cref="ArgumentNullException">
-    ///     <paramref name="reader"/> is <see langword="null"/>.
+    ///     <paramref name="memory"/> is <see langword="null"/>.
     /// </exception>
-    public static Result<IEnumerable<Address>> ScanRegions<TReader>(TReader reader, MemoryRange range, ScanPattern pattern)
-        where TReader : IMemoryReader, IMemoryRegionProvider
+    public static Result<IEnumerable<Address>> ScanRegions<TMemory>(TMemory memory, MemoryRange range, ScanPattern pattern)
+        where TMemory : IMemory, IMemoryRegions
     {
-        ArgumentNullException.ThrowIfNull(reader);
+        ArgumentNullException.ThrowIfNull(memory);
 
-        if (!ReadableRanges(reader, range).TryUnwrap(out var readable, out var error))
+        if (!ReadableRanges(memory, range).TryUnwrap(out var readable, out var error))
         {
             return error;
         }
 
-        return Result.Ok(RangesIterator(reader, ClampIterator(readable, range), pattern));
+        return Result.Ok(RangesIterator(memory, ClampIterator(readable, range), pattern));
     }
 
     /// <summary>
     ///     Searches <paramref name="range"/> for <paramref name="pattern"/> in chunks of <see cref="ChunkSize"/> bytes,
     ///     and only searches the readable parts of a chunk whose read fails.
     /// </summary>
-    internal static IEnumerable<Address> ScanRange(IMemoryReader reader, MemoryRange range, ScanPattern pattern)
+    internal static IEnumerable<Address> ScanRange(IMemory memory, MemoryRange range, ScanPattern pattern)
     {
         int length = pattern.Length;
         if (length == 0 || range.Size < (ulong)length)
@@ -98,7 +98,7 @@ public static class MemoryScan
                 int taken = (int)Math.Min((ulong)bufferSize, range.Size - offset);
                 MemoryRange chunk = new(new Address(unchecked(range.Start.Value + offset)), (ulong)taken);
 
-                if (reader.Read(chunk.Start, buffer.AsSpan(0, taken)).IsOk)
+                if (memory.Read(chunk.Start, buffer.AsSpan(0, taken)).IsOk)
                 {
                     for (int from = 0, match; (match = NextMatch(pattern, buffer.AsSpan(0, taken), ref from)) >= 0;)
                     {
@@ -107,7 +107,7 @@ public static class MemoryScan
                 }
                 else
                 {
-                    foreach (var (partStart, partEnd) in ReadParts(reader, chunk, buffer))
+                    foreach (var (partStart, partEnd) in ReadParts(memory, chunk, buffer))
                     {
                         for (int from = partStart, match; (match = NextMatch(pattern, buffer.AsSpan(0, partEnd), ref from)) >= 0;)
                         {
@@ -150,15 +150,15 @@ public static class MemoryScan
         return match;
     }
 
-    private static Result<IEnumerable<MemoryRange>> ReadableRanges<TReader>(TReader reader, MemoryRange range)
-        where TReader : IMemoryRegionProvider
+    private static Result<IEnumerable<MemoryRange>> ReadableRanges<TRegions>(TRegions regions, MemoryRange range)
+        where TRegions : IMemoryRegions
     {
-        if (!reader.GetRegions(range).TryUnwrap(out var regions, out var error))
+        if (!regions.GetRegions(range).TryUnwrap(out var list, out var error))
         {
             return error;
         }
 
-        return Result.Ok(regions.MergeReadable());
+        return Result.Ok(list.MergeReadable());
     }
 
     // Cuts with offsets from the start of each range, because End wraps to 0 for a range at the top of memory.
@@ -183,11 +183,11 @@ public static class MemoryScan
         }
     }
 
-    private static IEnumerable<Address> RangesIterator(IMemoryReader reader, IEnumerable<MemoryRange> ranges, ScanPattern pattern)
+    private static IEnumerable<Address> RangesIterator(IMemory memory, IEnumerable<MemoryRange> ranges, ScanPattern pattern)
     {
         foreach (var range in ranges)
         {
-            foreach (var match in ScanRange(reader, range, pattern))
+            foreach (var match in ScanRange(memory, range, pattern))
             {
                 yield return match;
             }
@@ -195,34 +195,34 @@ public static class MemoryScan
     }
 
     // Reads the readable parts of a chunk whose one read failed, each as offsets into the buffer in ascending order.
-    // Asks for the regions when the reader lists them, because that costs one call. Splits the failed read at page
+    // Gets the regions when the memory lists them, because that costs 1 call. Splits the failed read at page
     // borders otherwise, so one unreadable page costs only that page.
-    private static List<(int Start, int End)> ReadParts(IMemoryReader reader, MemoryRange chunk, byte[] buffer)
+    private static List<(int Start, int End)> ReadParts(IMemory memory, MemoryRange chunk, byte[] buffer)
     {
         List<(int Start, int End)> parts = [];
 
-        if (reader is IMemoryRegionProvider provider && ReadableRanges(provider, chunk).TryUnwrap(out var readable))
+        if (memory is IMemoryRegions regions && ReadableRanges(regions, chunk).TryUnwrap(out var readable))
         {
             foreach (var range in ClampIterator(readable, chunk))
             {
                 int from = (int)(range.Start.Value - chunk.Start.Value);
-                ReadOrSplit(reader, chunk.Start, buffer, from, from + (int)range.Size, parts);
+                ReadOrSplit(memory, chunk.Start, buffer, from, from + (int)range.Size, parts);
             }
 
             return parts;
         }
 
-        SplitPart(reader, chunk.Start, buffer, 0, (int)chunk.Size, parts);
+        SplitPart(memory, chunk.Start, buffer, 0, (int)chunk.Size, parts);
         return parts;
     }
 
     // Adds the part when it reads and splits it otherwise. Joins a part to the one before when they touch, so a match
     // across both is found.
-    private static void ReadOrSplit(IMemoryReader reader, Address start, byte[] buffer, int from, int to, List<(int Start, int End)> parts)
+    private static void ReadOrSplit(IMemory memory, Address start, byte[] buffer, int from, int to, List<(int Start, int End)> parts)
     {
-        if (reader.Read(start + from, buffer.AsSpan(from, to - from)).IsErr)
+        if (memory.Read(start + from, buffer.AsSpan(from, to - from)).IsErr)
         {
-            SplitPart(reader, start, buffer, from, to, parts);
+            SplitPart(memory, start, buffer, from, to, parts);
             return;
         }
 
@@ -238,9 +238,9 @@ public static class MemoryScan
 
     // Splits a part that failed to read at the page border nearest its middle, because memory is readable per page. A
     // part inside one page is left out.
-    private static void SplitPart(IMemoryReader reader, Address start, byte[] buffer, int from, int to, List<(int Start, int End)> parts)
+    private static void SplitPart(IMemory memory, Address start, byte[] buffer, int from, int to, List<(int Start, int End)> parts)
     {
-        int pageSize = reader.Layout.PageSize;
+        int pageSize = memory.Layout.PageSize;
 
         // Page borders sit at the offsets where offset + misalign is a multiple of the page size.
         long misalign = (long)(start.Value % (ulong)pageSize);
@@ -256,7 +256,7 @@ public static class MemoryScan
             return;
         }
 
-        ReadOrSplit(reader, start, buffer, from, (int)border, parts);
-        ReadOrSplit(reader, start, buffer, (int)border, to, parts);
+        ReadOrSplit(memory, start, buffer, from, (int)border, parts);
+        ReadOrSplit(memory, start, buffer, (int)border, to, parts);
     }
 }

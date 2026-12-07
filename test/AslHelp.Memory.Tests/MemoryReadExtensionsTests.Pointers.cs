@@ -1,8 +1,9 @@
+using AslHelp.Memory.Errors;
 using NUnit.Framework;
 
 namespace AslHelp.Memory.Tests;
 
-public partial class MemoryReaderExtensionsTests
+public partial class MemoryReadExtensionsTests
 {
     private static readonly MemoryLayout _bigEndian32 = new MemoryLayout<uint>(ByteOrder.BigEndian);
 
@@ -31,6 +32,46 @@ public partial class MemoryReaderExtensionsTests
         BufferMemory memory = new(new Address(Base), [0x08, 0x07, 0x06, 0x05, 0x04, 0x03, 0x02, 0x81], MemoryLayouts.X64);
 
         Assert.That(memory.ReadPointer(new Address(Base)).Unwrap(), Is.EqualTo(new Address(0x8102030405060708)));
+    }
+
+    // ReadPointer with an index steps 4 bytes per pointer on a 4-byte layout.
+    [Test]
+    public void ReadPointer_IndexOnFourBytes_ReadsThatPointer()
+    {
+        BufferMemory memory = new(new Address(Base), [0x11, 0x11, 0x11, 0x11, 0x00, 0x00, 0x20, 0x30], _bigEndian32);
+
+        Assert.That(memory.ReadPointer(new Address(Base), 1).Unwrap(), Is.EqualTo(new Address(0x2030)));
+    }
+
+    // ReadPointer with an index steps 8 bytes per pointer on an 8-byte layout.
+    [Test]
+    public void ReadPointer_IndexOnEightBytes_ReadsThatPointer()
+    {
+        BufferMemory memory = new(new Address(Base),
+        [
+            0x11, 0x11, 0x11, 0x11, 0x11, 0x11, 0x11, 0x11,
+            0x08, 0x07, 0x06, 0x05, 0x04, 0x03, 0x02, 0x01,
+        ], MemoryLayouts.X64);
+
+        Assert.That(memory.ReadPointer(new Address(Base), 1).Unwrap(), Is.EqualTo(new Address(0x0102030405060708)));
+    }
+
+    // ReadPointer with an index of -1 reads the pointer before the address.
+    [Test]
+    public void ReadPointer_NegativeIndex_ReadsThePointerBefore()
+    {
+        BufferMemory memory = new(new Address(Base), [0x00, 0x00, 0x20, 0x30, 0x11, 0x11, 0x11, 0x11], _bigEndian32);
+
+        Assert.That(memory.ReadPointer(new Address(Base + 4), -1).Unwrap(), Is.EqualTo(new Address(0x2030)));
+    }
+
+    // ReadPointer with an index past the end returns the error of the raw read at that pointer.
+    [Test]
+    public void ReadPointer_IndexPastTheEnd_ReturnsTheReadError()
+    {
+        BufferMemory memory = new(new Address(Base), [0x00, 0x00, 0x00, 0x00], MemoryLayouts.X86);
+
+        Assert.That(memory.ReadPointer(new Address(Base), 1).Error, Is.EqualTo(new UnreadableError(new Address(Base + 4), 4)));
     }
 
     // Deref reads a pointer at each step and adds the next offset to it.

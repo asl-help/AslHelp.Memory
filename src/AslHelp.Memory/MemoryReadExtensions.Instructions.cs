@@ -2,12 +2,12 @@ using System;
 
 namespace AslHelp.Memory;
 
-public static partial class MemoryReaderExtensions
+public static partial class MemoryReadExtensions
 {
     // The number of bytes of a 32-bit operand, which ends most instructions that reference an address.
     private const int OperandSize = sizeof(int);
 
-    extension(IMemoryReader reader)
+    extension(IMemory memory)
     {
         /// <summary>
         ///     Reads the address that the operand of an instruction at <paramref name="operand"/> references.
@@ -24,13 +24,13 @@ public static partial class MemoryReaderExtensions
         ///     The referenced address, or the error of the read.
         /// </returns>
         /// <exception cref="ArgumentNullException">
-        ///     The reader is <see langword="null"/>.
+        ///     The memory is <see langword="null"/>.
         /// </exception>
         public Result<Address> ReadRelativeAddress(Address operand, int instructionRest = OperandSize)
         {
-            ArgumentNullException.ThrowIfNull(reader);
+            ArgumentNullException.ThrowIfNull(memory);
 
-            return reader.Layout.ReadCodeReference(reader, operand, instructionRest);
+            return memory.Layout.ReadCodeReference(memory, operand, instructionRest);
         }
 
         /// <summary>
@@ -47,18 +47,18 @@ public static partial class MemoryReaderExtensions
         ///     The address the instruction leads to, or the error of the read.
         /// </returns>
         /// <exception cref="ArgumentNullException">
-        ///     The reader is <see langword="null"/>.
+        ///     The memory is <see langword="null"/>.
         /// </exception>
         public Result<Address> ReadDisplacementAddress(Address operand, int instructionRest = OperandSize)
         {
-            ArgumentNullException.ThrowIfNull(reader);
+            ArgumentNullException.ThrowIfNull(memory);
 
-            if (!reader.Read<int>(operand).TryUnwrap(out int displacement, out var error))
+            if (!memory.Read<int>(operand).TryUnwrap(out int displacement, out var error))
             {
                 return error;
             }
 
-            return reader.Layout.Truncate(operand + ((long)instructionRest + displacement));
+            return memory.Layout.Truncate(operand + ((long)instructionRest + displacement));
         }
     }
 }

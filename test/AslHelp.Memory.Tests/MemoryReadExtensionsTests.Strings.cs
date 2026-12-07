@@ -3,7 +3,7 @@ using System;
 
 namespace AslHelp.Memory.Tests;
 
-public partial class MemoryReaderExtensionsTests
+public partial class MemoryReadExtensionsTests
 {
     // The page border the test strings end at.
     private const ulong PageEnd = Base + 0x1000;
@@ -254,7 +254,7 @@ public partial class MemoryReaderExtensionsTests
     [Test]
     public void ReadString_UnreadableAddress_ReadsTwice()
     {
-        CountingReader memory = new(AtPageEnd([(byte)'x', 0], MemoryLayouts.X86));
+        CountingMemory memory = new(AtPageEnd([(byte)'x', 0], MemoryLayouts.X86));
 
         var read = memory.ReadString(Address.Zero, StringType.Utf8);
 
@@ -330,8 +330,8 @@ public partial class MemoryReaderExtensionsTests
         return new(new Address(PageEnd - (ulong)bytes.Length), bytes, layout);
     }
 
-    private sealed class CountingReader(
-        IMemoryReader inner) : IMemoryReader
+    private sealed class CountingMemory(
+        IMemory inner) : IMemory
     {
         public MemoryLayout Layout => inner.Layout;
 

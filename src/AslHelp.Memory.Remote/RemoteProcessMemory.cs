@@ -28,7 +28,7 @@ namespace AslHelp.Memory.Remote;
 ///     a process that refuses them can still be read.
 /// </remarks>
 [SupportedOSPlatform("windows")]
-public sealed class RemoteProcessMemory : IMemoryReader, IMemoryWriter, IMemoryRegionProvider, IMemoryModuleProvider, IDisposable
+public sealed class RemoteProcessMemory : IMemory, IMemoryWriter, IMemoryRegions, IMemoryModules, IDisposable
 {
     private const PROCESS_ACCESS_RIGHTS ReadAccess = PROCESS_ACCESS_RIGHTS.PROCESS_QUERY_INFORMATION | PROCESS_ACCESS_RIGHTS.PROCESS_VM_READ;
     private const PROCESS_ACCESS_RIGHTS WriteAccess =

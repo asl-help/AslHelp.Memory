@@ -3,13 +3,13 @@ using NUnit.Framework;
 namespace AslHelp.Memory.Tests;
 
 [TestFixture]
-public class MemoryModuleProviderExtensionsTests
+public class MemoryModulesExtensionsTests
 {
     // GetModule matches the name in any case.
     [Test]
     public void GetModule_DifferentCase_FindsTheModule()
     {
-        ProviderMemory memory = new(new(Address.Zero, [], MemoryLayouts.X64));
+        ListingMemory memory = new(new(Address.Zero, [], MemoryLayouts.X64));
         MemoryModule game = new("Game.exe", @"C:\Game\Game.exe", new(new Address(0x400000), 0x1000));
         memory.Modules.Add(new("kernel32.dll", null, new(new Address(0x7FF00000), 0x1000)));
         memory.Modules.Add(game);
@@ -21,7 +21,7 @@ public class MemoryModuleProviderExtensionsTests
     [Test]
     public void GetModule_Missing_ReturnsAnError()
     {
-        ProviderMemory memory = new(new(Address.Zero, [], MemoryLayouts.X64));
+        ListingMemory memory = new(new(Address.Zero, [], MemoryLayouts.X64));
         memory.Modules.Add(new("Game.exe", null, new(new Address(0x400000), 0x1000)));
 
         Assert.That(memory.GetModule("other.dll").IsErr, Is.True);

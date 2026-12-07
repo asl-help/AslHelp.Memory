@@ -138,7 +138,7 @@ public class GlobalPointerTests
 }
 
 file sealed class CountingMemory(
-    BufferMemory inner) : IMemoryReader
+    BufferMemory inner) : IMemory
 {
     public BufferMemory Inner => inner;
 

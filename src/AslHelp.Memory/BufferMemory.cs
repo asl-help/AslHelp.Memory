@@ -19,7 +19,7 @@ namespace AslHelp.Memory;
 public sealed class BufferMemory(
     Address baseAddress,
     byte[] bytes,
-    MemoryLayout layout) : IMemoryReader, IMemoryWriter
+    MemoryLayout layout) : IMemory, IMemoryWriter
 {
     private readonly byte[] _bytes = bytes ?? throw new ArgumentNullException(nameof(bytes));
 

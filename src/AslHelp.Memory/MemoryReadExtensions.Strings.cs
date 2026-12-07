@@ -4,7 +4,7 @@ using System.Text;
 
 namespace AslHelp.Memory;
 
-public static partial class MemoryReaderExtensions
+public static partial class MemoryReadExtensions
 {
     /// <summary>
     ///     Represents the number of units <c>ReadString</c> reads before the terminator when no maximum is given.
@@ -20,7 +20,7 @@ public static partial class MemoryReaderExtensions
     // Sized so the chars of StackBytes UTF-8 bytes stay on the stack.
     private const int StackChars = StackBytes;
 
-    extension(IMemoryReader reader)
+    extension(IMemory memory)
     {
         /// <summary>
         ///     Reads a string at <paramref name="address"/> up to its terminator.
@@ -41,7 +41,7 @@ public static partial class MemoryReaderExtensions
         ///     The string, or the error of the read.
         /// </returns>
         /// <exception cref="ArgumentNullException">
-        ///     The reader is <see langword="null"/>.
+        ///     The memory is <see langword="null"/>.
         /// </exception>
         /// <exception cref="ArgumentOutOfRangeException">
         ///     <paramref name="maxLength"/> is negative or above <see cref="int.MaxValue"/> / 2 - 1, or
@@ -49,7 +49,7 @@ public static partial class MemoryReaderExtensions
         /// </exception>
         public Result<string> ReadString(Address address, StringType type, int maxLength = DefaultMaxLength)
         {
-            ArgumentNullException.ThrowIfNull(reader);
+            ArgumentNullException.ThrowIfNull(memory);
             ArgumentOutOfRangeException.ThrowIfNegative(maxLength);
             ArgumentOutOfRangeException.ThrowIfGreaterThan(maxLength, MaxUnits - 1);
 
@@ -60,7 +60,7 @@ public static partial class MemoryReaderExtensions
             }
 
             int unit = UnitSize(type);
-            var layout = reader.Layout;
+            var layout = memory.Layout;
             int pageSize = layout.PageSize;
 
             // Reserves room for the terminator after the longest accepted string.
@@ -78,10 +78,10 @@ public static partial class MemoryReaderExtensions
                 int toPageEnd = pageSize - (int)(start.Value % (ulong)pageSize);
                 int size = unitByUnit ? unit - (filled % unit) : Math.Min(toPageEnd, end - filled);
 
-                var read = reader.Read(start, bytes.Slice(filled, size));
+                var read = memory.Read(start, bytes.Slice(filled, size));
                 if (read.IsErr)
                 {
-                    // Goes on unit by unit after the first failed read, because a reader whose memory ends inside a page
+                    // Goes on unit by unit after the first failed read, because a memory that ends inside a page
                     // still has the units before that end. Each of those reads ends at a unit border, because the read up
                     // to a page border can stop inside a UTF-16 char. An unreadable address costs two reads.
                     if (!unitByUnit && size > unit)
@@ -128,7 +128,7 @@ public static partial class MemoryReaderExtensions
         ///     The string, or the error of the read.
         /// </returns>
         /// <exception cref="ArgumentNullException">
-        ///     The reader is <see langword="null"/>.
+        ///     The memory is <see langword="null"/>.
         /// </exception>
         /// <exception cref="ArgumentOutOfRangeException">
         ///     <paramref name="length"/> is negative or above <see cref="int.MaxValue"/> / 2, or <paramref name="type"/>
@@ -136,9 +136,9 @@ public static partial class MemoryReaderExtensions
         /// </exception>
         public Result<string> ReadFixedString(Address address, StringType type, int length)
         {
-            ArgumentNullException.ThrowIfNull(reader);
+            ArgumentNullException.ThrowIfNull(memory);
 
-            return ReadFixedStringReusing(reader, address, type, length, null);
+            return ReadFixedStringReusing(memory, address, type, length, null);
         }
     }
 
@@ -147,7 +147,7 @@ public static partial class MemoryReaderExtensions
     ///     instead of a new string when the text is the same.
     /// </summary>
     internal static Result<string> ReadFixedStringReusing(
-        IMemoryReader reader,
+        IMemory memory,
         Address address,
         StringType type,
         int length,
@@ -157,21 +157,21 @@ public static partial class MemoryReaderExtensions
 
         if (type == StringType.Auto)
         {
-            return ReadAuto(reader, address, length, previous);
+            return ReadAuto(memory, address, length, previous);
         }
 
         int unit = UnitSize(type);
         using var scratch = new Scratch<byte>(stackalloc byte[StackBytes], length * unit);
         var bytes = scratch.Buffer;
 
-        var read = reader.Read(address, bytes);
+        var read = memory.Read(address, bytes);
         if (read.IsErr)
         {
             return read.Error;
         }
 
         int units = IndexOfTerminator(bytes, unit);
-        return Decode(bytes, units == -1 ? length : units, type, reader.Layout, previous);
+        return Decode(bytes, units == -1 ? length : units, type, memory.Layout, previous);
     }
 
     /// <summary>
@@ -199,7 +199,7 @@ public static partial class MemoryReaderExtensions
     }
 
     private static Result<string> ReadAuto(
-        IMemoryReader reader,
+        IMemory memory,
         Address address,
         int length,
         string? previous)
@@ -211,14 +211,14 @@ public static partial class MemoryReaderExtensions
         var bytes = scratch.Buffer;
 
         int sniffed = length >= sizeof(char) ? Math.Max(length, Sniffed) : length;
-        var read = reader.Read(address, bytes[..sniffed]);
+        var read = memory.Read(address, bytes[..sniffed]);
 
         // Reads only the length as UTF-8 when the four bytes run past readable memory, because a short string can end
         // there.
         if (read.IsErr && sniffed > length)
         {
             sniffed = length;
-            read = reader.Read(address, bytes[..sniffed]);
+            read = memory.Read(address, bytes[..sniffed]);
         }
 
         if (read.IsErr)
@@ -226,14 +226,14 @@ public static partial class MemoryReaderExtensions
             return read.Error;
         }
 
-        var type = LooksLikeUtf16(bytes[..sniffed], reader.Layout) ? StringType.Utf16 : StringType.Utf8;
+        var type = LooksLikeUtf16(bytes[..sniffed], memory.Layout) ? StringType.Utf16 : StringType.Utf8;
         int size = length * UnitSize(type);
 
         // Reads the rest of a UTF-16 string only after the guess, because a UTF-8 string can end at the end of readable
         // memory.
         if (size > sniffed)
         {
-            read = reader.Read(address + sniffed, bytes[sniffed..size]);
+            read = memory.Read(address + sniffed, bytes[sniffed..size]);
             if (read.IsErr)
             {
                 return read.Error;
@@ -242,7 +242,7 @@ public static partial class MemoryReaderExtensions
 
         bytes = bytes[..size];
         int units = IndexOfTerminator(bytes, UnitSize(type));
-        return Decode(bytes, units == -1 ? length : units, type, reader.Layout, previous);
+        return Decode(bytes, units == -1 ? length : units, type, memory.Layout, previous);
     }
 
     // Takes UTF-16 when the first two chars have a 0 high byte and a non-zero low byte, because Latin text in UTF-16

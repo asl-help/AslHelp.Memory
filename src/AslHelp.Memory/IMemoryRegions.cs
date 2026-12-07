@@ -5,7 +5,7 @@ namespace AslHelp.Memory;
 /// <summary>
 ///     Defines a listing of the committed regions of a target's memory.
 /// </summary>
-public interface IMemoryRegionProvider
+public interface IMemoryRegions
 {
     /// <summary>
     ///     Gets the committed regions that overlap a range.

@@ -38,16 +38,16 @@ internal sealed class LocatorRoute
     /// <summary>
     ///     Runs the steps from the base of <paramref name="module"/>.
     /// </summary>
-    /// <param name="reader">The memory to read from.</param>
+    /// <param name="memory">The memory to read from.</param>
     /// <param name="module">The module the route starts at.</param>
     /// <returns>
     ///     The address the route reached, or the error of the step that failed.
     /// </returns>
-    public Result<Address> Locate(IMemoryReader reader, MemoryModule module)
+    public Result<Address> Locate(IMemory memory, MemoryModule module)
     {
         if (_search is null)
         {
-            return Follow(reader, module, module.Range.Start, out int failedStep).TryUnwrap(out var address, out var error)
+            return Follow(memory, module, module.Range.Start, out int failedStep).TryUnwrap(out var address, out var error)
                 ? address
                 : LocatorError.StepFailed(failedStep, error);
         }
@@ -56,10 +56,10 @@ internal sealed class LocatorRoute
         ResultError? failure = null;
         int failureStep = 0;
 
-        foreach (var match in _search.FindMatches(reader, module))
+        foreach (var match in _search.FindMatches(memory, module))
         {
             // Keep the reason without its step, because a search can fail on many matches and only the last is shown.
-            if (!Follow(reader, module, match + _search.Offset, out int failedStep).TryUnwrap(out var address, out var error))
+            if (!Follow(memory, module, match + _search.Offset, out int failedStep).TryUnwrap(out var address, out var error))
             {
                 failure = error;
                 failureStep = failedStep;
@@ -87,7 +87,7 @@ internal sealed class LocatorRoute
     }
 
     // Returns the reason of a failed step as it is, with the number of that step in failedStep.
-    private Result<Address> Follow(IMemoryReader reader, MemoryModule module, Address address, out int failedStep)
+    private Result<Address> Follow(IMemory memory, MemoryModule module, Address address, out int failedStep)
     {
         int firstNumber = _search is null ? 1 : 2;
         failedStep = 0;
@@ -95,7 +95,7 @@ internal sealed class LocatorRoute
         for (int i = 0; i < _steps.Length; i++)
         {
             var step = _steps[i];
-            if (!step.Resolve(reader, module, address).TryUnwrap(out var resolved, out var error))
+            if (!step.Resolve(memory, module, address).TryUnwrap(out var resolved, out var error))
             {
                 failedStep = firstNumber + i;
                 return error;

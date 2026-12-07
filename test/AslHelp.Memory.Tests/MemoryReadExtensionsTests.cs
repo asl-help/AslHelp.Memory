@@ -5,7 +5,7 @@ using System;
 namespace AslHelp.Memory.Tests;
 
 [TestFixture]
-public partial class MemoryReaderExtensionsTests
+public partial class MemoryReadExtensionsTests
 {
     private const ulong Base = 0x1000;
 
@@ -125,6 +125,88 @@ public partial class MemoryReaderExtensionsTests
             Assert.That(pair.Second, Is.EqualTo(0x0403));
         }
     }
+
+    // A bulk read applies the byte order to every element of the span.
+    [Test]
+    public void Read_SpanOfIntsBigEndian_FillsEveryElement()
+    {
+        BufferMemory memory = new(new Address(Base), [0x00, 0x00, 0x00, 0x01, 0x12, 0x34, 0x56, 0x78], _bigEndian32);
+        Span<int> values = stackalloc int[2];
+
+        var read = memory.Read(new Address(Base), values);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(read.IsOk, Is.True);
+            Assert.That(values[0], Is.EqualTo(1));
+            Assert.That(values[1], Is.EqualTo(0x12345678));
+        }
+    }
+
+    // A bulk read that fails returns the error of the raw read.
+    [Test]
+    public void Read_SpanPastTheEnd_ReturnsTheReadError()
+    {
+        BufferMemory memory = new(new Address(Base), [1, 2, 3, 4], MemoryLayouts.X86);
+        Span<int> values = stackalloc int[2];
+
+        Assert.That(memory.Read(new Address(Base), values).Error, Is.EqualTo(new UnreadableError(new Address(Base), 8)));
+    }
+
+    // A bulk read into an empty span succeeds without reading, so it doesn't depend on the address.
+    [Test]
+    public void Read_EmptySpanOutsideTheMemory_ReturnsOk()
+    {
+        BufferMemory memory = new(new Address(Base), [1, 2, 3, 4], MemoryLayouts.X86);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(memory.Read(new Address(Base - 0x100), Span<int>.Empty).IsOk, Is.True);
+            Assert.That(memory.Read(new Address(Base - 0x100), Span<nuint>.Empty).IsOk, Is.True);
+        }
+    }
+
+    // A bulk read of host-sized types reads each element as a pointer of the layout's size.
+    [Test]
+    public void Read_SpanOfHostSizedTypes_ReadsPointers()
+    {
+        BufferMemory memory = new(new Address(Base), [0x78, 0x56, 0x34, 0x12, 0xF0, 0xDE, 0xBC, 0x1A], MemoryLayouts.X86);
+        Span<nint> signed = stackalloc nint[2];
+        Span<nuint> unsigned = stackalloc nuint[2];
+
+        var signedRead = memory.Read(new Address(Base), signed);
+        var unsignedRead = memory.Read(new Address(Base), unsigned);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(signedRead.IsOk, Is.True);
+            Assert.That(unsignedRead.IsOk, Is.True);
+            Assert.That(signed.ToArray(), Is.EqualTo(new nint[] { 0x12345678, 0x1ABCDEF0 }));
+            Assert.That(unsigned.ToArray(), Is.EqualTo(new nuint[] { 0x12345678, 0x1ABCDEF0 }));
+        }
+    }
+
+#if NET
+    // A bulk read that works fills the caller's span, so it doesn't allocate.
+    [Test]
+    public void Read_SpanOnTheStack_DoesNotAllocate()
+    {
+        BufferMemory memory = new(new Address(Base), [0x00, 0x00, 0x00, 0x01, 0x12, 0x34, 0x56, 0x78], _bigEndian32);
+        Span<int> values = stackalloc int[2];
+        _ = memory.Read(new Address(Base), values);
+
+        long before = GC.GetAllocatedBytesForCurrentThread();
+        var read = memory.Read(new Address(Base), values);
+        long allocated = GC.GetAllocatedBytesForCurrentThread() - before;
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(read.IsOk, Is.True);
+            Assert.That(values[1], Is.EqualTo(0x12345678));
+            Assert.That(allocated, Is.Zero);
+        }
+    }
+#endif
 
     // ReadArray applies the byte order to every element.
     [Test]

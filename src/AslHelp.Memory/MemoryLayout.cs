@@ -62,23 +62,23 @@ public abstract class MemoryLayout
     /// <remarks>
     ///     This reads the operand as an absolute pointer. A layout whose instructions address memory in another way,
     ///     like the RIP-relative operands of <see cref="MemoryLayouts.X64"/>, overrides it. A custom x64 layout
-    ///     returns <c>reader.ReadDisplacementAddress(operand, instructionRest)</c> to keep the rule of
+    ///     returns <c>memory.ReadDisplacementAddress(operand, instructionRest)</c> to keep the rule of
     ///     <see cref="MemoryLayouts.X64"/>.
     /// </remarks>
-    /// <param name="reader">The memory the instruction is in.</param>
+    /// <param name="memory">The memory the instruction is in.</param>
     /// <param name="operand">The address of the operand, such as a scan match plus the bytes before the operand.</param>
     /// <param name="instructionRest">The number of bytes from the operand to the end of the instruction.</param>
     /// <returns>
     ///     The referenced address, or the error of the read.
     /// </returns>
     /// <exception cref="ArgumentNullException">
-    ///     <paramref name="reader"/> is <see langword="null"/>.
+    ///     <paramref name="memory"/> is <see langword="null"/>.
     /// </exception>
-    public virtual Result<Address> ReadCodeReference(IMemoryReader reader, Address operand, int instructionRest)
+    public virtual Result<Address> ReadCodeReference(IMemory memory, Address operand, int instructionRest)
     {
-        ArgumentNullException.ThrowIfNull(reader);
+        ArgumentNullException.ThrowIfNull(memory);
 
-        return reader.ReadPointer(operand);
+        return memory.ReadPointer(operand);
     }
 
     /// <summary>

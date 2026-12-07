@@ -8,7 +8,7 @@ internal sealed record OffsetStep(
     int Offset) : AddressStep(Offset)
 {
     /// <inheritdoc/>
-    public override Result<Address> Resolve(IMemoryReader reader, MemoryModule module, Address from)
+    public override Result<Address> Resolve(IMemory memory, MemoryModule module, Address from)
     {
         return from;
     }

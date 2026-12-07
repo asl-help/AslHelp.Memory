@@ -21,7 +21,7 @@ public sealed class ArrayWatcher<T> : Watcher<T[]>
     private readonly Address _address;
     private readonly int _count;
     private readonly long[] _offsets;
-    private readonly IMemoryReader _reader;
+    private readonly IMemory _memory;
 
     // The array handed out by the latest read, which a later read with the same elements returns again.
     private T[]? _latest;
@@ -33,29 +33,29 @@ public sealed class ArrayWatcher<T> : Watcher<T[]>
     ///     Initializes a new instance of the <see cref="ArrayWatcher{T}"/> class.
     /// </summary>
     /// <param name="ticks">The tick counter that limits the watcher to one read per tick.</param>
-    /// <param name="reader">The memory to read from.</param>
+    /// <param name="memory">The memory to read from.</param>
     /// <param name="count">The number of elements to read.</param>
     /// <param name="address">The address the path starts at.</param>
     /// <param name="offsets">The offset to add after each pointer read.</param>
     /// <exception cref="ArgumentNullException">
-    ///     <paramref name="ticks"/>, <paramref name="reader"/> or <paramref name="offsets"/> is <see langword="null"/>.
+    ///     <paramref name="ticks"/>, <paramref name="memory"/> or <paramref name="offsets"/> is <see langword="null"/>.
     /// </exception>
     /// <exception cref="ArgumentOutOfRangeException">
     ///     <paramref name="count"/> is negative.
     /// </exception>
     public ArrayWatcher(
         ITickCounter ticks,
-        IMemoryReader reader,
+        IMemory memory,
         int count,
         Address address,
         params long[] offsets)
         : base(ticks, ContentsComparer<T>.Instance)
     {
-        ArgumentNullException.ThrowIfNull(reader);
+        ArgumentNullException.ThrowIfNull(memory);
         ArgumentOutOfRangeException.ThrowIfNegative(count);
         ArgumentNullException.ThrowIfNull(offsets);
 
-        _reader = reader;
+        _memory = memory;
         _count = count;
         _address = address;
         _offsets = offsets;
@@ -76,14 +76,14 @@ public sealed class ArrayWatcher<T> : Watcher<T[]>
     /// <inheritdoc/>
     protected override Result<T[]> Read()
     {
-        if (!_reader.Deref(_address, _offsets).TryUnwrap(out var address, out var error))
+        if (!_memory.Deref(_address, _offsets).TryUnwrap(out var address, out var error))
         {
             return error;
         }
 
         var spare = _spare ??= new T[_count];
 
-        var read = MemoryReaderExtensions.ReadArrayInto(_reader, address, spare.AsSpan());
+        var read = _memory.Read(address, spare.AsSpan());
         if (read.IsErr)
         {
             return read.Error;
