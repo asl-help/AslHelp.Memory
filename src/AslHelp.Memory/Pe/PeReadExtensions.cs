@@ -17,7 +17,7 @@ namespace AslHelp.Memory.Pe;
 ///     Every read stays inside the module's range. Each header is read as its PE structure in the host's byte order,
 ///     which matches the little-endian PE format on x86, x64 and ARM hosts.
 /// </remarks>
-public static class PeReaderExtensions
+public static class PeReadExtensions
 {
     private const int MaxAscii = 0x7F;
 

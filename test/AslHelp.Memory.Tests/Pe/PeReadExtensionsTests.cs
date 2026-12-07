@@ -7,7 +7,7 @@ using System.Buffers.Binary;
 namespace AslHelp.Memory.Tests.Pe;
 
 [TestFixture]
-public class PeReaderExtensionsTests
+public class PeReadExtensionsTests
 {
     // The DOS header keeps the offset of the NT headers here, e_lfanew.
     private const int LfanewOffset = 0x3C;

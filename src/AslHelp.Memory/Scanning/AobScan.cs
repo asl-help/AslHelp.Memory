@@ -15,7 +15,7 @@ namespace AslHelp.Memory.Scanning;
 ///     aren't deduplicated. A scan without steps returns the start of the area. A step that ignores the position before it
 ///     has to be the first step.
 /// </remarks>
-public static class Scan
+public static class AobScan
 {
     /// <summary>
     ///     Runs <paramref name="steps"/> over <paramref name="buffer"/>.

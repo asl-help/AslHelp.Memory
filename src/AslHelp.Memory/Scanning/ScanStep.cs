@@ -10,8 +10,8 @@ namespace AslHelp.Memory.Scanning;
 ///     Provides the steps of a scan.
 /// </summary>
 /// <remarks>
-///     A step that returns <c>IScanStep&lt;IMemoryBytes&gt;</c> runs in <see cref="Scan.Buffer"/> and in
-///     <see cref="Scan.Memory(IMemory, MemoryRange, IEnumerable{IScanStep{IMemory}})"/>. A step that returns
+///     A step that returns <c>IScanStep&lt;IMemoryBytes&gt;</c> runs in <see cref="AobScan.Buffer"/> and in
+///     <see cref="AobScan.Memory(IMemory, MemoryRange, IEnumerable{IScanStep{IMemory}})"/>. A step that returns
 ///     <c>IScanStep&lt;IMemory&gt;</c> needs a layout, so it only runs in a memory scan. Another instruction form is a
 ///     custom <c>IScanStep&lt;IMemory&gt;</c>.
 /// </remarks>

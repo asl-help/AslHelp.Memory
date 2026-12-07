@@ -17,9 +17,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/2.0.0/),
 - Added `MemoryLayouts.FromArchitecture`, which returns the layout of a processor architecture or a `LayoutNotMappedError`.
 - Added `RemoteProcessMemory.Open(process, layout, logger)`, which opens a process with any layout.
 - Added `PointerPath`, a start address with offsets. `Resolve` follows it as `Deref` does.
-- Added `Scan.Buffer` and `Scan.Memory`, which run a list of steps over a buffer or over a range or module of a memory and return every result lazily.
+- Added `AobScan.Buffer` and `AobScan.Memory`, which run a list of steps over a buffer or over a range or module of a memory and return every result lazily.
 - Added `ScanStep` and `ScanWindow` with the steps `Forward`, `Backward`, `Offset`, `Within(size).Forward`, `Within(size).Backward`, `Export`, `Global`, `Displacement` and `Pointer`. `Forward`, `Backward` and `Export` only run as the first step.
-- Added `IScanStep<TSource>` for a custom step. A step that needs a memory doesn't compile in `Scan.Buffer`.
+- Added `IScanStep<TSource>` for a custom step. A step that needs a memory doesn't compile in `AobScan.Buffer`.
 - Added `ScanArea`, the range or module a step searches.
 - Added `IMemoryScanner` for a memory that searches its own bytes. `BufferMemory` implements it.
 - Added `FindExport(range, name)`, which finds an export of the image that a range starts at.
@@ -34,6 +34,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/2.0.0/),
 - **Breaking:** Renamed `IMemoryRegionProvider` to `IMemoryRegions`.
 - **Breaking:** Renamed `IMemoryModuleProvider` to `IMemoryModules`.
 - **Breaking:** Renamed `MemoryReaderExtensions` to `MemoryReadExtensions`.
+- **Breaking:** Renamed `PeReaderExtensions` to `PeReadExtensions`.
 - **Breaking:** Renamed `MemoryModuleProviderExtensions` to `MemoryModulesExtensions`.
 - **Breaking:** Renamed the `reader` parameter of `MemoryLocator.Locate`, `GlobalPointer` and the memory watchers to `memory`.
 - **Breaking:** Made `MemoryWatcher<T>`, `StringWatcher` and `ArrayWatcher<T>` take a `PointerPath` right after the memory instead of an address and offsets at the end. `new StringWatcher(ticks, memory, type, length, address, 0x10)` -> `new StringWatcher(ticks, memory, new PointerPath(address, 0x10), type, length)`.
@@ -47,7 +48,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/2.0.0/),
 
 ### Removed
 - **Breaking:** Removed `MemoryLayout.ByteOrder`. A layout decodes values itself.
-- **Breaking:** Removed `MemoryScan`. `MemoryScan.ScanRegions(memory, range, pattern)` -> `Scan.Memory(memory, range, [ScanStep.Forward(pattern)])` and `MemoryScan.ScanBuffer(bytes, pattern)` -> `Scan.Buffer(bytes, [ScanStep.Forward(pattern)])`.
+- **Breaking:** Removed `MemoryScan`. `MemoryScan.ScanRegions(memory, range, pattern)` -> `AobScan.Memory(memory, range, [ScanStep.Forward(pattern)])` and `MemoryScan.ScanBuffer(bytes, pattern)` -> `AobScan.Buffer(bytes, [ScanStep.Forward(pattern)])`.
 
 ## [1.0.0-preview.1] - 2026-11-29
 

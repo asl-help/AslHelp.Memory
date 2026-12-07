@@ -96,7 +96,7 @@ public sealed class MemoryLocator
         Address? reached = null;
         ScanOutcome failure = default;
 
-        foreach (var outcome in Scan.Follow(memory, new ScanArea(module), steps))
+        foreach (var outcome in AobScan.Follow(memory, new ScanArea(module), steps))
         {
             // Keeps only the last failure, because a search can fail on many matches.
             if (outcome.Error is not null)
