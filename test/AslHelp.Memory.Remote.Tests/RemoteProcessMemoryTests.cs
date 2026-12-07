@@ -42,6 +42,24 @@ public class RemoteProcessMemoryTests
         Assert.That(_memory.Layout.PointerSize, Is.EqualTo(IntPtr.Size));
     }
 
+    // Open maps the machine of the test host to its catalog entry.
+    [Test]
+    public void Open_CurrentProcess_GetsTheEntryOfTheHostArchitecture()
+    {
+        Assert.That(_memory.Layout, Is.SameAs(MemoryLayouts.FromArchitecture(RuntimeInformation.ProcessArchitecture).Unwrap()));
+    }
+
+    // Open with a layout keeps that instance, even one that doesn't match the process.
+    [Test]
+    public void Open_WithALayout_KeepsTheLayout()
+    {
+        MemoryLayout layout = new MemoryLayout<uint>(ByteOrder.BigEndian);
+
+        using var memory = RemoteProcessMemory.Open(_process, layout).Unwrap();
+
+        Assert.That(memory.Layout, Is.SameAs(layout));
+    }
+
     // Read copies the bytes of a pinned managed array.
     [Test]
     public void Read_PinnedBytes_ReadsTheBytes()

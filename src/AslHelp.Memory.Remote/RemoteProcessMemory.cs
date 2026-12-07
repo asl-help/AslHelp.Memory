@@ -16,6 +16,7 @@ using Windows.Win32.Foundation;
 using Windows.Win32.System.Diagnostics.ToolHelp;
 using Windows.Win32.System.Memory;
 using Windows.Win32.System.ProcessStatus;
+using Windows.Win32.System.SystemInformation;
 using Windows.Win32.System.Threading;
 
 namespace AslHelp.Memory.Remote;
@@ -24,7 +25,7 @@ namespace AslHelp.Memory.Remote;
 ///     Represents the memory of another running Windows process, with its regions and modules.
 /// </summary>
 /// <remarks>
-///     <see cref="Open"/> opens a process for reads. The first write opens a second handle with the rights to write, so
+///     <see cref="Open(Process, Logger)"/> opens a process for reads. The first write opens a second handle with the rights to write, so
 ///     a process that refuses them can still be read.
 /// </remarks>
 [SupportedOSPlatform("windows")]
@@ -57,12 +58,13 @@ public sealed class RemoteProcessMemory : IMemory, IMemoryWriter, IMemoryRegions
     private RemoteProcessMemory(
         SafeFileHandle handle,
         uint processId,
+        bool isWow64,
         MemoryLayout layout,
         Logger logger)
     {
         _handle = handle;
         _processId = processId;
-        _isWow64 = layout == MemoryLayouts.X86 && Environment.Is64BitProcess;
+        _isWow64 = isWow64;
         Layout = layout;
         _logger = logger;
     }
@@ -97,10 +99,15 @@ public sealed class RemoteProcessMemory : IMemory, IMemoryWriter, IMemoryRegions
     /// <summary>
     ///     Opens a process for reads.
     /// </summary>
+    /// <remarks>
+    ///     The layout is the one <see cref="MemoryLayouts.FromArchitecture"/> returns for the machine whose code the
+    ///     process runs. An x64 process under emulation on Arm64 Windows gets <see cref="MemoryLayouts.X64"/>.
+    /// </remarks>
     /// <param name="process">The process to open.</param>
     /// <param name="logger">The logger for failed reads, writes and listings, or <see langword="null"/> to log nothing.</param>
     /// <returns>
-    ///     The memory of the process, or the error if the process couldn't be opened or its bitness couldn't be found.
+    ///     The memory of the process, or the error if the process couldn't be opened, its machine couldn't be found or
+    ///     its machine doesn't have a built-in layout.
     /// </returns>
     /// <exception cref="ArgumentNullException">
     ///     <paramref name="process"/> is <see langword="null"/>.
@@ -114,25 +121,33 @@ public sealed class RemoteProcessMemory : IMemory, IMemoryWriter, IMemoryRegions
     {
         ArgumentNullException.ThrowIfNull(process);
 
-        int id = process.Id;
+        return OpenCore(process, null, logger);
+    }
 
-        var handle = PInvoke.OpenProcess_SafeHandle(ReadAccess, false, (uint)id);
-        if (handle.IsInvalid)
-        {
-            int error = Marshal.GetLastWin32Error();
-            handle.Dispose();
+    /// <summary>
+    ///     Opens a process for reads with a given layout.
+    /// </summary>
+    /// <param name="process">The process to open.</param>
+    /// <param name="layout">The layout of the process, taken as it is.</param>
+    /// <param name="logger">The logger for failed reads, writes and listings, or <see langword="null"/> to log nothing.</param>
+    /// <returns>
+    ///     The memory of the process, or the error if the process couldn't be opened.
+    /// </returns>
+    /// <exception cref="ArgumentNullException">
+    ///     <paramref name="layout"/> or <paramref name="process"/> is <see langword="null"/>.
+    /// </exception>
+    /// <exception cref="InvalidOperationException">
+    ///     <paramref name="process"/> wasn't started, so it doesn't have an ID.
+    /// </exception>
+    public static Result<RemoteProcessMemory> Open(
+        Process process,
+        MemoryLayout layout,
+        Logger? logger = null)
+    {
+        ArgumentNullException.ThrowIfNull(process);
+        ArgumentNullException.ThrowIfNull(layout);
 
-            return RemoteMemoryError.ProcessNotOpened(id, error);
-        }
-
-        if (!TryGetLayout(handle, out var layout, out int win32Error))
-        {
-            handle.Dispose();
-
-            return RemoteMemoryError.Wow64NotFound(id, win32Error);
-        }
-
-        return new RemoteProcessMemory(handle, (uint)id, layout, logger ?? new Logger());
+        return OpenCore(process, layout, logger);
     }
 
     /// <inheritdoc/>
@@ -289,25 +304,47 @@ public sealed class RemoteProcessMemory : IMemory, IMemoryWriter, IMemoryRegions
         Interlocked.Exchange(ref _writeHandle, null)?.Dispose();
     }
 
-    private static bool TryGetLayout(SafeFileHandle handle, out MemoryLayout layout, out int win32Error)
+    private static Result<RemoteProcessMemory> OpenCore(Process process, MemoryLayout? layout, Logger? logger)
     {
-        win32Error = 0;
+        int id = process.Id;
 
-        if (!Environment.Is64BitOperatingSystem)
+        var handle = PInvoke.OpenProcess_SafeHandle(ReadAccess, false, (uint)id);
+        if (handle.IsInvalid)
         {
-            layout = MemoryLayouts.X86;
-            return true;
+            int error = Marshal.GetLastWin32Error();
+            handle.Dispose();
+
+            return RemoteMemoryError.ProcessNotOpened(id, error);
         }
 
-        if (!PInvoke.IsWow64Process(handle, out var isWow64))
+        // Finds the machine for a given layout too, because the module filter depends on it. A failed query leaves the
+        // machine unknown, so a given layout still opens the process and the filter lists every module.
+        bool machineFound = ProcessMachine.TryRead(handle, out var machine, out int win32Error);
+
+        if (layout is null)
         {
-            win32Error = Marshal.GetLastWin32Error();
-            layout = MemoryLayouts.X86;
-            return false;
+            var found = machineFound ? FindLayout(id, machine) : RemoteMemoryError.MachineNotFound(id, win32Error);
+            if (!found.TryUnwrap(out layout, out var layoutError))
+            {
+                handle.Dispose();
+
+                return layoutError;
+            }
         }
 
-        layout = isWow64 ? MemoryLayouts.X86 : MemoryLayouts.X64;
-        return true;
+        // Marks a 32-bit process under a 64-bit host, because only a 64-bit host sees the 64-bit modules of WOW64.
+        bool isWow64 = machineFound
+            && Environment.Is64BitProcess
+            && machine is IMAGE_FILE_MACHINE.IMAGE_FILE_MACHINE_I386 or IMAGE_FILE_MACHINE.IMAGE_FILE_MACHINE_ARMNT;
+
+        return new RemoteProcessMemory(handle, (uint)id, isWow64, layout, logger ?? new Logger());
+    }
+
+    private static Result<MemoryLayout> FindLayout(int processId, IMAGE_FILE_MACHINE machine)
+    {
+        return ProcessMachine.ToArchitecture(machine) is { } architecture
+            ? MemoryLayouts.FromArchitecture(architecture)
+            : RemoteMemoryError.MachineNotMapped(processId, machine);
     }
 
     private unsafe Result WriteThrough(SafeFileHandle writeHandle, Address address, void* pointer, ReadOnlySpan<byte> buffer)

@@ -30,6 +30,12 @@
   <data name="LogWriteHandleRefused" xml:space="preserve">
     <value>write handle refused: {0}</value>
   </data>
+  <data name="MachineNotFound" xml:space="preserve">
+    <value>Couldn't find the machine of process {0}: {1}</value>
+  </data>
+  <data name="MachineNotMapped" xml:space="preserve">
+    <value>Process {0} runs on machine 0x{1}, which doesn't have a built-in memory layout. Pass a layout to Open.</value>
+  </data>
   <data name="MainModuleNotListed" xml:space="preserve">
     <value>Windows didn't list the executable of the process. Try again once the process is up.</value>
   </data>
@@ -44,9 +50,6 @@
   </data>
   <data name="RegionsUnavailable" xml:space="preserve">
     <value>Couldn't list the regions at {0}: {1}</value>
-  </data>
-  <data name="Wow64NotFound" xml:space="preserve">
-    <value>Couldn't find whether process {0} runs under WOW64: {1}</value>
   </data>
   <data name="WriteHandleRefused" xml:space="preserve">
     <value>The process refused a handle for writes: {0}</value>

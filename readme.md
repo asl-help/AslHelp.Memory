@@ -36,6 +36,8 @@ using (memory)
 
 `StringType` is `Auto`, `Ascii`, `Utf8` or `Utf16`. `ReadString` reads up to the terminator, with at most the given number of units before it. `ReadFixedString` reads a fixed length and cuts the string at its terminator. `ReadArray` reads several values into a new array. `Read` with a span fills that span instead. `ReadPointer` reads 1 pointer in the target's pointer size. `ReadPointer(address, index)` reads the pointer at that index of a run of pointers.
 
+`Open` picks the layout from the machine of the process: `MemoryLayouts.X86`, `X64`, `Arm` or `Arm64`. `Open(process, layout)` takes any other layout, such as `new MemoryLayout<uint>(ByteOrder.BigEndian)`.
+
 The reads are extension members of `IMemory`, which `dynamic` can't call. A script reaches them through the plugin layer that wraps this library.
 
 `GetModule` finds a module by name. A `MemoryModule` has the name, the path and the address range of the module.
