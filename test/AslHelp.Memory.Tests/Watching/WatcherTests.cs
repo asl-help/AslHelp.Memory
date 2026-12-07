@@ -15,7 +15,7 @@ public partial class WatcherTests
         CountingMemory memory = new(Memory(5));
         ManualTicks ticks = new();
 
-        MemoryWatcher<int> watcher = new(ticks, memory, Address.Zero);
+        MemoryWatcher<int> watcher = new(ticks, memory, new PointerPath(Address.Zero));
 
         using (Assert.EnterMultipleScope())
         {
@@ -33,7 +33,7 @@ public partial class WatcherTests
         BufferMemory memory = new(Address.Zero, [0x78, 0x56, 0x34, 0x12, 0xFF, 0xFF, 0xFF, 0xFF], MemoryLayouts.X86);
         ManualTicks ticks = new();
 
-        MemoryWatcher<nint> watcher = new(ticks, memory, Address.Zero);
+        MemoryWatcher<nint> watcher = new(ticks, memory, new PointerPath(Address.Zero));
 
         Assert.That(watcher.Current, Is.EqualTo((nint)0x12345678));
     }
@@ -44,7 +44,7 @@ public partial class WatcherTests
     {
         CountingMemory memory = new(Memory(0));
         ManualTicks ticks = new();
-        _ = new MemoryWatcher<int>(ticks, memory, Address.Zero);
+        _ = new MemoryWatcher<int>(ticks, memory, new PointerPath(Address.Zero));
 
         for (int i = 0; i < 10; i++)
         {
@@ -61,7 +61,7 @@ public partial class WatcherTests
         var memory = Memory(5);
         ManualTicks ticks = new();
 
-        MemoryWatcher<int> watcher = new(ticks, memory, Address.Zero);
+        MemoryWatcher<int> watcher = new(ticks, memory, new PointerPath(Address.Zero));
         _ = watcher.Current;
 
         ticks.Value++;
@@ -97,7 +97,7 @@ public partial class WatcherTests
         SwitchableMemory memory = new(inner);
         ManualTicks ticks = new();
 
-        MemoryWatcher<int> watcher = new(ticks, memory, Address.Zero);
+        MemoryWatcher<int> watcher = new(ticks, memory, new PointerPath(Address.Zero));
         _ = watcher.Current;
 
         ticks.Value++;
@@ -129,7 +129,7 @@ public partial class WatcherTests
         SwitchableMemory memory = new(inner);
         ManualTicks ticks = new();
 
-        MemoryWatcher<int> watcher = new(ticks, memory, Address.Zero) { FailAction = FailAction.KeepOld };
+        MemoryWatcher<int> watcher = new(ticks, memory, new PointerPath(Address.Zero)) { FailAction = FailAction.KeepOld };
         _ = watcher.Current;
 
         ticks.Value++;
@@ -166,7 +166,7 @@ public partial class WatcherTests
         SwitchableMemory memory = new(Memory(5));
         ManualTicks ticks = new();
 
-        MemoryWatcher<int> watcher = new(ticks, memory, Address.Zero) { FailAction = failAction };
+        MemoryWatcher<int> watcher = new(ticks, memory, new PointerPath(Address.Zero)) { FailAction = failAction };
         Assert.That(watcher.Error, Is.Null);
 
         ticks.Value++;
@@ -187,7 +187,7 @@ public partial class WatcherTests
         SwitchableMemory memory = new(Memory(5));
         ManualTicks ticks = new();
 
-        MemoryWatcher<int> watcher = new(ticks, memory, Address.Zero);
+        MemoryWatcher<int> watcher = new(ticks, memory, new PointerPath(Address.Zero));
         _ = watcher.Current;
 
         ticks.Value++;
@@ -205,7 +205,7 @@ public partial class WatcherTests
         SwitchableMemory memory = new(Memory(5)) { Fail = true };
         ManualTicks ticks = new();
 
-        MemoryWatcher<int> watcher = new(ticks, memory, Address.Zero);
+        MemoryWatcher<int> watcher = new(ticks, memory, new PointerPath(Address.Zero));
         _ = watcher.Current;
         var error = watcher.Error;
 
@@ -228,7 +228,7 @@ public partial class WatcherTests
         SwitchableMemory memory = new(Memory(99));
         ManualTicks ticks = new();
 
-        MemoryWatcher<int> watcher = new(ticks, memory, Address.Zero) { FailAction = FailAction.KeepOld };
+        MemoryWatcher<int> watcher = new(ticks, memory, new PointerPath(Address.Zero)) { FailAction = FailAction.KeepOld };
 
         Assert.That(watcher.Current, Is.EqualTo(99));
 
@@ -287,13 +287,13 @@ public partial class WatcherTests
         using (Assert.EnterMultipleScope())
         {
             Assert.That(
-                () => new MemoryWatcher<int>(ticks, null!, Address.Zero),
+                () => new MemoryWatcher<int>(ticks, null!, new PointerPath(Address.Zero)),
                 Throws.ArgumentNullException.With.Property("ParamName").EqualTo("memory"));
             Assert.That(
-                () => new StringWatcher(ticks, null!, StringType.Utf8, 1, Address.Zero),
+                () => new StringWatcher(ticks, null!, new PointerPath(Address.Zero), StringType.Utf8, 1),
                 Throws.ArgumentNullException.With.Property("ParamName").EqualTo("memory"));
             Assert.That(
-                () => new ArrayWatcher<int>(ticks, null!, 1, Address.Zero),
+                () => new ArrayWatcher<int>(ticks, null!, new PointerPath(Address.Zero), 1),
                 Throws.ArgumentNullException.With.Property("ParamName").EqualTo("memory"));
         }
     }
@@ -305,7 +305,7 @@ public partial class WatcherTests
         var memory = Memory(5);
         ManualTicks ticks = new();
 
-        MemoryWatcher<int> watcher = new(ticks, memory, Address.Zero);
+        MemoryWatcher<int> watcher = new(ticks, memory, new PointerPath(Address.Zero));
         _ = watcher.Current;
 
         ticks.Value++;
@@ -328,7 +328,7 @@ public partial class WatcherTests
         var memory = Memory(5);
         ManualTicks ticks = new();
 
-        MemoryWatcher<int> typed = new(ticks, memory, Address.Zero);
+        MemoryWatcher<int> typed = new(ticks, memory, new PointerPath(Address.Zero));
         Watcher watcher = typed;
         Assert.That(watcher.Changed, Is.False);
 
@@ -348,7 +348,7 @@ public partial class WatcherTests
         var memory = Memory(5);
         ManualTicks ticks = new();
 
-        MemoryWatcher<int> watcher = new(ticks, memory, Address.Zero);
+        MemoryWatcher<int> watcher = new(ticks, memory, new PointerPath(Address.Zero));
         _ = watcher.Current;
 
         ticks.Value++;
@@ -373,7 +373,7 @@ public partial class WatcherTests
         var memory = Memory(5);
         ManualTicks ticks = new();
 
-        MemoryWatcher<int> watcher = new(ticks, memory, Address.Zero);
+        MemoryWatcher<int> watcher = new(ticks, memory, new PointerPath(Address.Zero));
         _ = watcher.Current;
 
         ticks.Value++;
@@ -403,7 +403,7 @@ public partial class WatcherTests
         CountingMemory memory = new(Memory(5));
         ManualTicks ticks = new();
 
-        MemoryWatcher<int> watcher = new(ticks, memory, Address.Zero) { Enabled = false };
+        MemoryWatcher<int> watcher = new(ticks, memory, new PointerPath(Address.Zero)) { Enabled = false };
 
         using (Assert.EnterMultipleScope())
         {
@@ -419,7 +419,7 @@ public partial class WatcherTests
         var memory = Memory(5);
         ManualTicks ticks = new();
 
-        MemoryWatcher<int> watcher = new(ticks, memory, Address.Zero);
+        MemoryWatcher<int> watcher = new(ticks, memory, new PointerPath(Address.Zero));
         _ = watcher.Current;
 
         ticks.Value++;
@@ -445,7 +445,7 @@ public partial class WatcherTests
         CountingMemory memory = new(Memory(5));
         ManualTicks ticks = new();
 
-        MemoryWatcher<int> watcher = new(ticks, memory, Address.Zero) { Enabled = false };
+        MemoryWatcher<int> watcher = new(ticks, memory, new PointerPath(Address.Zero)) { Enabled = false };
         _ = watcher.Current;
 
         watcher.Enabled = true;
@@ -463,7 +463,7 @@ public partial class WatcherTests
     {
         ManualTicks ticks = new() { Value = -1 };
 
-        MemoryWatcher<int> watcher = new(ticks, Memory(5), Address.Zero);
+        MemoryWatcher<int> watcher = new(ticks, Memory(5), new PointerPath(Address.Zero));
 
         Assert.That(watcher.Current, Is.EqualTo(5));
     }
@@ -477,7 +477,7 @@ public partial class WatcherTests
         BitConverter.GetBytes(42).CopyTo(bytes, 0x18);
         BufferMemory memory = new(Address.Zero, bytes, MemoryLayouts.X64);
 
-        MemoryWatcher<int> watcher = new(new ManualTicks(), memory, Address.Zero, 0x8);
+        MemoryWatcher<int> watcher = new(new ManualTicks(), memory, new PointerPath(Address.Zero, 0x8));
 
         Assert.That(watcher.Current, Is.EqualTo(42));
     }
@@ -486,7 +486,7 @@ public partial class WatcherTests
     [Test]
     public void ToString_APath_FormatsEachOffset()
     {
-        MemoryWatcher<int> watcher = new(new ManualTicks(), Memory(0), new Address(0x1000), 0x10, -0x8);
+        MemoryWatcher<int> watcher = new(new ManualTicks(), Memory(0), new PointerPath(new Address(0x1000), 0x10, -0x8));
 
         Assert.That(watcher.ToString(), Is.EqualTo("Int32 at 0x1000 0x10 -0x8"));
     }
@@ -499,7 +499,7 @@ public partial class WatcherTests
         BufferMemory memory = new(Address.Zero, bytes, MemoryLayouts.X64);
         ManualTicks ticks = new();
 
-        StringWatcher watcher = new(ticks, memory, StringType.Utf8, bytes.Length, Address.Zero);
+        StringWatcher watcher = new(ticks, memory, new PointerPath(Address.Zero), StringType.Utf8, bytes.Length);
 
         using (Assert.EnterMultipleScope())
         {
@@ -526,7 +526,7 @@ public partial class WatcherTests
         BufferMemory memory = new(Address.Zero, bytes, MemoryLayouts.X64);
         ManualTicks ticks = new();
 
-        StringWatcher watcher = new(ticks, memory, StringType.Auto, 3, Address.Zero);
+        StringWatcher watcher = new(ticks, memory, new PointerPath(Address.Zero), StringType.Auto, 3);
 
         Assert.That(watcher.Current, Is.EqualTo("hi"));
 

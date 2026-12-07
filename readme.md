@@ -31,10 +31,11 @@ using (memory)
     var level = memory.Read<int>(module.Range.Start + 0x1234);
     var name = memory.ReadString(module.Range.Start + 0x2000, StringType.Utf8, 32);
     var player = memory.Deref(module.Range.Start + 0x3000, 0x10, 0x8);
+    var samePlayer = new PointerPath(module.Range.Start + 0x3000, 0x10, 0x8).Resolve(memory);
 }
 ```
 
-`StringType` is `Auto`, `Ascii`, `Utf8` or `Utf16`. `ReadString` reads up to the terminator, with at most the given number of units before it. `ReadFixedString` reads a fixed length and cuts the string at its terminator. `ReadArray` reads several values into a new array. `Read` with a span fills that span instead. `ReadPointer` reads 1 pointer in the target's pointer size. `ReadPointer(address, index)` reads the pointer at that index of a run of pointers.
+`StringType` is `Auto`, `Ascii`, `Utf8` or `Utf16`. `ReadString` reads up to the terminator, with at most the given number of units before it. `ReadFixedString` reads a fixed length and cuts the string at its terminator. `ReadArray` reads several values into a new array. `Read` with a span fills that span instead. `ReadPointer` reads 1 pointer in the target's pointer size. `ReadPointer(address, index)` reads the pointer at that index of a run of pointers. `Deref` follows a pointer path once.
 
 `Open` picks the layout from the machine of the process: `MemoryLayouts.X86`, `X64`, `Arm` or `Arm64`. `Open(process, layout)` takes any other layout, such as `new MemoryLayout<uint>(ByteOrder.BigEndian)`.
 
@@ -101,7 +102,7 @@ A watcher reads a value at the end of a pointer path and keeps the read before i
 
 ```cs
 var ticks = new Ticks();
-var level = new MemoryWatcher<int>(ticks, memory, module.Range.Start + 0x1234, 0x10, 0x8);
+var level = new MemoryWatcher<int>(ticks, memory, new PointerPath(module.Range.Start + 0x1234, 0x10, 0x8));
 
 while (true)
 {

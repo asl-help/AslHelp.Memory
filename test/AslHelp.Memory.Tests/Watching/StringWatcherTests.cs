@@ -18,10 +18,10 @@ public class StringWatcherTests
         using (Assert.EnterMultipleScope())
         {
             Assert.That(
-                () => new StringWatcher(ticks, memory, StringType.Utf16, int.MaxValue, Address.Zero),
+                () => new StringWatcher(ticks, memory, new PointerPath(Address.Zero), StringType.Utf16, int.MaxValue),
                 Throws.InstanceOf<ArgumentOutOfRangeException>().With.Property("ParamName").EqualTo("length"));
             Assert.That(
-                () => new StringWatcher(ticks, memory, (StringType)9, 4, Address.Zero),
+                () => new StringWatcher(ticks, memory, new PointerPath(Address.Zero), (StringType)9, 4),
                 Throws.InstanceOf<ArgumentOutOfRangeException>().With.Property("ParamName").EqualTo("type"));
         }
     }
@@ -32,7 +32,7 @@ public class StringWatcherTests
     {
         BufferMemory memory = new(Address.Zero, "hello\0!!"u8.ToArray(), MemoryLayouts.X64);
         ManualTicks ticks = new();
-        StringWatcher watcher = new(ticks, memory, StringType.Utf8, 8, Address.Zero);
+        StringWatcher watcher = new(ticks, memory, new PointerPath(Address.Zero), StringType.Utf8, 8);
 
         string? first = watcher.Current;
         ticks.Value++;
@@ -52,7 +52,7 @@ public class StringWatcherTests
         var bytes = order == ByteOrder.LittleEndian ? Encoding.Unicode.GetBytes("hi\0") : Encoding.BigEndianUnicode.GetBytes("hi\0");
         BufferMemory memory = new(Address.Zero, bytes, new MemoryLayout<ulong>(order));
         ManualTicks ticks = new();
-        StringWatcher watcher = new(ticks, memory, StringType.Utf16, 3, Address.Zero);
+        StringWatcher watcher = new(ticks, memory, new PointerPath(Address.Zero), StringType.Utf16, 3);
 
         string? first = watcher.Current;
         ticks.Value++;
@@ -71,7 +71,7 @@ public class StringWatcherTests
         byte[] bytes = "hello\0"u8.ToArray();
         BufferMemory memory = new(Address.Zero, bytes, MemoryLayouts.X64);
         ManualTicks ticks = new();
-        StringWatcher watcher = new(ticks, memory, StringType.Utf8, bytes.Length, Address.Zero);
+        StringWatcher watcher = new(ticks, memory, new PointerPath(Address.Zero), StringType.Utf8, bytes.Length);
 
         string? first = watcher.Current;
         ticks.Value++;
@@ -97,7 +97,7 @@ public class StringWatcherTests
     {
         BufferMemory memory = new(Address.Zero, Encoding.Unicode.GetBytes("hello\0"), MemoryLayouts.X64);
         ManualTicks ticks = new();
-        StringWatcher watcher = new(ticks, memory, StringType.Utf16, 6, Address.Zero);
+        StringWatcher watcher = new(ticks, memory, new PointerPath(Address.Zero), StringType.Utf16, 6);
         _ = watcher.Current;
         ticks.Value++;
         _ = watcher.Current;

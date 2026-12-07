@@ -59,7 +59,7 @@ public partial class WatcherTests
     {
         var memory = Memory(5);
         ManualTicks ticks = new();
-        Watcher watcher = new MemoryWatcher<int>(ticks, memory, Address.Zero);
+        Watcher watcher = new MemoryWatcher<int>(ticks, memory, new PointerPath(Address.Zero));
 
         object? first = watcher.Current;
         ticks.Value++;
@@ -127,7 +127,7 @@ public partial class WatcherTests
     [Test]
     public void ToString_NoOffsets_FormatsOnlyTheAddress()
     {
-        MemoryWatcher<int> watcher = new(new ManualTicks(), Memory(0), new Address(0x1000));
+        MemoryWatcher<int> watcher = new(new ManualTicks(), Memory(0), new PointerPath(new Address(0x1000)));
 
         Assert.That(watcher.ToString(), Is.EqualTo("Int32 at 0x1000"));
     }
@@ -136,7 +136,7 @@ public partial class WatcherTests
     [Test]
     public void ToString_TheSmallestOffset_FormatsItsMagnitude()
     {
-        MemoryWatcher<int> watcher = new(new ManualTicks(), Memory(0), new Address(0x1000), long.MinValue);
+        MemoryWatcher<int> watcher = new(new ManualTicks(), Memory(0), new PointerPath(new Address(0x1000), long.MinValue));
 
         Assert.That(watcher.ToString(), Is.EqualTo("Int32 at 0x1000 -0x8000000000000000"));
     }
