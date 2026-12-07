@@ -16,6 +16,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/2.0.0/),
 - Added `MemoryLayouts.Arm` and `MemoryLayouts.Arm64`, 1 instance each.
 - Added `MemoryLayouts.FromArchitecture`, which returns the layout of a processor architecture or a `LayoutNotMappedError`.
 - Added `RemoteProcessMemory.Open(process, layout, logger)`, which opens a process with any layout.
+- Added `PointerPath`, a start address with offsets. `Resolve` follows it as `Deref` does.
 
 ### Changed
 - Bumped AslHelp.Logging and AslHelp.Results to 1.0.0-preview.1.
@@ -29,6 +30,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/2.0.0/),
 - **Breaking:** Renamed `MemoryReaderExtensions` to `MemoryReadExtensions`.
 - **Breaking:** Renamed `MemoryModuleProviderExtensions` to `MemoryModulesExtensions`.
 - **Breaking:** Renamed the `reader` parameter of `MemoryLocator.Locate`, `GlobalPointer`, `MemoryScan.ScanRegions` and the memory watchers to `memory`.
+- **Breaking:** Made `MemoryWatcher<T>`, `StringWatcher` and `ArrayWatcher<T>` take a `PointerPath` right after the memory instead of an address and offsets at the end. `new StringWatcher(ticks, memory, type, length, address, 0x10)` -> `new StringWatcher(ticks, memory, new PointerPath(address, 0x10), type, length)`.
 - Made `Read` and `ReadArray` read an enum in the layout's byte order.
 - Made `Deref` and `ReadDisplacementAddress` cut each address to the layout's pointer width.
 - Made `ReadString` and a scan that splits a failed read stop at the page borders of `MemoryLayout.PageSize`.

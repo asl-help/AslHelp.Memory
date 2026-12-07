@@ -10,7 +10,7 @@ public partial class WatcherTests
     public void UntypedCurrent_AnUnchangedValue_ReturnsTheSameObject()
     {
         ManualTicks ticks = new();
-        Watcher watcher = new MemoryWatcher<int>(ticks, Memory(5), Address.Zero);
+        Watcher watcher = new MemoryWatcher<int>(ticks, Memory(5), new PointerPath(Address.Zero));
 
         object? before = watcher.Current;
         ticks.Value++;
@@ -28,7 +28,7 @@ public partial class WatcherTests
     {
         var memory = Memory(5);
         ManualTicks ticks = new();
-        Watcher watcher = new MemoryWatcher<int>(ticks, memory, Address.Zero);
+        Watcher watcher = new MemoryWatcher<int>(ticks, memory, new PointerPath(Address.Zero));
 
         object? before = watcher.Current;
         ticks.Value++;
@@ -47,7 +47,7 @@ public partial class WatcherTests
     {
         var memory = Memory(5);
         ManualTicks ticks = new();
-        MemoryWatcher<int> watcher = new(ticks, memory, Address.Zero);
+        MemoryWatcher<int> watcher = new(ticks, memory, new PointerPath(Address.Zero));
 
         _ = watcher.Current;
         ticks.Value++;
@@ -85,7 +85,7 @@ public partial class WatcherTests
     public void UntypedCurrent_ANewArrayWithEqualContents_IsTheLatestArray()
     {
         ManualTicks ticks = new();
-        ArrayWatcher<int> watcher = new(ticks, Memory(5), 1, Address.Zero);
+        ArrayWatcher<int> watcher = new(ticks, Memory(5), new PointerPath(Address.Zero), 1);
 
         Assert.That(((Watcher)watcher).Current, Is.SameAs(watcher.Current));
 
@@ -101,7 +101,7 @@ public partial class WatcherTests
         byte[] bytes = "hello\0"u8.ToArray();
         BufferMemory memory = new(Address.Zero, bytes, MemoryLayouts.X64);
         ManualTicks ticks = new();
-        StringWatcher watcher = new(ticks, memory, StringType.Utf8, bytes.Length, Address.Zero);
+        StringWatcher watcher = new(ticks, memory, new PointerPath(Address.Zero), StringType.Utf8, bytes.Length);
 
         Assert.That(((Watcher)watcher).Current, Is.SameAs(watcher.Current));
 
@@ -117,7 +117,7 @@ public partial class WatcherTests
         var inner = Memory(5);
         SwitchableMemory memory = new(inner);
         ManualTicks ticks = new();
-        Watcher watcher = new MemoryWatcher<int>(ticks, memory, Address.Zero);
+        Watcher watcher = new MemoryWatcher<int>(ticks, memory, new PointerPath(Address.Zero));
 
         _ = watcher.Current;
         ticks.Value++;
@@ -142,7 +142,7 @@ public partial class WatcherTests
     {
         SwitchableMemory memory = new(Memory(5));
         ManualTicks ticks = new();
-        Watcher watcher = new MemoryWatcher<int>(ticks, memory, Address.Zero) { FailAction = FailAction.KeepOld };
+        Watcher watcher = new MemoryWatcher<int>(ticks, memory, new PointerPath(Address.Zero)) { FailAction = FailAction.KeepOld };
 
         object? before = watcher.Current;
         ticks.Value++;
@@ -156,7 +156,7 @@ public partial class WatcherTests
     public void UntypedCurrent_AfterTypedCurrentInOneTick_ReadsOnce()
     {
         CountingMemory memory = new(Memory(5));
-        MemoryWatcher<int> typed = new(new ManualTicks(), memory, Address.Zero);
+        MemoryWatcher<int> typed = new(new ManualTicks(), memory, new PointerPath(Address.Zero));
         Watcher watcher = typed;
 
         _ = typed.Current;
@@ -175,7 +175,7 @@ public partial class WatcherTests
     public void UntypedCurrent_AReadThatThrows_Throws()
     {
         SwitchableMemory memory = new(Memory(5)) { Throw = true };
-        Watcher watcher = new MemoryWatcher<int>(new ManualTicks(), memory, Address.Zero);
+        Watcher watcher = new MemoryWatcher<int>(new ManualTicks(), memory, new PointerPath(Address.Zero));
 
         using (Assert.EnterMultipleScope())
         {

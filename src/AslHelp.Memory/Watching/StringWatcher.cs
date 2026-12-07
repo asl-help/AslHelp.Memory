@@ -11,10 +11,9 @@ namespace AslHelp.Memory.Watching;
 /// </remarks>
 public sealed class StringWatcher : Watcher<string>
 {
-    private readonly Address _address;
     private readonly int _length;
-    private readonly long[] _offsets;
     private readonly IMemory _memory;
+    private readonly PointerPath _path;
     private readonly StringType _type;
 
     // The string handed out by the latest read, which a later read with the same text returns again.
@@ -25,16 +24,15 @@ public sealed class StringWatcher : Watcher<string>
     /// </summary>
     /// <param name="ticks">The tick counter that limits the watcher to one read per tick.</param>
     /// <param name="memory">The memory to read from.</param>
+    /// <param name="path">The pointer path to the string.</param>
     /// <param name="type">The encoding of the string.</param>
     /// <param name="length">
     ///     The number of units to read, counted in bytes for <see cref="StringType.Ascii"/> and
     ///     <see cref="StringType.Utf8"/>, in chars for <see cref="StringType.Utf16"/> and in the units of the picked
     ///     encoding for <see cref="StringType.Auto"/>.
     /// </param>
-    /// <param name="address">The address the path starts at.</param>
-    /// <param name="offsets">The offset to add after each pointer read.</param>
     /// <exception cref="ArgumentNullException">
-    ///     <paramref name="ticks"/>, <paramref name="memory"/> or <paramref name="offsets"/> is <see langword="null"/>.
+    ///     <paramref name="ticks"/> or <paramref name="memory"/> is <see langword="null"/>.
     /// </exception>
     /// <exception cref="ArgumentOutOfRangeException">
     ///     <paramref name="length"/> is negative or above <see cref="int.MaxValue"/> / 2, or <paramref name="type"/> isn't a
@@ -43,21 +41,18 @@ public sealed class StringWatcher : Watcher<string>
     public StringWatcher(
         ITickCounter ticks,
         IMemory memory,
+        PointerPath path,
         StringType type,
-        int length,
-        Address address,
-        params long[] offsets)
+        int length)
         : base(ticks)
     {
         ArgumentNullException.ThrowIfNull(memory);
         MemoryReadExtensions.ThrowIfNotFixedString(type, length);
-        ArgumentNullException.ThrowIfNull(offsets);
 
         _memory = memory;
+        _path = path;
         _type = type;
         _length = length;
-        _address = address;
-        _offsets = offsets;
     }
 
     /// <summary>
@@ -68,13 +63,13 @@ public sealed class StringWatcher : Watcher<string>
     /// </returns>
     public override string ToString()
     {
-        return $"{_type} string at {PointerPathFormatter.Format(_address, _offsets)}";
+        return $"{_type} string at {_path}";
     }
 
     /// <inheritdoc/>
     protected override Result<string> Read()
     {
-        if (!_memory.Deref(_address, _offsets).TryUnwrap(out var address, out var error))
+        if (!_path.Resolve(_memory).TryUnwrap(out var address, out var error))
         {
             return error;
         }

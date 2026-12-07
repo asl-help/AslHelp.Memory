@@ -18,10 +18,9 @@ namespace AslHelp.Memory.Watching;
 public sealed class ArrayWatcher<T> : Watcher<T[]>
     where T : unmanaged
 {
-    private readonly Address _address;
     private readonly int _count;
-    private readonly long[] _offsets;
     private readonly IMemory _memory;
+    private readonly PointerPath _path;
 
     // The array handed out by the latest read, which a later read with the same elements returns again.
     private T[]? _latest;
@@ -34,11 +33,10 @@ public sealed class ArrayWatcher<T> : Watcher<T[]>
     /// </summary>
     /// <param name="ticks">The tick counter that limits the watcher to one read per tick.</param>
     /// <param name="memory">The memory to read from.</param>
+    /// <param name="path">The pointer path to the first element.</param>
     /// <param name="count">The number of elements to read.</param>
-    /// <param name="address">The address the path starts at.</param>
-    /// <param name="offsets">The offset to add after each pointer read.</param>
     /// <exception cref="ArgumentNullException">
-    ///     <paramref name="ticks"/>, <paramref name="memory"/> or <paramref name="offsets"/> is <see langword="null"/>.
+    ///     <paramref name="ticks"/> or <paramref name="memory"/> is <see langword="null"/>.
     /// </exception>
     /// <exception cref="ArgumentOutOfRangeException">
     ///     <paramref name="count"/> is negative.
@@ -46,19 +44,16 @@ public sealed class ArrayWatcher<T> : Watcher<T[]>
     public ArrayWatcher(
         ITickCounter ticks,
         IMemory memory,
-        int count,
-        Address address,
-        params long[] offsets)
+        PointerPath path,
+        int count)
         : base(ticks, ContentsComparer<T>.Instance)
     {
         ArgumentNullException.ThrowIfNull(memory);
         ArgumentOutOfRangeException.ThrowIfNegative(count);
-        ArgumentNullException.ThrowIfNull(offsets);
 
         _memory = memory;
+        _path = path;
         _count = count;
-        _address = address;
-        _offsets = offsets;
     }
 
     /// <summary>
@@ -70,13 +65,13 @@ public sealed class ArrayWatcher<T> : Watcher<T[]>
     /// </returns>
     public override string ToString()
     {
-        return $"{typeof(T).Name}[{_count}] at {PointerPathFormatter.Format(_address, _offsets)}";
+        return $"{typeof(T).Name}[{_count}] at {_path}";
     }
 
     /// <inheritdoc/>
     protected override Result<T[]> Read()
     {
-        if (!_memory.Deref(_address, _offsets).TryUnwrap(out var address, out var error))
+        if (!_path.Resolve(_memory).TryUnwrap(out var address, out var error))
         {
             return error;
         }

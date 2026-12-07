@@ -15,24 +15,15 @@ public class ArrayWatcherTests
     public void Constructor_ANegativeCount_Throws()
     {
         Assert.That(
-            () => new ArrayWatcher<int>(new ManualTicks(), Memory(), -1, new Address(0x1000)),
+            () => new ArrayWatcher<int>(new ManualTicks(), Memory(), new PointerPath(new Address(0x1000)), -1),
             Throws.TypeOf<ArgumentOutOfRangeException>());
-    }
-
-    // Null offsets throw.
-    [Test]
-    public void Constructor_NullOffsets_Throws()
-    {
-        Assert.That(
-            () => new ArrayWatcher<int>(new ManualTicks(), Memory(), 1, Address.Zero, null!),
-            Throws.ArgumentNullException);
     }
 
     // The values are read as 1 array.
     [Test]
     public void Current_ARunOfValues_ReadsThemAsOneArray()
     {
-        ArrayWatcher<int> watcher = new(new ManualTicks(), Memory(3, 5, 8, 13), 4, Address.Zero);
+        ArrayWatcher<int> watcher = new(new ManualTicks(), Memory(3, 5, 8, 13), new PointerPath(Address.Zero), 4);
 
         Assert.That(watcher.Current, Is.EqualTo([3, 5, 8, 13]));
     }
@@ -42,7 +33,7 @@ public class ArrayWatcherTests
     public void Changed_SameContents_IsFalse()
     {
         ManualTicks ticks = new();
-        ArrayWatcher<int> watcher = new(ticks, Memory(3, 5, 8), 3, Address.Zero);
+        ArrayWatcher<int> watcher = new(ticks, Memory(3, 5, 8), new PointerPath(Address.Zero), 3);
 
         _ = watcher.Current;
         ticks.Value++;
@@ -60,7 +51,7 @@ public class ArrayWatcherTests
     {
         var memory = Memory(3, 5, 8);
         ManualTicks ticks = new();
-        ArrayWatcher<int> watcher = new(ticks, memory, 3, Address.Zero);
+        ArrayWatcher<int> watcher = new(ticks, memory, new PointerPath(Address.Zero), 3);
 
         _ = watcher.Current;
         memory.Write(new Address(sizeof(int)), BitConverter.GetBytes(21)).Unwrap();
@@ -80,7 +71,7 @@ public class ArrayWatcherTests
     {
         var memory = Memory(3, 5, 8, 13);
         ManualTicks ticks = new();
-        ArrayWatcher<int> watcher = new(ticks, memory, 2, Address.Zero);
+        ArrayWatcher<int> watcher = new(ticks, memory, new PointerPath(Address.Zero), 2);
 
         _ = watcher.Current;
         memory.Write(new Address(3 * sizeof(int)), BitConverter.GetBytes(99)).Unwrap();
@@ -99,7 +90,7 @@ public class ArrayWatcherTests
     {
         var memory = Memory(1, 2);
         ManualTicks ticks = new();
-        ArrayWatcher<int> watcher = new(ticks, memory, 2, Address.Zero);
+        ArrayWatcher<int> watcher = new(ticks, memory, new PointerPath(Address.Zero), 2);
 
         _ = watcher.Current;
         memory.Write(new Address(sizeof(int)), BitConverter.GetBytes(7)).Unwrap();
@@ -117,7 +108,7 @@ public class ArrayWatcherTests
     [Test]
     public void Current_AnUnreadableArray_IsNull()
     {
-        ArrayWatcher<int> watcher = new(new ManualTicks(), Memory(1, 2), 4, Address.Zero);
+        ArrayWatcher<int> watcher = new(new ManualTicks(), Memory(1, 2), new PointerPath(Address.Zero), 4);
 
         using (Assert.EnterMultipleScope())
         {
@@ -131,7 +122,7 @@ public class ArrayWatcherTests
     public void Current_SameContents_KeepsTheSameArray()
     {
         ManualTicks ticks = new();
-        ArrayWatcher<int> watcher = new(ticks, Memory(3, 5), 2, Address.Zero);
+        ArrayWatcher<int> watcher = new(ticks, Memory(3, 5), new PointerPath(Address.Zero), 2);
 
         int[]? first = watcher.Current;
         ticks.Value++;
@@ -149,7 +140,7 @@ public class ArrayWatcherTests
     {
         ManualTicks ticks = new();
         var memory = Memory(1, 2);
-        ArrayWatcher<int> watcher = new(ticks, memory, 2, Address.Zero);
+        ArrayWatcher<int> watcher = new(ticks, memory, new PointerPath(Address.Zero), 2);
 
         int[]? first = watcher.Current;
         ticks.Value++;
@@ -174,7 +165,7 @@ public class ArrayWatcherTests
     public void Current_SameContents_AllocatesNothing()
     {
         ManualTicks ticks = new();
-        ArrayWatcher<Pair> watcher = new(ticks, Memory(3, 5, 8, 13), 2, Address.Zero);
+        ArrayWatcher<Pair> watcher = new(ticks, Memory(3, 5, 8, 13), new PointerPath(Address.Zero), 2);
         _ = watcher.Current;
         ticks.Value++;
         _ = watcher.Current;
@@ -196,7 +187,7 @@ public class ArrayWatcherTests
     [Test]
     public void ToString_APath_FormatsTypeCountAndPath()
     {
-        ArrayWatcher<int> watcher = new(new ManualTicks(), Memory(), 4, new Address(0x1000), 0x10);
+        ArrayWatcher<int> watcher = new(new ManualTicks(), Memory(), new PointerPath(new Address(0x1000), 0x10), 4);
 
         Assert.That(watcher.ToString(), Is.EqualTo("Int32[4] at 0x1000 0x10"));
     }

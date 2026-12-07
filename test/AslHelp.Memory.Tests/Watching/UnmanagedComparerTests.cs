@@ -73,7 +73,7 @@ public class UnmanagedComparerTests
     {
         BufferMemory memory = new(Address.Zero, new byte[8], MemoryLayouts.X64);
         ManualTicks ticks = new();
-        MemoryWatcher<Point> watcher = new(ticks, memory, Address.Zero);
+        MemoryWatcher<Point> watcher = new(ticks, memory, new PointerPath(Address.Zero));
         _ = watcher.Current;
         ticks.Value++;
         _ = watcher.Current;
