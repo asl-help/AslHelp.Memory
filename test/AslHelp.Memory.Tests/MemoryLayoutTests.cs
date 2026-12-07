@@ -212,6 +212,29 @@ public class MemoryLayoutTests
         Assert.That(memory.ReadRelativeAddress(new Address(Base)).Unwrap(), Is.EqualTo(new Address(0x10)));
     }
 
+    // The code reference of X64 adds the trailing bytes after the operand to the end of the operand.
+    [TestCase(0)]
+    [TestCase(1)]
+    public void ReadCodeReference_X64Trailing_CountsTheBytesAfterTheOperand(int trailing)
+    {
+        BufferMemory memory = new(new Address(Base), [0x10, 0x00, 0x00, 0x00, 0x00], MemoryLayouts.X64);
+
+        var resolved = MemoryLayouts.X64.ReadCodeReference(memory, new Address(Base), trailing);
+
+        Assert.That(resolved.Unwrap(), Is.EqualTo(new Address(Base + 4 + 0x10) + trailing));
+    }
+
+    // The code reference of X64 refuses a negative trailing count, because it reads the operand as ReadDisplacementAddress does.
+    [Test]
+    public void ReadCodeReference_X64NegativeTrailing_Throws()
+    {
+        BufferMemory memory = new(new Address(Base), new byte[8], MemoryLayouts.X64);
+
+        Assert.That(
+            () => MemoryLayouts.X64.ReadCodeReference(memory, new Address(Base), -1),
+            Throws.TypeOf<ArgumentOutOfRangeException>().With.Property(nameof(ArgumentException.ParamName)).EqualTo("trailing"));
+    }
+
     // An array of nint on 16-byte pointers keeps the low 8 bytes of each, also past the pointers kept on the stack.
     [Test]
     public void ReadArray_NintOnSixteenBytePointers_KeepsTheLowBytesOfEach()

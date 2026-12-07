@@ -154,15 +154,38 @@ public class LocatorJsonTests
         Assert.That(located.Error!.Message, Does.Contain("isn't in the 0 bytes from 0x400000"));
     }
 
-    // A displacement read counts from the end of an instruction of the given size.
+    // A displacement read counts from the end of the instruction, after the trailing bytes.
     [Test]
-    public void Deserialize_DisplacementReadWithASize_CountsFromTheInstructionEnd()
+    public void Deserialize_DisplacementReadWithTrailing_CountsFromTheInstructionEnd()
     {
-        var memory = Memory(0x20, [0xE8, 0x10, 0x00, 0x00, 0x00]);
+        var memory = Memory(0x20, [0xE8, 0x10, 0x00, 0x00, 0x00, 0x00]);
 
-        var located = Locate("""{ "a": [ { "forward": "E8", "offset": 1 }, { "read": "displacement", "size": 5 } ] }""", memory);
+        var located = Locate("""{ "a": [ { "forward": "E8", "offset": 1 }, { "read": "displacement", "trailing": 1 } ] }""", memory);
 
         Assert.That(located.Unwrap(), Is.EqualTo(_base + 0x21 + 5 + 0x10));
+    }
+
+    // An explicit 0 and a hex string set the trailing bytes of a displacement read.
+    [TestCase("0", 0)]
+    [TestCase("\"0x1\"", 1)]
+    public void Deserialize_DisplacementReadWithTrailingValue_ReadsTheCount(string trailingJson, int trailing)
+    {
+        var memory = Memory(0x20, [0xE8, 0x10, 0x00, 0x00, 0x00, 0x00]);
+
+        var located = Locate($$"""{ "a": [ { "forward": "E8", "offset": 1 }, { "read": "displacement", "trailing": {{trailingJson}} } ] }""", memory);
+
+        Assert.That(located.Unwrap(), Is.EqualTo(_base + 0x21 + 4 + trailing + 0x10));
+    }
+
+    // A global read adds the trailing bytes after the operand, as cmp byte ptr [rip+x], 0 has 1 of them.
+    [Test]
+    public void Deserialize_GlobalReadWithTrailing_CountsTheBytesAfterTheOperand()
+    {
+        var memory = Memory(0x20, [0x80, 0x3D, 0x10, 0x00, 0x00, 0x00, 0x00]);
+
+        var located = Locate("""{ "a": [ { "forward": "80 3D", "offset": 2 }, { "read": "global", "trailing": 1 } ] }""", memory);
+
+        Assert.That(located.Unwrap(), Is.EqualTo(_base + 0x22 + 4 + 1 + 0x10));
     }
 
     // A pointer read takes a negative offset as a JSON number.
@@ -207,7 +230,9 @@ public class LocatorJsonTests
     [TestCase("""{ "a": [ { "offset": 0 } ], "a": [ { "offset": 1 } ] }""", "2 routes are named 'a'")]
     [TestCase("""{ "a": [ { "export": "x", "read": "pointer" } ] }""", "2 steps")]
     [TestCase("""{ "a": [ { "within": "0x40" } ] }""", "needs 1 key")]
-    [TestCase("""{ "a": [ { "read": "pointer", "size": 8 } ] }""", "Only 'global' and 'displacement'")]
+    [TestCase("""{ "a": [ { "read": "pointer", "trailing": 1 } ] }""", "doesn't take 'trailing'. Only 'global' and 'displacement'")]
+    [TestCase("""{ "a": [ { "export": "x", "trailing": 1 } ] }""", "doesn't take 'trailing'")]
+    [TestCase("""{ "a": [ { "read": "global", "size": 4 } ] }""", "'size' isn't a step or a step setting")]
     [TestCase("""{ "a": [ { "read": "absolute" } ] }""", "global, displacement or pointer")]
     [TestCase("""{ "a": [ { "read": "branch" } ] }""", "global, displacement or pointer")]
     [TestCase("""{ "a": [ { "forward": "48 8B 0", "within": 64 } ] }""", "isn't a signature")]
@@ -217,8 +242,8 @@ public class LocatorJsonTests
     [TestCase("""{ "a": [ { "offset": 1, "offset": 2 } ] }""", "The step has 'offset' twice")]
     [TestCase("""{ "a": [ { "forward": "90", "forward": "91" } ] }""", "The step has 'forward' twice")]
     [TestCase("""{ "a": [ { "forward": "48", "within": 4, "within": 8 } ] }""", "The step has 'within' twice")]
-    [TestCase("""{ "a": [ { "read": "global", "size": -5 } ] }""", "Write at least 4")]
-    [TestCase("""{ "a": [ { "read": "displacement", "size": 3 } ] }""", "Write at least 4")]
+    [TestCase("""{ "a": [ { "read": "global", "trailing": -1 } ] }""", "'trailing' of the 'global' read is -1")]
+    [TestCase("""{ "a": [ { "read": "displacement", "trailing": -1 } ] }""", "'trailing' of the 'displacement' read is -1")]
     [TestCase("""{ "a": [ { "offset": "10h" } ] }""", "'offset' has to be a number or a '0x' or '-0x' hex string")]
     [TestCase("""{ "a": [ { "offset": "0x80000000" } ] }""", "'offset' doesn't fit a 32-bit integer")]
     [TestCase("""{ "a": [ "48" ] }""", "A step has to be an object")]

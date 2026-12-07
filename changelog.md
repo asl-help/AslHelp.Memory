@@ -18,7 +18,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/2.0.0/),
 - Added `RemoteProcessMemory.Open(process, layout, logger)`, which opens a process with any layout.
 - Added `PointerPath`, a start address with offsets. `Resolve` follows it as `Deref` does.
 - Added `AobScan.Buffer` and `AobScan.Memory`, which run a list of steps over a buffer or over a range or module of a memory and return every result lazily.
-- Added `ScanStep` and `ScanWindow` with the steps `Forward`, `Backward`, `Offset`, `Within(size).Forward`, `Within(size).Backward`, `Export`, `Global`, `Displacement` and `Pointer`. `Forward`, `Backward` and `Export` only run as the first step.
+- Added `ScanStep` and `ScanWindow` with the steps `Forward`, `Backward`, `Offset`, `Within(size).Forward`, `Within(size).Backward`, `Export`, `Global`, `Displacement` and `Pointer`. `Forward`, `Backward` and `Export` only run as the first step. `Global` and `Displacement` take `trailing`, the number of bytes of the instruction after its 4-byte operand.
 - Added `IScanStep<TSource>` for a custom step. A step that needs a memory doesn't compile in `AobScan.Buffer`.
 - Added `ScanArea`, the range or module a step searches.
 - Added `IMemoryScanner` for a memory that searches its own bytes. `BufferMemory` implements it.
@@ -30,6 +30,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/2.0.0/),
 - **Breaking:** Moved `MemoryLayout.X86` and `MemoryLayout.X64` to `MemoryLayouts.X86` and `MemoryLayouts.X64`.
 - **Breaking:** Changed `MemoryLayout.PointerSize` from a `byte` to an `int`.
 - **Breaking:** Made `ReadRelativeAddress` read a RIP-relative operand only on `MemoryLayouts.X64`, through its `ReadCodeReference`. Any other layout reads an absolute pointer of its own size.
+- **Breaking:** Replaced the `instructionRest` parameter of `ReadRelativeAddress` and `ReadDisplacementAddress` with `trailing`, the number of bytes after the 4-byte operand, which defaults to 0. `instructionRest: 6` -> `trailing: 2`, the old value minus 4.
+- Made `ReadRelativeAddress` and `ReadDisplacementAddress` throw for a negative `trailing`.
+- **Breaking:** Replaced the `size` key of a `read` step in a route document with `trailing`, the old value minus 4. `"size": 5` -> `"trailing": 1`.
 - **Breaking:** Renamed `IMemoryReader` to `IMemory`. Its `Read` moved to `IMemoryBytes`.
 - **Breaking:** Renamed `IMemoryRegionProvider` to `IMemoryRegions`.
 - **Breaking:** Renamed `IMemoryModuleProvider` to `IMemoryModules`.

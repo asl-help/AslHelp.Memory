@@ -73,11 +73,11 @@ var target = AobScan.Memory(memory, module,
 | `Within(size).Backward(signature, offset)` | the last match in the `size` bytes before the position |
 | `Offset(offset)` | the position plus `offset` |
 | `Export(name, offset)` | the export of the image the area starts at, in `AobScan.Memory` only |
-| `Global(offset, instructionRest)` | the global the operand at the position refers to, as `ReadRelativeAddress` reads it, in `AobScan.Memory` only |
-| `Displacement(offset, instructionRest)` | the target of the call or jump at the position, as `ReadDisplacementAddress` reads it, in `AobScan.Memory` only |
+| `Global(offset, trailing)` | the global the operand at the position refers to, as `ReadRelativeAddress` reads it, in `AobScan.Memory` only |
+| `Displacement(offset, trailing)` | the target of the call or jump at the position, as `ReadDisplacementAddress` reads it, in `AobScan.Memory` only |
 | `Pointer(offset)` | the pointer at the position, as `ReadPointer` reads it, in `AobScan.Memory` only |
 
-`??` matches any byte and `?` any digit. A scan starts at the start of the range or module. It returns results lazily and skips a match whose later step fails. `Forward`, `Backward` and `Export` search the whole area, so they only run as the first step. `instructionRest` is the number of bytes from the operand to the end of its instruction, 4 or more.
+`??` matches any byte and `?` any digit. A scan starts at the start of the range or module. It returns results lazily and skips a match whose later step fails. `Forward`, `Backward` and `Export` search the whole area, so they only run as the first step. `trailing` is the number of bytes of the instruction after its 4-byte operand, 0 by default: 0 for `mov rax, [rip+x]` and 1 for `cmp byte ptr [rip+x], 0`.
 
 | Custom class | Runs in |
 |---|---|

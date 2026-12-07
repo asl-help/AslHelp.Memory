@@ -48,46 +48,67 @@ public class AobScanMemoryTests
         }
     }
 
-    // A global step on x64 adds the RIP-relative displacement to the end of the instruction.
-    [Test]
-    public void Memory_GlobalOnX64_FollowsTheDisplacement()
+    // A global step on x64 adds the RIP-relative displacement to the end of the instruction, after the trailing bytes.
+    [TestCase(0)]
+    [TestCase(1)]
+    public void Memory_GlobalOnX64_FollowsTheDisplacement(int trailing)
     {
         byte[] bytes = new byte[0x40];
         new byte[] { 0x48, 0x8B, 0x05 }.CopyTo(bytes, 0x10);
         BinaryPrimitives.WriteInt32LittleEndian(bytes.AsSpan(0x13), 0x20);
         BufferMemory memory = new(_base, bytes, MemoryLayouts.X64);
 
-        var found = AobScan.Memory(memory, memory.Range, [ScanStep.Forward("48 8B 05", 3), ScanStep.Global()]);
+        var found = AobScan.Memory(memory, memory.Range, [ScanStep.Forward("48 8B 05", 3), ScanStep.Global(trailing: trailing)]);
 
-        Assert.That(found, Is.EqualTo([_base + 0x17 + 0x20]));
+        Assert.That(found, Is.EqualTo([_base + 0x13 + 4 + trailing + 0x20]));
     }
 
-    // A global step on x86 returns the operand as the absolute address.
-    [Test]
-    public void Memory_GlobalOnX86_ReturnsTheAbsoluteOperand()
+    // A global step on x86 returns the operand as the absolute address, whatever the trailing count is.
+    [TestCase(0)]
+    [TestCase(1)]
+    [TestCase(7)]
+    public void Memory_GlobalOnX86_ReturnsTheAbsoluteOperand(int trailing)
     {
         byte[] bytes = new byte[0x40];
         bytes[0x10] = 0xA1;
         BinaryPrimitives.WriteUInt32LittleEndian(bytes.AsSpan(0x11), 0x401000);
         BufferMemory memory = new(_base, bytes, MemoryLayouts.X86);
 
-        var found = AobScan.Memory(memory, memory.Range, [ScanStep.Forward("A1", 1), ScanStep.Global()]);
+        var found = AobScan.Memory(memory, memory.Range, [ScanStep.Forward("A1", 1), ScanStep.Global(trailing: trailing)]);
 
         Assert.That(found, Is.EqualTo([new Address(0x401000)]));
     }
 
-    // A displacement step counts the distance from the end of the instruction and adds the offset after the read.
-    [Test]
-    public void Memory_Displacement_CountsFromTheInstructionEnd()
+    // A global step on an 8-byte layout outside the catalog returns the absolute pointer, whatever the trailing count is.
+    [TestCase(0)]
+    [TestCase(1)]
+    [TestCase(7)]
+    public void Memory_GlobalOnAPlainEightByteLayout_ReturnsTheAbsolutePointer(int trailing)
+    {
+        byte[] bytes = new byte[0x40];
+        BinaryPrimitives.WriteUInt64LittleEndian(bytes.AsSpan(0x10), 0xDEAD0);
+        BufferMemory memory = new(_base, bytes, new MemoryLayout<ulong>(ByteOrder.LittleEndian));
+
+        var found = AobScan.Memory(memory, memory.Range, [ScanStep.Offset(0x10), ScanStep.Global(trailing: trailing)]);
+
+        Assert.That(found, Is.EqualTo([new Address(0xDEAD0)]));
+    }
+
+    // A displacement step counts the distance from the end of the instruction, after the trailing bytes, and adds the offset
+    // after the read.
+    [TestCase(0)]
+    [TestCase(1)]
+    [TestCase(2)]
+    public void Memory_Displacement_CountsFromTheInstructionEnd(int trailing)
     {
         byte[] bytes = new byte[0x40];
         bytes[0x20] = 0xE8;
         BinaryPrimitives.WriteInt32LittleEndian(bytes.AsSpan(0x21), -0x15);
         BufferMemory memory = new(_base, bytes, MemoryLayouts.X64);
 
-        var found = AobScan.Memory(memory, memory.Range, [ScanStep.Forward("E8", 1), ScanStep.Displacement(2, 6)]);
+        var found = AobScan.Memory(memory, memory.Range, [ScanStep.Forward("E8", 1), ScanStep.Displacement(2, trailing)]);
 
-        Assert.That(found, Is.EqualTo([_base + 0x21 + 6 - 0x15 + 2]));
+        Assert.That(found, Is.EqualTo([_base + 0x21 + 4 + trailing - 0x15 + 2]));
     }
 
     // A pointer step reads the layout's pointer size and adds the offset after the read.
@@ -114,29 +135,29 @@ public class AobScanMemoryTests
         Assert.That(found, Is.EqualTo([new Address(0x90)]));
     }
 
-    // An instruction ends after its 4-byte operand, so a global step refuses a rest below 4 when it's created.
+    // A global step refuses a negative trailing count when it's created and takes 0.
     [Test]
-    public void Global_InstructionRestBelow4_Throws()
+    public void Global_NegativeTrailing_Throws()
     {
         using (Assert.EnterMultipleScope())
         {
             Assert.That(
-                () => ScanStep.Global(instructionRest: 3),
-                Throws.TypeOf<ArgumentOutOfRangeException>().With.Property(nameof(ArgumentException.ParamName)).EqualTo("instructionRest"));
-            Assert.That(() => ScanStep.Global(instructionRest: 4), Throws.Nothing);
+                () => ScanStep.Global(trailing: -1),
+                Throws.TypeOf<ArgumentOutOfRangeException>().With.Property(nameof(ArgumentException.ParamName)).EqualTo("trailing"));
+            Assert.That(() => ScanStep.Global(trailing: 0), Throws.Nothing);
         }
     }
 
-    // An instruction ends after its 4-byte operand, so a displacement step refuses a rest below 4 when it's created.
+    // A displacement step refuses a negative trailing count when it's created and takes 0.
     [Test]
-    public void Displacement_InstructionRestBelow4_Throws()
+    public void Displacement_NegativeTrailing_Throws()
     {
         using (Assert.EnterMultipleScope())
         {
             Assert.That(
-                () => ScanStep.Displacement(instructionRest: 3),
-                Throws.TypeOf<ArgumentOutOfRangeException>().With.Property(nameof(ArgumentException.ParamName)).EqualTo("instructionRest"));
-            Assert.That(() => ScanStep.Displacement(instructionRest: 4), Throws.Nothing);
+                () => ScanStep.Displacement(trailing: -1),
+                Throws.TypeOf<ArgumentOutOfRangeException>().With.Property(nameof(ArgumentException.ParamName)).EqualTo("trailing"));
+            Assert.That(() => ScanStep.Displacement(trailing: 0), Throws.Nothing);
         }
     }
 

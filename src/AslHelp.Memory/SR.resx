@@ -96,8 +96,8 @@
   <data name="PeUnknownMagic" xml:space="preserve">
     <value>The optional header of '{0}' has the magic 0x{1}. Only PE32 (0x10B) and PE32+ (0x20B) are read.</value>
   </data>
-  <data name="PointerReadTakesNoSize" xml:space="preserve">
-    <value>A 'pointer' read uses the target's pointer size, so it doesn't take 'size'. Only 'global' and 'displacement' do.</value>
+  <data name="PointerReadTakesNoTrailing" xml:space="preserve">
+    <value>A 'pointer' read doesn't read an instruction, so it doesn't take 'trailing'. Only 'global' and 'displacement' do.</value>
   </data>
   <data name="ReadKindUnknown" xml:space="preserve">
     <value>'{0}' isn't a read. Use global, displacement or pointer.</value>
@@ -151,7 +151,7 @@
     <value>The step has '{0}' twice. Write each key once.</value>
   </data>
   <data name="StepKeyUnknown" xml:space="preserve">
-    <value>'{0}' isn't a step or a step setting. Use export, forward, backward, read and offset, with within, size and offset.</value>
+    <value>'{0}' isn't a step or a step setting. Use export, forward, backward, read and offset, with within, trailing and offset.</value>
   </data>
   <data name="StepKindMissing" xml:space="preserve">
     <value>A step needs 1 key that names what it does. Use export, forward, backward, read and offset.</value>
@@ -162,8 +162,8 @@
   <data name="StepSignatureInvalid" xml:space="preserve">
     <value>'{0}' of the '{1}' step isn't a signature. Write hex pairs, as in '48 8B ?? 05'.</value>
   </data>
-  <data name="StepSizeTooSmall" xml:space="preserve">
-    <value>'size' of the '{0}' read is {1}. Write at least 4, because the instruction ends after its 4-byte operand.</value>
+  <data name="StepTrailingNegative" xml:space="preserve">
+    <value>'trailing' of the '{0}' read is {1}. Write 0 or more, or leave it out for an instruction that ends with its operand.</value>
   </data>
   <data name="StepWithinNegative" xml:space="preserve">
     <value>'within' of the '{0}' step is {1}. Write 0 or more, or leave it out to search the whole module.</value>
