@@ -8,6 +8,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/2.0.0/),
 
 ### Changed
 - Changed AslHelp.Memory to depend on System.Text.Json 10.0.16, the version LiveSplit ships.
+- Changed AslHelp.Memory to depend on AslHelp.Results and AslHelp.Logging 1.0.0-preview.2.
 
 ## [1.0.0-preview.2] - 2026-12-07
 
