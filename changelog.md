@@ -6,6 +6,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/2.0.0/),
 
 ## [Unreleased]
 
+## [1.0.0-preview.3] - 2026-12-13
+
 ### Changed
 - Changed AslHelp.Memory to depend on System.Text.Json 10.0.16, the version LiveSplit ships.
 - Changed AslHelp.Memory to depend on AslHelp.Results and AslHelp.Logging 1.0.0-preview.2.
@@ -200,7 +202,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/2.0.0/),
 - `FailAction` for what a watcher does when a read fails: clear its values, keep them or throw with the error of the read.
 - `RemoteProcessMemory` in the new `AslHelp.Memory.Remote` package for reading, writing, regions and modules of another Windows process.
 
-[Unreleased]: https://github.com/asl-help/AslHelp.Memory/compare/1.0.0-preview.2...HEAD
+[Unreleased]: https://github.com/asl-help/AslHelp.Memory/compare/1.0.0-preview.3...HEAD
+[1.0.0-preview.3]: https://github.com/asl-help/AslHelp.Memory/compare/1.0.0-preview.2...1.0.0-preview.3
 [1.0.0-preview.2]: https://github.com/asl-help/AslHelp.Memory/compare/1.0.0-preview.1...1.0.0-preview.2
 [1.0.0-preview.1]: https://github.com/asl-help/AslHelp.Memory/compare/0.1.0-alpha.2...1.0.0-preview.1
 [0.1.0-alpha.2]: https://github.com/asl-help/AslHelp.Memory/compare/0.1.0-alpha.1...0.1.0-alpha.2
