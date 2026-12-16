@@ -35,7 +35,6 @@ indent_size     = 4
 tab_width       = 4
 max_line_length = 150
 
-
 #### C# Style Rules ####
 [*.cs]
 
@@ -60,7 +59,6 @@ dotnet_diagnostic.IDE0100.severity = warning    # Remove unnecessary equality op
 dotnet_diagnostic.IDE0110.severity = suggestion # Remove unnecessary discard
 dotnet_diagnostic.IDE0120.severity = warning    # Simplify LINQ expression
 dotnet_diagnostic.IDE0280.severity = warning    # Use `nameof`
-
 
 #### .NET Coding Conventions ####
 [*.cs]
@@ -242,7 +240,6 @@ dotnet_style_namespace_match_folder = false
 
 # Constructor preferences
 csharp_style_prefer_primary_constructors = true:silent
-
 
 #### Naming styles ####
 [*.cs]
