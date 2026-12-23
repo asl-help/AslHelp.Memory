@@ -107,6 +107,10 @@ public sealed class PatchSession : IDisposable
     ///         the original code back, and <see cref="Dispose"/> tries that again if the write fails. An exception of
     ///         <see cref="IStubBody.Emit"/> reaches the caller before the function is changed.
     ///     </para>
+    ///     <para>
+    ///         The new patch replaces every patch that a process left at the entry when it exited without a call of
+    ///         <see cref="Dispose"/>. The replaced patches stay in memory until the patched process exits.
+    ///     </para>
     /// </remarks>
     /// <param name="entry">The address of the first instruction of the function.</param>
     /// <param name="body">The code to run.</param>
@@ -136,14 +140,15 @@ public sealed class PatchSession : IDisposable
             while (true)
             {
                 if (!ReadCode(entry).TryUnwrap(out byte[]? code, out var error)
-                    || !PlaceStub(entry, code, body).TryUnwrap(out var placed, out error))
+                    || !PlaceStub(entry, RemoveExitedPatches(entry, code), body).TryUnwrap(out var placed, out error))
                 {
                     return error;
                 }
 
                 var (pool, stub) = placed;
-                byte[] original = code.AsSpan(0, InstructionRelocator.JumpLength).ToArray();
-                CodePatch patch = new(entry, stub.Record.Start, original, StubAssembler.AssembleJump(entry, stub.Address), pool);
+                byte[] replaced = code.AsSpan(0, InstructionRelocator.JumpLength).ToArray();
+                byte[] jump = StubAssembler.AssembleJump(entry, stub.Address);
+                CodePatch patch = new(entry, stub.Record.Start, stub.Header.Original, replaced, jump, pool);
                 if (!WriteJump(patch, stub, code).TryUnwrap(out bool isWritten, out error))
                 {
                     return error;
@@ -211,9 +216,34 @@ public sealed class PatchSession : IDisposable
         return Result.Ok();
     }
 
+    // Includes the code from before the patch, because the jump of an exited process's patch is still at the entry when
+    // both writes of an install failed.
+    private static bool NeedsRestore(CodePatch patch, ReadOnlySpan<byte> current)
+    {
+        return !current.SequenceEqual(patch.Original)
+            && (current.SequenceEqual(patch.Jump) || current.SequenceEqual(patch.Replaced));
+    }
+
     private Result<Stub> Assemble(PatchPool pool, Address entry, byte[] code, IStubBody body)
     {
         return StubAssembler.Assemble(code, entry, pool.NextCode, pool.GetNextRecord(body.RecordSize), body, _is64Bit);
+    }
+
+    // Returns null when the code doesn't start with the jump of a patch at this entry.
+    private StubHeader? FindHeader(Address entry, byte[] code)
+    {
+        if (!StubAssembler.TryReadJump(code, entry, out var stub))
+        {
+            return null;
+        }
+
+        // Cuts the address off at 32 bits in a 32-bit process, where a jump can wrap around.
+        byte[] bytes = new byte[StubHeader.Size];
+        return _memory.Read(_memory.Layout.Truncate(stub - StubHeader.Size), bytes).IsOk
+            && StubHeader.TryRead(bytes, out var header)
+            && header.Entry == entry
+                ? header
+                : null;
     }
 
     // Writes the stub to the first pool it fits in and allocates a pool near the function if there is none.
@@ -323,6 +353,18 @@ public sealed class PatchSession : IDisposable
         }
     }
 
+    // Returns the code that the entry had before the patches of exited processes. Stops at the first patch of a running
+    // process, because its session still uses it.
+    private byte[] RemoveExitedPatches(Address entry, byte[] code)
+    {
+        while (FindHeader(entry, code) is { } header && !header.Installer.IsRunning())
+        {
+            code = [.. header.Original, .. code.AsSpan(InstructionRelocator.JumpLength)];
+        }
+
+        return code;
+    }
+
     private void RestoreEntries()
     {
         Span<byte> current = stackalloc byte[InstructionRelocator.JumpLength];
@@ -339,14 +381,14 @@ public sealed class PatchSession : IDisposable
             }
 
             if (_memory.Read(patch.Entry, current).TryUnwrapErr(out var error)
-                || (current.SequenceEqual(patch.Jump) && _memory.Write(patch.Entry, patch.Original).TryUnwrapErr(out error)))
+                || (NeedsRestore(patch, current) && _memory.Write(patch.Entry, patch.Original).TryUnwrapErr(out error)))
             {
                 _logger.Log(LogLevel.Warning, $"{SR.FormatLogEntryNotRestored(patch.Entry, error.Message)}");
                 continue;
             }
 
             // Leaves the entry to whatever changed it and keeps the pool, because that code can still jump to the stub.
-            if (!current.SequenceEqual(patch.Jump) && !current.SequenceEqual(patch.Original))
+            if (!NeedsRestore(patch, current) && !current.SequenceEqual(patch.Original))
             {
                 _logger.Log(LogLevel.Warning, $"{SR.FormatLogEntryChanged(patch.Entry)}");
                 patch.Pool.StaysAllocated = true;
@@ -440,7 +482,7 @@ public sealed class PatchSession : IDisposable
     {
         if ((stub.Record.Size != 0
                 && _memory.Write(stub.Record.Start, new byte[stub.Record.Size]).TryUnwrapErr(out var error))
-            || _memory.Write(stub.Address, stub.Code).TryUnwrapErr(out error))
+            || _memory.Write(stub.Address - StubHeader.Size, [.. stub.Header.ToArray(), .. stub.Code]).TryUnwrapErr(out error))
         {
             return error;
         }

@@ -11,7 +11,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/2.0.0/),
 - Added `IThreadSuspension`, the disposable that `SuspendThreads` returns. `MoveThreads` moves the threads whose instruction pointer is at an address to another address. `IsAnyThreadIn` checks whether the instruction pointer of a thread is in a range. `Dispose` resumes the threads.
 - Added `ThreadNotSuspendedError`, returned with the thread ID when a thread can't be suspended.
 - Added the package AslHelp.Memory.Patching, which runs code of your own at the start of functions in a running x86 or x64 process.
-- Added `PatchSession`. `Install(entry, body)` patches a function so that it runs the code of a body first. `Dispose` puts the original code of every patched function back.
+- Added `PatchSession`. `Install(entry, body)` patches a function so that it runs the code of a body first. `Dispose` puts the original code of every patched function back. `Install` replaces the patches of processes that exited without a call of `Dispose`.
 - Added `IStubBody`, which writes that code with a `CodeWriter` and sets the size of its record, the memory each patch has for its data.
 - Added `CodeWriter`, which collects machine code and appends integers and absolute and relative addresses to it.
 - Added `CodePatch`, which `Install` returns. It has the `Entry` of the function and the address of the `Record`.

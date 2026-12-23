@@ -19,16 +19,16 @@ public class PatchSessionPoolTests
 
         var patch = session.Install(Entry, new GrowingBody(Length / 2, Length, Length)).Unwrap();
         var target = ReadJumpTarget(memory, Entry);
-        var jumpBack = ReadJumpTarget(memory, ThirdPool + Length + StubRestLength - JumpLength);
+        var jumpBack = ReadJumpTarget(memory, ThirdPool + HeaderLength + Length + StubRestLength - JumpLength);
         Address[] releasedBefore = [.. memory.Released];
         session.Dispose();
 
         using (Assert.EnterMultipleScope())
         {
             Assert.That(releasedBefore, Is.EqualTo([FirstPool, SecondPool]));
-            Assert.That(target, Is.EqualTo(ThirdPool));
+            Assert.That(target, Is.EqualTo(ThirdPool + HeaderLength));
             Assert.That(jumpBack, Is.EqualTo(Entry + CopyLength));
-            Assert.That(patch.Record, Is.GreaterThanOrEqualTo(ThirdPool + Length + StubRestLength));
+            Assert.That(patch.Record, Is.GreaterThanOrEqualTo(ThirdPool + HeaderLength + Length + StubRestLength));
             Assert.That(memory.Released, Is.EqualTo([FirstPool, SecondPool, ThirdPool]));
             Assert.That(memory.Read(Entry, FunctionCode.Length), Is.EqualTo(FunctionCode));
         }
@@ -46,7 +46,7 @@ public class PatchSessionPoolTests
         SizedBody lastBody = new(8, 0x90);
 
         _ = session.Install(Entry, new SizedBody(0, 0x90)).Unwrap();
-        byte[] firstStub = memory.Read(FirstPool, 1 + StubRestLength);
+        byte[] firstStub = memory.Read(FirstPool, HeaderLength + 1 + StubRestLength);
         _ = session.Install(SecondEntry, new SizedBody(8, largeCode)).Unwrap();
         _ = session.Install(SecondEntry + EntrySpacing, lastBody).Unwrap();
 
@@ -54,9 +54,9 @@ public class PatchSessionPoolTests
         {
             Assert.That(memory.Allocated, Is.EqualTo([FirstPool, SecondPool, ThirdPool]));
             Assert.That(memory.Released, Is.EqualTo([SecondPool]));
-            Assert.That(ReadJumpTarget(memory, SecondEntry), Is.EqualTo(ThirdPool));
+            Assert.That(ReadJumpTarget(memory, SecondEntry), Is.EqualTo(ThirdPool + HeaderLength));
             Assert.That(memory.Read(FirstPool, firstStub.Length), Is.EqualTo(firstStub));
-            Assert.That(lastBody.Emitted, Is.EqualTo([(FirstPool + firstStub.Length, FirstPool + FirstRecordOffset)]));
+            Assert.That(lastBody.Emitted, Is.EqualTo([(FirstStub + firstStub.Length, FirstPool + FirstRecordOffset)]));
         }
     }
 
@@ -82,7 +82,7 @@ public class PatchSessionPoolTests
             Assert.That(memory.Allocated, Has.Count.EqualTo(2));
             Assert.That(memory.Released, Is.EqualTo([memory.Allocated[1]]));
             Assert.That(memory.Read(farEntry, farCode.Length), Is.EqualTo(farCode));
-            Assert.That(nextBody.Emitted, Is.EqualTo([(FirstPool + 1 + StubRestLength, FirstPool + SecondRecordOffset)]));
+            Assert.That(nextBody.Emitted, Is.EqualTo([(FirstStub + 1 + StubRestLength + HeaderLength, FirstPool + SecondRecordOffset)]));
         }
     }
 
@@ -97,10 +97,10 @@ public class PatchSessionPoolTests
 
         using (Assert.EnterMultipleScope())
         {
-            Assert.That(memory.Calls[0], Is.EqualTo($"write {StubRestLength} at {FirstPool}"));
-            Assert.That(ReadJumpTarget(memory, Entry), Is.EqualTo(FirstPool));
-            Assert.That(memory.Read(FirstPool, CopyLength), Is.EqualTo(FunctionCode.AsSpan(0, CopyLength).ToArray()));
-            Assert.That(ReadJumpTarget(memory, FirstPool + CopyLength), Is.EqualTo(Entry + CopyLength));
+            Assert.That(memory.Calls[0], Is.EqualTo($"write {HeaderLength + StubRestLength} at {FirstPool}"));
+            Assert.That(ReadJumpTarget(memory, Entry), Is.EqualTo(FirstStub));
+            Assert.That(memory.Read(FirstStub, CopyLength), Is.EqualTo(FunctionCode.AsSpan(0, CopyLength).ToArray()));
+            Assert.That(ReadJumpTarget(memory, FirstStub + CopyLength), Is.EqualTo(Entry + CopyLength));
         }
     }
 }

@@ -1,5 +1,6 @@
 using AslHelp.Memory.Patching.Relocation;
 using System;
+using System.Buffers.Binary;
 using System.Collections.Generic;
 
 namespace AslHelp.Memory.Patching.Stubs;
@@ -41,7 +42,8 @@ internal static class StubAssembler
 
         byte[] stubCode = writer.ToArray();
         bool keepsReturnAddresses = copy.ContainsCall || CanCall(stubCode.AsSpan(0, copyOffset), is64Bit);
-        return new Stub(address, record, stubCode, copyOffset, copy, keepsReturnAddresses);
+        StubHeader header = new(entry, code[..InstructionRelocator.JumpLength].ToArray(), ProcessIdentity.Current);
+        return new Stub(address, header, record, stubCode, copyOffset, copy, keepsReturnAddresses);
     }
 
     /// <summary>
@@ -57,6 +59,27 @@ internal static class StubAssembler
         CodeWriter writer = new(entry);
         EmitJump(writer, target);
         return writer.ToArray();
+    }
+
+    /// <summary>
+    ///     Decodes a jump like the ones of <see cref="AssembleJump"/>.
+    /// </summary>
+    /// <param name="code">The bytes at the entry of a function.</param>
+    /// <param name="entry">The address of the function.</param>
+    /// <param name="target">The address that the jump goes to, or 0 if the code starts with something else.</param>
+    /// <returns>
+    ///     Whether the code starts with such a jump.
+    /// </returns>
+    public static bool TryReadJump(ReadOnlySpan<byte> code, Address entry, out Address target)
+    {
+        if (code.Length < InstructionRelocator.JumpLength || code[0] != JumpOpcode)
+        {
+            target = default;
+            return false;
+        }
+
+        target = entry + InstructionRelocator.JumpLength + BinaryPrimitives.ReadInt32LittleEndian(code[sizeof(byte)..]);
+        return true;
     }
 
     // Returns true for code that can't be decoded too, because there could be a call in the rest of it. The same goes for

@@ -29,7 +29,7 @@ public class PatchSessionTests
         string[] expected =
         [
             $"write 4 at {FirstPool + FirstRecordOffset}",
-            $"write 18 at {FirstPool}",
+            $"write {HeaderLength + 18} at {FirstPool}",
             "suspend",
             $"write 5 at {Entry}",
             $"move {Entry + 1}",
@@ -50,7 +50,7 @@ public class PatchSessionTests
         byte[] entry = memory.Read(Entry, FunctionCode.Length);
         using (Assert.EnterMultipleScope())
         {
-            Assert.That(ReadJumpTarget(memory, Entry), Is.EqualTo(FirstPool));
+            Assert.That(ReadJumpTarget(memory, Entry), Is.EqualTo(FirstStub));
             Assert.That(entry.Skip(5), Is.EqualTo(FunctionCode.Skip(5)));
         }
     }
@@ -66,7 +66,7 @@ public class PatchSessionTests
 
         _ = session.Install(Entry, new CountBody()).Unwrap();
 
-        Assert.That(memory.Threads.InstructionPointers, Is.EqualTo([Entry, FirstPool + 8, Entry + 6]));
+        Assert.That(memory.Threads.InstructionPointers, Is.EqualTo([Entry, FirstStub + 8, Entry + 6]));
     }
 
     // A running thread could execute half of the jump, so nothing is written at the entry while one runs.
@@ -101,7 +101,7 @@ public class PatchSessionTests
         using (Assert.EnterMultipleScope())
         {
             Assert.That(memory.Allocated, Is.EqualTo([FirstPool]));
-            Assert.That(memory.Calls.Count(call => call == $"write 18 at {FirstPool}"), Is.EqualTo(2));
+            Assert.That(memory.Calls.Count(call => call == $"write {HeaderLength + 18} at {FirstPool}"), Is.EqualTo(2));
         }
     }
 
@@ -208,7 +208,9 @@ public class PatchSessionTests
         using (Assert.EnterMultipleScope())
         {
             Assert.That(memory.Allocated, Is.EqualTo([FirstPool]));
-            Assert.That(memory.Calls.Take(2), Is.EqualTo([$"write 4 at {FirstPool + SecondRecordOffset}", $"write 18 at {FirstPool + 18}"]));
+            Assert.That(
+                memory.Calls.Take(2),
+                Is.EqualTo([$"write 4 at {FirstPool + SecondRecordOffset}", $"write {HeaderLength + 18} at {FirstStub + 18}"]));
         }
     }
 
@@ -359,18 +361,5 @@ public class PatchSessionTests
             Assert.That(memory.Read(Entry, FunctionCode.Length), Is.EqualTo(FunctionCode));
             Assert.That(memory.Released, Is.EqualTo(memory.Allocated));
         }
-    }
-}
-
-// Writes a nop and runs a callback in the middle of the install.
-file sealed class CallbackBody(
-    Action callback) : IStubBody
-{
-    public int RecordSize => 0;
-
-    public void Emit(CodeWriter writer, Address record, bool is64Bit)
-    {
-        callback();
-        writer.Emit([0x90]);
     }
 }

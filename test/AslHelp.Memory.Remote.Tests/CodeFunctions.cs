@@ -56,6 +56,19 @@ internal static class CodeFunctions
     }
 
     /// <summary>
+    ///     Finds the end of the memory that a patch uses, which has to be the default 64 KB.
+    /// </summary>
+    /// <param name="child">The child.</param>
+    /// <param name="address">The address of the patched function.</param>
+    /// <returns>
+    ///     The address after the last byte, where the first record of the session ends.
+    /// </returns>
+    public static Address ReadPoolEnd(FixtureChild child, Address address)
+    {
+        return new((ReadJumpTarget(child, address).Value | 0xFFFF) + 1);
+    }
+
+    /// <summary>
     ///     Encodes the return of a function that a thread can start with.
     /// </summary>
     /// <param name="is32Bit">Whether the child is 32-bit.</param>

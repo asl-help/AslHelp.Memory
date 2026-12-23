@@ -216,9 +216,9 @@ public class LiveCallCounterTests
         return thread.WaitForExit();
     }
 
-    // The first stub of a session is at the start of its 64 KB of memory and the first record at the end.
+    // The first record of a session is at the end of its 64 KB of memory.
     private static Address FindFirstRecord(FixtureChild child, Address function)
     {
-        return CodeFunctions.ReadJumpTarget(child, function) + 0x1_0000 - sizeof(ulong);
+        return CodeFunctions.ReadPoolEnd(child, function) - sizeof(ulong);
     }
 }

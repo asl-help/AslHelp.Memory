@@ -40,9 +40,9 @@ internal sealed class PatchPool(
     private int _recordStart = size;
 
     /// <summary>
-    ///     Gets the address the next stub starts at.
+    ///     Gets the address of the first instruction of the next stub. The <see cref="StubHeader"/> goes right before it.
     /// </summary>
-    public Address NextCode => Range.Start + _codeEnd;
+    public Address NextCode => Range.Start + _codeEnd + StubHeader.Size;
 
     /// <summary>
     ///     Gets the memory of the allocation.
@@ -56,7 +56,7 @@ internal sealed class PatchPool(
     public bool StaysAllocated { get; set; }
 
     /// <summary>
-    ///     Calculates the size of an allocation that a stub and its record fit in.
+    ///     Calculates the size of an allocation that a stub, its header and its record fit in.
     /// </summary>
     /// <param name="codeLength">The number of bytes in the stub.</param>
     /// <param name="recordSize">The number of bytes in the record.</param>
@@ -68,7 +68,7 @@ internal sealed class PatchPool(
     /// </returns>
     public static int SizeFor(int codeLength, int recordSize, int pageSize)
     {
-        long size = RoundUp(RoundUp(codeLength, pageSize) + RoundUp(recordSize, pageSize), DefaultSize);
+        long size = RoundUp(RoundUp((long)StubHeader.Size + codeLength, pageSize) + RoundUp(recordSize, pageSize), DefaultSize);
         return (int)Math.Min(size, int.MaxValue);
     }
 

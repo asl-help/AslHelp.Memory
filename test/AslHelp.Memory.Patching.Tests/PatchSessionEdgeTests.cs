@@ -29,7 +29,7 @@ public class PatchSessionEdgeTests
 
         _ = session.Install(Entry, new CountBody()).Unwrap();
 
-        Assert.That(memory.Threads.InstructionPointers, Is.EqualTo([FirstPool + BodyLength + newOffset]));
+        Assert.That(memory.Threads.InstructionPointers, Is.EqualTo([FirstStub + BodyLength + newOffset]));
     }
 
     // The last displaced instruction can start at the last byte of the jump. The code after the displaced bytes is still
@@ -44,7 +44,7 @@ public class PatchSessionEdgeTests
 
         _ = session.Install(Entry, new CountBody()).Unwrap();
 
-        Assert.That(memory.Threads.InstructionPointers, Is.EqualTo([FirstPool + BodyLength + 4, Entry + 9]));
+        Assert.That(memory.Threads.InstructionPointers, Is.EqualTo([FirstStub + BodyLength + 4, Entry + 9]));
     }
 
     // The jump also covers the padding after a function under 5 bytes. Dispose puts that back too.
@@ -103,7 +103,7 @@ public class PatchSessionEdgeTests
             Assert.That(error, Is.TypeOf<UnwritableError>());
             Assert.That(entry, Is.EqualTo(FunctionCode));
             Assert.That(memory.Allocated, Is.EqualTo([FirstPool]));
-            Assert.That(ReadStub(memory, Entry), Is.EqualTo((FirstPool, FirstPool + FirstRecordOffset)));
+            Assert.That(ReadStub(memory, Entry), Is.EqualTo((FirstStub, FirstPool + FirstRecordOffset)));
         }
     }
 
@@ -113,8 +113,8 @@ public class PatchSessionEdgeTests
     [TestCase(0x4000)]
     public void Install_MorePatchesThanAPoolHolds_FillsASecondPoolWithoutOverlaps(int pageSize)
     {
-        const int Functions = 3_000;
-        const int StubLength = BodyLength + StubRestLength;
+        const int Functions = 1_500;
+        const int StubLength = HeaderLength + BodyLength + StubRestLength;
 
         PatcherMemory memory = new(new PagedLayout(pageSize));
         byte[] functions = new byte[Functions * EntrySpacing];
@@ -132,7 +132,7 @@ public class PatchSessionEdgeTests
             var entry = Entry + (i * EntrySpacing);
             _ = session.Install(entry, new CountBody()).Unwrap();
             var (stub, record) = ReadStub(memory, entry);
-            stubs.Add(stub);
+            stubs.Add(stub - HeaderLength);
             records.Add(record);
         }
 

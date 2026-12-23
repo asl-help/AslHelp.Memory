@@ -32,7 +32,11 @@ public class PatchSessionBodyTests
         {
             Assert.That(
                 body.Emitted,
-                Is.EqualTo([(FirstPool + 1 + StubRestLength, FirstPool + SecondRecordOffset), (newPool, newPool + FirstRecordOffset)]));
+                Is.EqualTo(
+                    [
+                        (FirstStub + 1 + StubRestLength + HeaderLength, FirstPool + SecondRecordOffset),
+                        (newPool + HeaderLength, newPool + FirstRecordOffset)
+                    ]));
             Assert.That(patch.Record, Is.EqualTo(newPool + FirstRecordOffset));
         }
     }
@@ -70,7 +74,7 @@ public class PatchSessionBodyTests
         {
             Assert.That(memory.Allocated, Is.EqualTo([FirstPool]));
             Assert.That(memory.Released, Is.Empty);
-            Assert.That(body.Emitted, Is.EqualTo([(FirstPool + 18, FirstPool + SecondRecordOffset)]));
+            Assert.That(body.Emitted, Is.EqualTo([(FirstStub + 18 + HeaderLength, FirstPool + SecondRecordOffset)]));
         }
     }
 
@@ -83,7 +87,7 @@ public class PatchSessionBodyTests
 
         _ = session.Install(Entry, new SizedBody(0, 0x90)).Unwrap();
 
-        Assert.That(memory.Calls.Take(2), Is.EqualTo([$"write {1 + StubRestLength} at {FirstPool}", "suspend"]));
+        Assert.That(memory.Calls.Take(2), Is.EqualTo([$"write {HeaderLength + 1 + StubRestLength} at {FirstPool}", "suspend"]));
     }
 
     // A body can use 8-byte atomic instructions on its record, whatever the sizes of the records before it.
@@ -128,7 +132,7 @@ public class PatchSessionBodyTests
 
         var patch = session.Install(Entry, new SizedBody(4, code)).Unwrap();
         Address[] releasedBefore = [.. memory.Released];
-        byte[] written = memory.Read(SecondPool, code.Length);
+        byte[] written = memory.Read(SecondPool + HeaderLength, code.Length);
         session.Dispose();
 
         using (Assert.EnterMultipleScope())

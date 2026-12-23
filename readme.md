@@ -191,7 +191,7 @@ if (!session.CountCalls(entry).TryUnwrap(out var counter, out var error))
 ulong calls = counter.ReadCount().Unwrap();
 ```
 
-`CountCalls` returns an error when the function can't be patched, for example because it's shorter than the 5 bytes of the patch. `Dispose` puts the original code of every function back and releases the memory of the patches. Pass a `Logger` to the session to log what it has to leave in the process, such as memory that a thread still runs in.
+`CountCalls` returns an error when the function can't be patched, for example because it's shorter than the 5 bytes of the patch. `Dispose` puts the original code of every function back and releases the memory of the patches. If your tool exits without a call of `Dispose`, the next patch of the same function replaces the old patch. Pass a `Logger` to the session to log what it has to leave in the process, such as memory that a thread still runs in.
 
 ### Reading the arguments of a function
 

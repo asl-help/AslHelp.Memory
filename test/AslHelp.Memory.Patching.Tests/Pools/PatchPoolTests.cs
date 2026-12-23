@@ -21,7 +21,7 @@ public class PatchPoolTests
         using (Assert.EnterMultipleScope())
         {
             Assert.That(firstRecord, Is.EqualTo(new MemoryRange(_start + 0xFFF8, 8)));
-            Assert.That(pool.NextCode, Is.EqualTo(_start + 20));
+            Assert.That(pool.NextCode, Is.EqualTo(_start + StubHeader.Size + 20 + StubHeader.Size));
             Assert.That(pool.GetNextRecord(12), Is.EqualTo(new MemoryRange(_start + 0xFFE8, 12)));
         }
     }
@@ -38,12 +38,12 @@ public class PatchPoolTests
         Assert.That(pool.GetNextRecord(8), Is.EqualTo(new MemoryRange(_start + 0xFFF0, 8)));
     }
 
-    // Code and record each get whole pages. An allocation is always a multiple of 64 KB.
+    // Code and record each get whole pages. The header counts as code. An allocation is always a multiple of 64 KB.
     [TestCase(1, 0, 0x1000, 0x1_0000)]
-    [TestCase(0xF000, 0x1000, 0x1000, 0x1_0000)]
-    [TestCase(0xF001, 0x1000, 0x1000, 0x2_0000)]
-    [TestCase(0xC000, 1, 0x4000, 0x1_0000)]
-    [TestCase(0xC001, 1, 0x4000, 0x2_0000)]
+    [TestCase(0xF000 - StubHeader.Size, 0x1000, 0x1000, 0x1_0000)]
+    [TestCase(0xF001 - StubHeader.Size, 0x1000, 0x1000, 0x2_0000)]
+    [TestCase(0xC000 - StubHeader.Size, 1, 0x4000, 0x1_0000)]
+    [TestCase(0xC001 - StubHeader.Size, 1, 0x4000, 0x2_0000)]
     [TestCase(1, 0x2_0000, 0x1000, 0x3_0000)]
     public void SizeFor_CodeAndRecord_ReturnsASizeThatBothFitIn(int codeLength, int recordSize, int pageSize, int expected)
     {
@@ -58,10 +58,10 @@ public class PatchPoolTests
     }
 
     // The last page belongs to the records, so code can fill the pages up to it and not a byte more.
-    [TestCase(0x1000, 0xF000, true)]
-    [TestCase(0x1000, 0xF001, false)]
-    [TestCase(0x4000, 0xC000, true)]
-    [TestCase(0x4000, 0xC001, false)]
+    [TestCase(0x1000, 0xF000 - StubHeader.Size, true)]
+    [TestCase(0x1000, 0xF001 - StubHeader.Size, false)]
+    [TestCase(0x4000, 0xC000 - StubHeader.Size, true)]
+    [TestCase(0x4000, 0xC001 - StubHeader.Size, false)]
     public void Fits_CodeUpToTheRecordPage_ReturnsWhetherItEndsAtThePageBorder(int pageSize, int codeSize, bool expected)
     {
         PatchPool pool = new(_start, PatchPool.DefaultSize, pageSize);
@@ -74,14 +74,14 @@ public class PatchPoolTests
     public void Fits_RecordWouldReachTheCodePage_ReturnsFalse()
     {
         PatchPool pool = new(_start, PatchPool.DefaultSize, 0x1000);
-        pool.Take(CreateStub(pool, 0xF000, 0x1000));
+        pool.Take(CreateStub(pool, 0xF000 - StubHeader.Size, 0x1000));
 
         Assert.That(pool.Fits(CreateStub(pool, 0, 8)), Is.False);
     }
 
-    // Code that ends 1 byte into a page keeps the records out of all of it.
-    [TestCase(0xE000, true)]
-    [TestCase(0xE001, false)]
+    // Code that ends 1 byte into a page keeps the records out of all of it. The second stub only consists of its header.
+    [TestCase(0xE000 - (2 * StubHeader.Size), true)]
+    [TestCase(0xE001 - (2 * StubHeader.Size), false)]
     public void Fits_RecordNeedsAnotherPage_ReturnsWhetherThatPageHasNoCode(int codeSize, bool expected)
     {
         PatchPool pool = new(_start, PatchPool.DefaultSize, 0x1000);
@@ -104,6 +104,7 @@ public class PatchPoolTests
 
     private static Stub CreateStub(PatchPool pool, int codeSize, int recordSize)
     {
-        return new(pool.NextCode, pool.GetNextRecord(recordSize), new byte[codeSize], 0, new([], 0, false, [], []), false);
+        StubHeader header = new(_start, [], ProcessIdentity.Current);
+        return new(pool.NextCode, header, pool.GetNextRecord(recordSize), new byte[codeSize], 0, new([], 0, false, [], []), false);
     }
 }

@@ -1,5 +1,6 @@
 using AslHelp.Memory.Patching.Pools;
 using AslHelp.Memory.Patching.Relocation;
+using AslHelp.Memory.Patching.Stubs;
 using AslHelp.Memory.Patching.Tests.Relocation;
 using Iced.Intel;
 using NUnit.Framework;
@@ -27,6 +28,11 @@ internal static class SessionTarget
     public const int FirstRecordOffset = PatchPool.DefaultSize - PatchPool.RecordAlignment;
 
     /// <summary>
+    ///     The number of bytes in the header right before each stub.
+    /// </summary>
+    public const int HeaderLength = StubHeader.Size;
+
+    /// <summary>
     ///     The number of bytes in a jump.
     /// </summary>
     public const int JumpLength = InstructionRelocator.JumpLength;
@@ -43,6 +49,11 @@ internal static class SessionTarget
 
     public static readonly Address Entry = new(0x1_0000_0100);
     public static readonly Address FirstPool = new(0x1_0010_0000);
+
+    /// <summary>
+    ///     The address that the jump of the first patch goes to.
+    /// </summary>
+    public static readonly Address FirstStub = FirstPool + HeaderLength;
 
     /// <summary>
     ///     The code of every function, which is push rbx / mov [rsp+8], rcx / ret.

@@ -182,10 +182,10 @@ public class LiveCallCaptureEdgeTests
         }
     }
 
-    // Only works for a capture of 1 register that is the first patch of its session. Its code is at the start of the 64 KB of
-    // memory of the session, and its record, the word and 1 slot, at the end.
+    // Only works for a capture of 1 register that is the first patch of its session. Its record, the word and 1 slot, is at the
+    // end of the 64 KB of memory of the session.
     private static Address FindRecord(FixtureChild child, Address function)
     {
-        return CodeFunctions.ReadJumpTarget(child, function) + 0x1_0000 - (2 * sizeof(ulong));
+        return CodeFunctions.ReadPoolEnd(child, function) - (2 * sizeof(ulong));
     }
 }

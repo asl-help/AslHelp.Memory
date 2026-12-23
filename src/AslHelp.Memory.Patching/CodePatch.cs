@@ -7,13 +7,14 @@ namespace AslHelp.Memory.Patching;
 /// </summary>
 public sealed class CodePatch
 {
-    internal CodePatch(Address entry, Address record, byte[] original, byte[] jump, PatchPool pool)
+    internal CodePatch(Address entry, Address record, byte[] original, byte[] replaced, byte[] jump, PatchPool pool)
     {
         Entry = entry;
         Jump = jump;
         Original = original;
         Pool = pool;
         Record = record;
+        Replaced = replaced;
     }
 
     /// <summary>
@@ -36,7 +37,7 @@ public sealed class CodePatch
     internal byte[] Jump { get; }
 
     /// <summary>
-    ///     Gets the bytes that <see cref="Jump"/> overwrites.
+    ///     Gets the code that <see cref="Jump"/> replaces, without the patches of exited processes.
     /// </summary>
     internal byte[] Original { get; }
 
@@ -44,4 +45,9 @@ public sealed class CodePatch
     ///     Gets the allocation that the jump goes to.
     /// </summary>
     internal PatchPool Pool { get; }
+
+    /// <summary>
+    ///     Gets the code that <see cref="Jump"/> replaces, which is the jump of an exited process's patch if there is one.
+    /// </summary>
+    internal byte[] Replaced { get; }
 }
