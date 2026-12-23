@@ -5,6 +5,7 @@ using NUnit.Framework;
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using IcedRegister = Iced.Intel.Register;
 
 namespace AslHelp.Memory.Patching.Tests.Stubs;
 
@@ -70,7 +71,7 @@ public class CallCountBodyTests
         [
             .. Decode(is64Bit: false, record)
                 .SelectMany(instruction => factory.GetInfo(instruction).GetUsedMemory())
-                .Where(memory => memory.Base == Register.None)
+                .Where(memory => memory.Base == IcedRegister.None)
                 .Select(memory => memory.Displacement)
         ];
 
@@ -89,7 +90,7 @@ public class CallCountBodyTests
             .. Decode(is64Bit).Where(instruction => factory
                 .GetInfo(instruction)
                 .GetUsedMemory()
-                .Any(memory => memory.Base is not (Register.ESP or Register.RSP)
+                .Any(memory => memory.Base is not (IcedRegister.ESP or IcedRegister.RSP)
                     && memory.Access is not (OpAccess.Read or OpAccess.CondRead)))
         ];
 
@@ -110,16 +111,16 @@ public class CallCountBodyTests
         InstructionInfoFactory factory = new();
         var instructions = Decode(is64Bit);
 
-        Register[] pushed = [.. instructions.Where(IsPush).Select(instruction => instruction.Op0Register)];
-        Register[] popped = [.. instructions.Where(IsPop).Select(instruction => instruction.Op0Register)];
-        HashSet<Register> changed =
+        IcedRegister[] pushed = [.. instructions.Where(IsPush).Select(instruction => instruction.Op0Register)];
+        IcedRegister[] popped = [.. instructions.Where(IsPop).Select(instruction => instruction.Op0Register)];
+        HashSet<IcedRegister> changed =
         [
             .. instructions
                 .Where(instruction => !IsPush(instruction) && !IsPop(instruction))
                 .SelectMany(instruction => factory.GetInfo(instruction).GetUsedRegisters())
                 .Where(used => used.Access is not (OpAccess.Read or OpAccess.CondRead))
                 .Select(used => used.Register)
-                .Where(register => register is not (Register.ESP or Register.RSP))
+                .Where(register => register is not (IcedRegister.ESP or IcedRegister.RSP))
         ];
 
         Assert.That(instructions, Is.Not.Empty);

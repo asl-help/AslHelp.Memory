@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Runtime.Versioning;
 
 namespace AslHelp.Memory.Remote.Tests;
@@ -12,6 +13,11 @@ namespace AslHelp.Memory.Remote.Tests;
 [SupportedOSPlatform("windows")]
 internal static class CodeFunctions
 {
+    /// <summary>
+    ///     The return value of the function from <see cref="WriteRegisterReader"/> when every register and flag reaches it.
+    /// </summary>
+    public const int RegisterReaderResult = 0x842_D701;
+
     /// <summary>
     ///     The return value of the function that <see cref="WriteFunction"/> writes.
     /// </summary>
@@ -75,6 +81,91 @@ internal static class CodeFunctions
         var address = child.Memory.Allocate(child.Tick, Size).Unwrap();
         child.Memory.Write(address, code).Unwrap();
         return address;
+    }
+
+    /// <summary>
+    ///     Writes a function that calls another one a number of times with a value in every register but the stack pointer and
+    ///     returns its last return value.
+    /// </summary>
+    /// <remarks>
+    ///     The function to call has to leave its arguments on the stack. The slot after the last stack argument has the
+    ///     address right after that slot. A 32-bit child only uses the lower halves of the first 8 values.
+    /// </remarks>
+    /// <param name="child">The child.</param>
+    /// <param name="is32Bit">Whether the child is 32-bit.</param>
+    /// <param name="function">The address of the function to call.</param>
+    /// <param name="registers">The values of the 16 general-purpose registers. The one of the stack pointer isn't used.</param>
+    /// <param name="floatRegisters">The lower halves of the first <c>xmm</c> registers.</param>
+    /// <param name="stack">The value of each stack slot after the return address.</param>
+    /// <param name="calls">The number of calls.</param>
+    /// <returns>
+    ///     The address of the calling function.
+    /// </returns>
+    public static Address WriteArgumentCaller(
+        FixtureChild child,
+        bool is32Bit,
+        Address function,
+        ulong[] registers,
+        ulong[] floatRegisters,
+        ulong[] stack,
+        int calls)
+    {
+        const int CallLength = 5;
+        const int LoopLength = 6;
+        const int StackPointer = 4;
+
+        // The registers that a function has to restore before it returns. A 64-bit child also has r12 to r15.
+        byte[] push = is32Bit
+            ? [0x53, 0x55, 0x56, 0x57]
+            : [0x53, 0x55, 0x56, 0x57, 0x41, 0x54, 0x41, 0x55, 0x41, 0x56, 0x41, 0x57];
+        byte[] pop = is32Bit
+            ? [0x5F, 0x5E, 0x5D, 0x5B]
+            : [0x41, 0x5F, 0x41, 0x5E, 0x41, 0x5D, 0x41, 0x5C, 0x5F, 0x5E, 0x5D, 0x5B];
+        List<byte> code = [.. push, 0x68, .. BitConverter.GetBytes(calls)]; // push calls
+
+        int loopOffset = code.Count;
+        code.Add(0x54);                                                     // push rsp
+        for (int i = stack.Length - 1; i >= 0; i--)
+        {
+            code.AddRange(LoadRax(is32Bit, new Address(stack[i])));
+            code.Add(0x50);                                                 // push rax
+        }
+
+        for (int i = 0; i < floatRegisters.Length; i++)
+        {
+            byte operand = (byte)(0xC0 | ((i & 7) << 3));
+            code.AddRange(LoadRax(is32Bit, new Address(floatRegisters[i])));
+            code.AddRange(is32Bit
+                ? [0x66, 0x0F, 0x6E, operand]                                // movd xmm, eax
+                : [0x66, (byte)(i < 8 ? 0x48 : 0x4C), 0x0F, 0x6E, operand]); // movq xmm, rax
+        }
+
+        for (int i = 0; i < (is32Bit ? 8 : 16); i++)
+        {
+            if (i == StackPointer)
+            {
+                continue;
+            }
+
+            byte opcode = (byte)(0xB8 + (i & 7));
+            code.AddRange(is32Bit
+                ? [opcode, .. BitConverter.GetBytes(unchecked((uint)registers[i]))]               // mov r32, value
+                : [(byte)(i < 8 ? 0x48 : 0x49), opcode, .. BitConverter.GetBytes(registers[i])]); // mov r64, value
+        }
+
+        var caller = child.Memory.Allocate(child.Tick, Size).Unwrap();
+        int distance = (int)(function - (caller + code.Count + CallLength));
+        int stackSize = (stack.Length + 1) * (is32Bit ? sizeof(uint) : sizeof(ulong));
+        byte[] prefix = is32Bit ? [] : [0x48];
+        code.AddRange([0xE8, .. BitConverter.GetBytes(distance)]);                   // call function
+        code.AddRange([.. prefix, 0x81, 0xC4, .. BitConverter.GetBytes(stackSize)]); // add rsp, stackSize
+        code.AddRange([0xFF, 0x0C, 0x24]);                                           // dec dword [rsp]
+
+        distance = loopOffset - (code.Count + LoopLength);
+        code.AddRange([0x0F, 0x85, .. BitConverter.GetBytes(distance)]);             // jnz to the push rsp
+        code.AddRange([0x59, .. pop, .. Return(is32Bit)]);                           // pop rcx
+        child.Memory.Write(caller, [.. code]).Unwrap();
+        return caller;
     }
 
     /// <summary>
@@ -196,6 +287,47 @@ internal static class CodeFunctions
             .. Return(is32Bit)
         ];
         return Write(child, code);
+    }
+
+    /// <summary>
+    ///     Writes a function that adds up 4 registers and the flags and a second function that sets them and calls the first.
+    /// </summary>
+    /// <param name="child">The child.</param>
+    /// <param name="is32Bit">Whether the child is 32-bit.</param>
+    /// <returns>
+    ///     The addresses of the calling function, of the function it calls and of the instruction after the call.
+    /// </returns>
+    public static (Address Start, Address Function, Address ReturnAddress) WriteRegisterReader(FixtureChild child, bool is32Bit)
+    {
+        const int CallEnd = 27;
+        const int FunctionOffset = 0x40;
+
+        var start = Write(
+            child,
+            [
+                0x53,                                             // push rbx
+                0xB8, 0x01, 0xD7, 0x00, 0x00,                     // mov eax, 0xD701
+                0xBB, 0x00, 0x00, 0x02, 0x00,                     // mov ebx, 0x20000
+                0xB9, 0x00, 0x00, 0x40, 0x00,                     // mov ecx, 0x400000
+                0xBA, 0x00, 0x00, 0x00, 0x08,                     // mov edx, 0x8000000
+                0x9E,                                             // sahf (sets 5 flags from the 0xD7 in ah)
+                0xE8, FunctionOffset - CallEnd, 0x00, 0x00, 0x00, // call function
+                0x5B,                                             // pop rbx
+                .. Return(is32Bit)
+            ]);
+        var function = start + FunctionOffset;
+        child.Memory
+            .Write(
+                function,
+                [
+                    0x9F,       // lahf
+                    0x01, 0xD8, // add eax, ebx
+                    0x01, 0xC8, // add eax, ecx
+                    0x01, 0xD0, // add eax, edx
+                    0xC3        // ret
+                ])
+            .Unwrap();
+        return (start, function, start + CallEnd);
     }
 
     /// <summary>

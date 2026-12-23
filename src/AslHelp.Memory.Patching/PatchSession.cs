@@ -16,8 +16,8 @@ namespace AslHelp.Memory.Patching;
 /// </summary>
 /// <remarks>
 ///     <para>
-///         <see cref="CountCalls"/>, <see cref="Install"/> and <see cref="Dispose"/> can be called from several threads at
-///         the same time.
+///         <see cref="CaptureCalls"/>, <see cref="CountCalls"/>, <see cref="Install"/> and <see cref="Dispose"/> can be called
+///         from several threads at the same time.
 ///     </para>
 ///     <para>
 ///         Several sessions can patch the same function. Dispose the last session first, because a session doesn't restore
@@ -50,6 +50,29 @@ public sealed class PatchSession : IDisposable
         _memory = memory ?? throw new ArgumentNullException(nameof(memory));
         _logger = logger ?? new Logger();
         _is64Bit = memory.Layout.PointerSize == sizeof(ulong);
+    }
+
+    /// <summary>
+    ///     Patches a function so that it copies the arguments of its latest call.
+    /// </summary>
+    /// <remarks>
+    ///     A call from one thread isn't captured while the arguments of a call from another thread are being copied.
+    /// </remarks>
+    /// <param name="entry">The address of the first instruction of the function.</param>
+    /// <param name="arguments">The arguments to copy.</param>
+    /// <returns>
+    ///     The capture, an <see cref="UnencodableArgumentError"/> if an argument is in a register that the process doesn't have
+    ///     or larger than its register, or the error of <see cref="Install"/>.
+    /// </returns>
+    public Result<CallCapture> CaptureCalls(Address entry, params ReadOnlySpan<CallArgument> arguments)
+    {
+        if (!CaptureLayout.Create(arguments, _is64Bit).TryUnwrap(out var layout, out var error)
+            || !Install(entry, new CaptureBody(layout)).TryUnwrap(out var patch, out error))
+        {
+            return error;
+        }
+
+        return new CallCapture(_memory, patch.Record, layout);
     }
 
     /// <summary>

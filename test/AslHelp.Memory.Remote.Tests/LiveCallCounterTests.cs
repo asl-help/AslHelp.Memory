@@ -126,35 +126,8 @@ public class LiveCallCounterTests
     [TestCase(true)]
     public void CountCalls_RegistersAndFlagsSetBeforeTheCall_ReachTheFunction(bool is32Bit)
     {
-        const int CallEnd = 27;
-        const int FunctionOffset = 0x40;
-
         using var child = is32Bit ? FixtureChild.Start32Bit() : FixtureChild.Start();
-        var start = CodeFunctions.Write(
-            child,
-            [
-                0x53,                                             // push rbx
-                0xB8, 0x01, 0xD7, 0x00, 0x00,                     // mov eax, 0xD701
-                0xBB, 0x00, 0x00, 0x02, 0x00,                     // mov ebx, 0x20000
-                0xB9, 0x00, 0x00, 0x40, 0x00,                     // mov ecx, 0x400000
-                0xBA, 0x00, 0x00, 0x00, 0x08,                     // mov edx, 0x8000000
-                0x9E,                                             // sahf (sets 5 flags from the 0xD7 in ah)
-                0xE8, FunctionOffset - CallEnd, 0x00, 0x00, 0x00, // call function
-                0x5B,                                             // pop rbx
-                .. CodeFunctions.Return(is32Bit)
-            ]);
-        var function = start + FunctionOffset;
-        child.Memory
-            .Write(
-                function,
-                [
-                    0x9F,       // lahf
-                    0x01, 0xD8, // add eax, ebx
-                    0x01, 0xC8, // add eax, ecx
-                    0x01, 0xD0, // add eax, edx
-                    0xC3        // ret
-                ])
-            .Unwrap();
+        var (start, function, _) = CodeFunctions.WriteRegisterReader(child, is32Bit);
         using PatchSession session = new(child.Memory);
 
         var counter = session.CountCalls(function).Unwrap();
@@ -162,7 +135,7 @@ public class LiveCallCounterTests
 
         using (Assert.EnterMultipleScope())
         {
-            Assert.That(exitCode, Is.EqualTo(0x842_D701));
+            Assert.That(exitCode, Is.EqualTo(CodeFunctions.RegisterReaderResult));
             Assert.That(counter.ReadCount().Unwrap(), Is.EqualTo(1));
         }
     }

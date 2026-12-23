@@ -13,6 +13,21 @@ public class SRTests
         Assert.That(SR.UndecodableInstruction, Is.EqualTo("Couldn't decode the instruction at {0}."));
     }
 
+    // The argument describes itself. A size and a number of reads are plain numbers.
+    [Test]
+    public void Message_EachCaptureError_WritesItsValues()
+    {
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(
+                new CaptureInProgressError(new Address(0x1000), 8).Message,
+                Is.EqualTo("The record at 0x1000 was being written on each of 8 reads."));
+            Assert.That(
+                new UnencodableArgumentError(CallArgument.InRegister(Register.R8, 4), 4).Message,
+                Is.EqualTo("The argument 'r8, 4 bytes' can't be captured in a process with 4-byte pointers."));
+        }
+    }
+
     // A log line starts with what happened and ends with its values.
     [Test]
     public void Message_EachSessionLogLine_WritesItsValues()

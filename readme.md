@@ -4,7 +4,7 @@
 [![AslHelp.Memory.Remote on NuGet](https://img.shields.io/nuget/vpre/AslHelp.Memory.Remote?label=AslHelp.Memory.Remote)](https://www.nuget.org/packages/AslHelp.Memory.Remote)
 [![AslHelp.Memory.Patching on NuGet](https://img.shields.io/nuget/vpre/AslHelp.Memory.Patching?label=AslHelp.Memory.Patching)](https://www.nuget.org/packages/AslHelp.Memory.Patching)
 
-AslHelp.Memory is a .NET library that reads another process's memory, with pointers of any size in either byte order. The `AslHelp.Memory.Remote` package reads a running Windows process. The `AslHelp.Memory.Patching` package counts the calls of functions in it and runs your own code at their start.
+AslHelp.Memory is a .NET library that reads another process's memory, with pointers of any size in either byte order. The `AslHelp.Memory.Remote` package reads a running Windows process. The `AslHelp.Memory.Patching` package counts the calls of functions in it, reads their arguments and runs your own code at their start.
 
 ## Install
 
@@ -192,6 +192,29 @@ ulong calls = counter.ReadCount().Unwrap();
 ```
 
 `CountCalls` returns an error when the function can't be patched, for example because it's shorter than the 5 bytes of the patch. `Dispose` puts the original code of every function back and releases the memory of the patches. Pass a `Logger` to the session to log what it has to leave in the process, such as memory that a thread still runs in.
+
+### Reading the arguments of a function
+
+`CaptureCalls` patches a function so that it copies its arguments on every call:
+
+```cs
+var capture = session
+    .CaptureCalls(
+        entry,
+        CallArgument.InRegister(Register.Rcx, 8),              // the pointer in rcx
+        CallArgument.InFloatRegister(1, 4),                    // the float in xmm1
+        CallArgument.InRegister(Register.Rcx, 4).Follow(0x18)) // the 4 bytes at rcx + 0x18
+    .Unwrap();
+
+if (capture.ReadCall().Unwrap() is { } call)
+{
+    Address player = call.ReadPointer(0);
+    float damage = call.Read<float>(1);
+    int health = call.Read<int>(2);
+}
+```
+
+`ReadCall` returns the latest call, or `null` if there was none yet. `CallArgument.OnStack` takes the index of an argument on the stack, counted in slots of a pointer's size after the return address.
 
 ### Running code at the start of a function
 

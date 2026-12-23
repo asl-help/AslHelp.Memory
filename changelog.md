@@ -13,10 +13,16 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/2.0.0/),
 - Added the package AslHelp.Memory.Patching, which runs code of your own at the start of functions in a running x86 or x64 process.
 - Added `PatchSession`. `Install(entry, body)` patches a function so that it runs the code of a body first. `Dispose` puts the original code of every patched function back.
 - Added `IStubBody`, which writes that code with a `CodeWriter` and sets the size of its record, the memory each patch has for its data.
-- Added `CodeWriter`, which collects machine code and appends absolute and relative addresses to it.
+- Added `CodeWriter`, which collects machine code and appends integers and absolute and relative addresses to it.
 - Added `CodePatch`, which `Install` returns. It has the `Entry` of the function and the address of the `Record`.
 - Added `PatchSession.CountCalls(entry)`, which patches a function so that it counts its calls. It returns a `CallCounter`, whose `ReadCount` reads the 64-bit count.
-- Added `UndecodableInstructionError`, `BranchIntoInstructionError`, `FunctionTooShortError` and `TargetOutOfReachError`, which `CountCalls` and `Install` return when the first instructions of a function can't be copied.
+- Added `PatchSession.CaptureCalls(entry, arguments)`, which patches a function so that it copies the arguments of its latest call. It returns a `CallCapture`, whose `ReadCall` returns a `CapturedCall`, or `null` before the first call.
+- Added `CallArgument`, which describes where an argument is with `InRegister`, `InFloatRegister` or `OnStack`. `Follow` copies what it points to instead.
+- Added `Register`, the general-purpose registers for `CallArgument.InRegister`.
+- Added `CapturedCall`, which has the `Number` of a call and reads its arguments with `Read<T>`, `ReadPointer` and `GetBytes`.
+- Added `UnencodableArgumentError`, which `CaptureCalls` returns for an argument in a register that the process doesn't have or with more bytes than its register.
+- Added `CaptureInProgressError`, which `ReadCall` returns when calls kept writing the arguments during the read.
+- Added `UndecodableInstructionError`, `BranchIntoInstructionError`, `FunctionTooShortError` and `TargetOutOfReachError`, which `CaptureCalls`, `CountCalls` and `Install` return when the first instructions of a function can't be copied.
 
 ### Changed
 - Made `RemoteProcessMemory.Write` flush the instruction cache after the write.

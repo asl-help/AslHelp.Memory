@@ -15,6 +15,9 @@
   <data name="BranchIntoInstruction" xml:space="preserve">
     <value>The branch at {0} goes to {1}, the middle of an instruction.</value>
   </data>
+  <data name="CaptureInProgress" xml:space="preserve">
+    <value>The record at {0} was being written on each of {1} reads.</value>
+  </data>
   <data name="FunctionTooShort" xml:space="preserve">
     <value>The function at {0} ends after {1} bytes, before the 5 a jump needs.</value>
   </data>
@@ -44,5 +47,8 @@
   </data>
   <data name="UndecodableInstruction" xml:space="preserve">
     <value>Couldn't decode the instruction at {0}.</value>
+  </data>
+  <data name="UnencodableArgument" xml:space="preserve">
+    <value>The argument '{0}' can't be captured in a process with {1}-byte pointers.</value>
   </data>
 </root>

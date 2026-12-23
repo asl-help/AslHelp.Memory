@@ -50,6 +50,17 @@ public sealed class CodeWriter
     }
 
     /// <summary>
+    ///     Appends the 4 bytes of an integer.
+    /// </summary>
+    /// <param name="value">The integer.</param>
+    public void EmitInt32(int value)
+    {
+        Span<byte> bytes = stackalloc byte[sizeof(int)];
+        BinaryPrimitives.WriteInt32LittleEndian(bytes, value);
+        Emit(bytes);
+    }
+
+    /// <summary>
     ///     Appends the 32-bit displacement at the end of a jump, a call or an instruction with a RIP-relative operand.
     /// </summary>
     /// <param name="target">The address the instruction refers to, within 2 GB of the code.</param>
@@ -67,12 +78,5 @@ public sealed class CodeWriter
     internal byte[] ToArray()
     {
         return [.. _code];
-    }
-
-    private void EmitInt32(int value)
-    {
-        Span<byte> bytes = stackalloc byte[sizeof(int)];
-        BinaryPrimitives.WriteInt32LittleEndian(bytes, value);
-        Emit(bytes);
     }
 }
