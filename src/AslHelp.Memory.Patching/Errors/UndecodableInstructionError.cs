@@ -1,13 +1,13 @@
-namespace AslHelp.Memory.Patching.Relocation.Errors;
+namespace AslHelp.Memory.Patching.Errors;
 
 /// <summary>
-///     Represents an instruction that can't be copied, because its length isn't certain.
+///     Represents an instruction at the entry of a function that a patch can't copy, because its length isn't certain.
 /// </summary>
 /// <remarks>
 ///     The message is formatted each time something reads it.
 /// </remarks>
 /// <param name="Address">The address of the instruction.</param>
-internal sealed record UndecodableInstructionError(
+public sealed record UndecodableInstructionError(
     Address Address) : ResultError
 {
     /// <inheritdoc/>

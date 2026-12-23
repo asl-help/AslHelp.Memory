@@ -18,6 +18,27 @@
   <data name="FunctionTooShort" xml:space="preserve">
     <value>The function at {0} ends after {1} bytes, before the 5 a jump needs.</value>
   </data>
+  <data name="LogEntryChanged" xml:space="preserve">
+    <value>entry changed by something else: {0}</value>
+  </data>
+  <data name="LogEntryNotRestored" xml:space="preserve">
+    <value>entry not restored: {0}: {1}</value>
+  </data>
+  <data name="LogPoolNotReleased" xml:space="preserve">
+    <value>pool not released: {0}: {1}</value>
+  </data>
+  <data name="LogPoolStaysAllocated" xml:space="preserve">
+    <value>pool stays allocated: {0}</value>
+  </data>
+  <data name="LogThreadsNotFound" xml:space="preserve">
+    <value>threads not found: {0}: {1}</value>
+  </data>
+  <data name="LogThreadsNotSuspended" xml:space="preserve">
+    <value>threads not suspended: {0}</value>
+  </data>
+  <data name="SessionDisposed" xml:space="preserve">
+    <value>The session is disposed.</value>
+  </data>
   <data name="TargetOutOfReach" xml:space="preserve">
     <value>The target {0} is out of 32-bit reach of the copy at {1}.</value>
   </data>

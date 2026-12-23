@@ -16,6 +16,7 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <ProjectReference Include="$(SrcPath)/AslHelp.Memory.Patching/AslHelp.Memory.Patching.csproj" />
     <ProjectReference Include="$(SrcPath)/AslHelp.Memory.Remote/AslHelp.Memory.Remote.csproj" />
   </ItemGroup>
 
@@ -25,6 +26,12 @@
     <PackageReference Include="NUnit" />
     <PackageReference Include="NUnit.Analyzers" />
     <PackageReference Include="NUnit3TestAdapter" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Compile Include="$(TestPath)/AslHelp.Memory.Patching.Tests/Bodies/CopyBody.cs" Link="Bodies/%(Filename)%(Extension)" />
+    <Compile Include="$(TestPath)/AslHelp.Memory.Patching.Tests/Bodies/CountBody.cs" Link="Bodies/%(Filename)%(Extension)" />
+    <Compile Include="$(TestPath)/AslHelp.Memory.Patching.Tests/Bodies/SizedBody.cs" Link="Bodies/%(Filename)%(Extension)" />
   </ItemGroup>
 
   <ItemGroup>

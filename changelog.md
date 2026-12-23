@@ -7,9 +7,15 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/2.0.0/),
 ## [Unreleased]
 
 ### Added
-- Added `IMemoryPatcher`, which allocates and releases executable memory within a 32-bit displacement of an address and suspends every thread of a target. `RemoteProcessMemory` implements it.
-- Added `IThreadSuspension`, the disposable that `SuspendThreads` returns. `MoveThreads` moves the threads whose instruction pointer is at an address to another address. `Dispose` resumes the threads.
+- Added `IMemoryPatcher`, which allocates and releases executable memory within a 32-bit displacement of an address and suspends every thread of a target. It derives from `IMemory` and `IMemoryWriter`. `RemoteProcessMemory` implements it.
+- Added `IThreadSuspension`, the disposable that `SuspendThreads` returns. `MoveThreads` moves the threads whose instruction pointer is at an address to another address. `IsAnyThreadIn` checks whether the instruction pointer of a thread is in a range. `Dispose` resumes the threads.
 - Added `ThreadNotSuspendedError`, returned with the thread ID when a thread can't be suspended.
+- Added the package AslHelp.Memory.Patching, which runs code of your own at the start of functions in a running x86 or x64 process.
+- Added `PatchSession`. `Install(entry, body)` patches a function so that it runs the code of a body first. `Dispose` puts the original code of every patched function back.
+- Added `IStubBody`, which writes that code with a `CodeWriter` and sets the size of its record, the memory each patch has for its data.
+- Added `CodeWriter`, which collects machine code and appends absolute and relative addresses to it.
+- Added `CodePatch`, which `Install` returns. It has the `Entry` of the function and the address of the `Record`.
+- Added `UndecodableInstructionError`, `BranchIntoInstructionError`, `FunctionTooShortError` and `TargetOutOfReachError`, which `Install` returns when the first instructions of a function can't be copied.
 
 ### Changed
 - Made `RemoteProcessMemory.Write` flush the instruction cache after the write.

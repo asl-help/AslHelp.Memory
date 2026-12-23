@@ -46,6 +46,31 @@ public class Wow64PatcherTests
         }
     }
 
+    // The 32-bit instruction pointer is compared, not the one of the 64-bit code that WOW64 runs the thread in.
+    [Test]
+    public void IsAnyThreadIn_Child32BitThreadInTheRange_ReturnsTrue()
+    {
+        using var child = FixtureChild.Start32Bit();
+        var block = child.Memory.Allocate(child.Tick, Size).Unwrap();
+
+        // Writes a jump to itself, so a thread that a failed test leaves there does nothing until the child ends.
+        child.Memory.Write(block, [0xEB, 0xFE]).Unwrap();
+
+        using var suspension = child.Memory.SuspendThreads().Unwrap();
+        var address = ThreadProbe.InstructionPointers(child.Process, Environment.Is64BitProcess).Values.First();
+
+        suspension.MoveThreads(address, block).Unwrap();
+        var inside = suspension.IsAnyThreadIn(new(block, Size));
+        var after = suspension.IsAnyThreadIn(new(block + Size, Size));
+        suspension.MoveThreads(block, address).Unwrap();
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(inside.Unwrap(), Is.True);
+            Assert.That(after.Unwrap(), Is.False);
+        }
+    }
+
     // The 32-bit instruction pointer is moved, not the one of the 64-bit code that WOW64 runs the thread in.
     [Test]
     public void MoveThreads_Child32Bit_SetsItsInstructionPointer()

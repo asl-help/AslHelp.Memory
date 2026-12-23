@@ -59,6 +59,25 @@ internal sealed class RemoteThreadSuspension : IThreadSuspension
     }
 
     /// <inheritdoc/>
+    public Result<bool> IsAnyThreadIn(MemoryRange range)
+    {
+        foreach (var (id, thread) in _threads)
+        {
+            if (!_context.TryReadInstructionPointer(thread, out var current, out int error))
+            {
+                return RemoteMemoryError.ThreadContextUnavailable(id, error);
+            }
+
+            if (range.Contains(current))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /// <inheritdoc/>
     public Result MoveThreads(Address oldAddress, Address newAddress)
     {
         foreach (var (id, thread) in _threads)

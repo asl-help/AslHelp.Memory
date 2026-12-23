@@ -1,4 +1,4 @@
-using AslHelp.Memory.Patching.Relocation.Errors;
+using AslHelp.Memory.Patching.Errors;
 using NUnit.Framework;
 
 namespace AslHelp.Memory.Patching.Tests;
@@ -11,6 +11,23 @@ public class SRTests
     public void Property_AMessage_ReadsItsText()
     {
         Assert.That(SR.UndecodableInstruction, Is.EqualTo("Couldn't decode the instruction at {0}."));
+    }
+
+    // A log line starts with what happened and ends with its values.
+    [Test]
+    public void Message_EachSessionLogLine_WritesItsValues()
+    {
+        Address address = new(0x1000);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(SR.FormatLogEntryChanged(address), Is.EqualTo("entry changed by something else: 0x1000"));
+            Assert.That(SR.FormatLogEntryNotRestored(address, "reason"), Is.EqualTo("entry not restored: 0x1000: reason"));
+            Assert.That(SR.FormatLogPoolNotReleased(address, "reason"), Is.EqualTo("pool not released: 0x1000: reason"));
+            Assert.That(SR.FormatLogPoolStaysAllocated(address), Is.EqualTo("pool stays allocated: 0x1000"));
+            Assert.That(SR.FormatLogThreadsNotFound(address, "reason"), Is.EqualTo("threads not found: 0x1000: reason"));
+            Assert.That(SR.FormatLogThreadsNotSuspended("reason"), Is.EqualTo("threads not suspended: reason"));
+        }
     }
 
     // An Address writes its own 0x prefix. The length is a plain number.

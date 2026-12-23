@@ -6,7 +6,6 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Runtime.Versioning;
-using System.Threading;
 using Windows.Win32;
 using Windows.Win32.Foundation;
 using Windows.Win32.System.Threading;
@@ -32,7 +31,7 @@ public class RunningThreadTests
         using var first = CodeThread.Start(child.Process, loop);
         using var second = CodeThread.Start(child.Process, loop);
 
-        using (var suspension = SuspendInside(child, is32Bit, loop, first, second))
+        using (var suspension = ThreadProbe.SuspendAt(child, is32Bit, loop, first, second))
         {
             suspension.MoveThreads(loop, loop + ExitOffset).Unwrap();
         }
@@ -53,7 +52,7 @@ public class RunningThreadTests
         var loop = WriteLoop(child, is32Bit);
         using var first = CodeThread.Start(child.Process, loop);
         using var second = CodeThread.Start(child.Process, loop);
-        using var suspension = SuspendInside(child, is32Bit, loop, first, second);
+        using var suspension = ThreadProbe.SuspendAt(child, is32Bit, loop, first, second);
         var before = Pointers(child, is32Bit);
 
         var move = suspension.MoveThreads(loop, loop);
@@ -199,26 +198,6 @@ public class RunningThreadTests
     private static Dictionary<int, Address> Pointers(FixtureChild child, bool is32Bit)
     {
         return ThreadProbe.InstructionPointers(child.Process, is32Bit && Environment.Is64BitProcess);
-    }
-
-    // Suspends again until every thread arrived at the loop, because a new thread runs system code first.
-    private static IThreadSuspension SuspendInside(FixtureChild child, bool is32Bit, Address loop, params CodeThread[] threads)
-    {
-        IThreadSuspension? suspension = null;
-
-        bool arrived = SpinWait.SpinUntil(
-            () =>
-            {
-                suspension?.Dispose();
-                suspension = child.Memory.SuspendThreads().Unwrap();
-                var pointers = Pointers(child, is32Bit);
-
-                return threads.All(thread => pointers[thread.Id] == loop);
-            },
-            TimeSpan.FromSeconds(10));
-
-        Assert.That(arrived, Is.True, "The threads didn't arrive at the loop.");
-        return suspension!;
     }
 
     // Writes code that starts the next thread at its own address and exits. After 128 threads, the next one sleeps until

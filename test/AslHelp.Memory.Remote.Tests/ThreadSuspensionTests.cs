@@ -82,6 +82,31 @@ public class ThreadSuspensionTests
         }
     }
 
+    // A thread at the first byte of a range is in it. One at the first byte after a range isn't.
+    [Test]
+    public void IsAnyThreadIn_ThreadInTheRange_ReturnsTrue()
+    {
+        using var child = FixtureChild.Start();
+        var block = child.Memory.Allocate(child.Tick, Size).Unwrap();
+        child.Memory.Write(block + 0x10, _loop).Unwrap();
+
+        using var suspension = child.Memory.SuspendThreads().Unwrap();
+        var address = ThreadProbe.InstructionPointers(child.Process, isWow64: false).Values.First();
+
+        suspension.MoveThreads(address, block + 0x10).Unwrap();
+        var inside = suspension.IsAnyThreadIn(new(block + 0x10, 1));
+        var before = suspension.IsAnyThreadIn(new(block, 0x10));
+        var after = suspension.IsAnyThreadIn(new(block + 0x11, 0x10));
+        suspension.MoveThreads(block + 0x10, address).Unwrap();
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(inside.Unwrap(), Is.True);
+            Assert.That(before.Unwrap(), Is.False);
+            Assert.That(after.Unwrap(), Is.False);
+        }
+    }
+
     // Only a thread at the address gets a new instruction pointer.
     [Test]
     public void MoveThreads_ThreadAtTheAddress_SetsItsInstructionPointer()

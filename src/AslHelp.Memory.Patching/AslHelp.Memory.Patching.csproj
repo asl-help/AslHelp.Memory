@@ -9,6 +9,7 @@
   </ItemGroup>
 
   <ItemGroup>
+    <PackageReference Include="AslHelp.Logging" />
     <PackageReference Include="System.Memory" />
   </ItemGroup>
 

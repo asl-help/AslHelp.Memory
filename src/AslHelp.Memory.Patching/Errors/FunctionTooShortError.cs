@@ -1,14 +1,14 @@
-namespace AslHelp.Memory.Patching.Relocation.Errors;
+namespace AslHelp.Memory.Patching.Errors;
 
 /// <summary>
-///     Represents a function that ends before the bytes a jump needs, with other code right after it.
+///     Represents a function that is shorter than the jump a patch writes at its entry, with other code right after it.
 /// </summary>
 /// <remarks>
 ///     The message is formatted each time something reads it.
 /// </remarks>
 /// <param name="Address">The address of the function.</param>
 /// <param name="Length">The number of bytes up to the end of the function.</param>
-internal sealed record FunctionTooShortError(
+public sealed record FunctionTooShortError(
     Address Address,
     int Length) : ResultError
 {

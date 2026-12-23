@@ -1,10 +1,13 @@
 using AslHelp.Memory.Remote.Win32;
 using Microsoft.Win32.SafeHandles;
 using NUnit.Framework;
+using System;
 using System.Collections.Generic;
 using System.Diagnostics;
+using System.Linq;
 using System.Runtime.InteropServices;
 using System.Runtime.Versioning;
+using System.Threading;
 using Windows.Win32;
 using Windows.Win32.Foundation;
 using Windows.Win32.System.Threading;
@@ -57,6 +60,36 @@ internal static class ThreadProbe
 
         Assert.That(thread.IsInvalid, Is.False, $"Thread {id} failed to open with error {error}.");
         return thread;
+    }
+
+    /// <summary>
+    ///     Suspends the threads of a child while some of them stand at an address.
+    /// </summary>
+    /// <param name="child">The child.</param>
+    /// <param name="is32Bit">Whether the child is 32-bit.</param>
+    /// <param name="address">The address, which the threads don't leave once they arrived.</param>
+    /// <param name="threads">The threads to wait for. The test fails when one isn't there after 10 s.</param>
+    /// <returns>
+    ///     The suspended threads.
+    /// </returns>
+    public static IThreadSuspension SuspendAt(FixtureChild child, bool is32Bit, Address address, params CodeThread[] threads)
+    {
+        IThreadSuspension? suspension = null;
+
+        // Suspends again until every thread arrived, because a new thread runs system code first.
+        bool arrived = SpinWait.SpinUntil(
+            () =>
+            {
+                suspension?.Dispose();
+                suspension = child.Memory.SuspendThreads().Unwrap();
+                var pointers = InstructionPointers(child.Process, is32Bit && Environment.Is64BitProcess);
+
+                return threads.All(thread => pointers[thread.Id] == address);
+            },
+            TimeSpan.FromSeconds(10));
+
+        Assert.That(arrived, Is.True, $"The threads didn't arrive at {address}.");
+        return suspension!;
     }
 
     /// <summary>

@@ -1,4 +1,4 @@
-using AslHelp.Memory.Patching.Relocation.Errors;
+using AslHelp.Memory.Patching.Errors;
 using System;
 using System.Buffers.Binary;
 using System.Collections.Generic;
@@ -14,6 +14,11 @@ internal static class InstructionRelocator
     ///     The length of a <c>jmp rel32</c>, which is the number of bytes a copy has to make room for.
     /// </summary>
     public const int JumpLength = 5;
+
+    /// <summary>
+    ///     The highest number of bytes a copy replaces, when the longest instruction starts at the last byte of the jump.
+    /// </summary>
+    public const int MaxDisplacedLength = JumpLength - 1 + InstructionDecoder.MaxInstructionLength;
 
     private const int DisplacementSize = 4;
 
@@ -46,6 +51,7 @@ internal static class InstructionRelocator
         }
 
         byte[] copy = new byte[newLength];
+        List<RelocatedInstruction> branchedInstructions = [];
         bool containsCall = instructions.Exists(instruction => instruction.Kind is InstructionKind.Call);
         for (int i = 0; i < offsets.Length; i++)
         {
@@ -72,9 +78,22 @@ internal static class InstructionRelocator
                 int index = Array.FindLastIndex(offsets, offset => offset.OldOffset <= targetOffset);
                 var container = instructions[index];
                 int skippedLength = (int)targetOffset - offsets[index].OldOffset;
-                if (!TryDecodeTail(code[offsets[index].OldOffset..], container, skippedLength, is64Bit, out bool tailContainsCall))
+                if (!TryDecodeTail(
+                    code[offsets[index].OldOffset..],
+                    container,
+                    skippedLength,
+                    is64Bit,
+                    out var tailOffsets,
+                    out bool tailContainsCall))
                 {
                     return new BranchIntoInstructionError(oldAddress + oldOffset, target);
+                }
+
+                foreach (int tailOffset in tailOffsets)
+                {
+                    branchedInstructions.Add(new(
+                        offsets[index].OldOffset + tailOffset,
+                        offsets[index].NewOffset + GetNewSkippedLength(container, tailOffset)));
                 }
 
                 containsCall |= tailContainsCall;
@@ -93,7 +112,7 @@ internal static class InstructionRelocator
             WriteRelative(source, instruction, displacement, destination);
         }
 
-        return new RelocatedCode(copy, length, containsCall, offsets);
+        return new RelocatedCode(copy, length, containsCall, offsets, [.. branchedInstructions]);
     }
 
     // Returns the instructions that cover the bytes of the jump, or fewer when the function ends in front of padding.
@@ -155,8 +174,15 @@ internal static class InstructionRelocator
 
     // Decodes the bytes after the skipped ones up to the end of the instruction. Fails when they do something else in the
     // copy, which has other bytes in place of the relative operand.
-    private static bool TryDecodeTail(ReadOnlySpan<byte> code, Instruction instruction, int skippedLength, bool is64Bit, out bool containsCall)
+    private static bool TryDecodeTail(
+        ReadOnlySpan<byte> code,
+        Instruction instruction,
+        int skippedLength,
+        bool is64Bit,
+        out List<int> offsets,
+        out bool containsCall)
     {
+        offsets = [];
         containsCall = false;
 
         int offset = skippedLength;
@@ -174,6 +200,7 @@ internal static class InstructionRelocator
                 return false;
             }
 
+            offsets.Add(offset);
             containsCall |= tail.Kind is InstructionKind.Call;
             offset += tail.Length;
         }

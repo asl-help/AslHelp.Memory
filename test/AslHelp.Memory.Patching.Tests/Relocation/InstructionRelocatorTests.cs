@@ -1,5 +1,5 @@
+using AslHelp.Memory.Patching.Errors;
 using AslHelp.Memory.Patching.Relocation;
-using AslHelp.Memory.Patching.Relocation.Errors;
 using NUnit.Framework;
 
 namespace AslHelp.Memory.Patching.Tests.Relocation;

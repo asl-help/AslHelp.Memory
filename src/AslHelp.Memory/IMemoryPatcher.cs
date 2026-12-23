@@ -3,9 +3,10 @@ using AslHelp.Memory.Errors;
 namespace AslHelp.Memory;
 
 /// <summary>
-///     Defines allocations of executable memory in a target and the suspension of its threads.
+///     Defines the memory of a target whose code can be patched, with allocations of executable memory and the suspension
+///     of its threads.
 /// </summary>
-public interface IMemoryPatcher
+public interface IMemoryPatcher : IMemory, IMemoryWriter
 {
     /// <summary>
     ///     Allocates writable memory that the target can run code from.

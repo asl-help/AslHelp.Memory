@@ -8,6 +8,15 @@ namespace AslHelp.Memory;
 public interface IThreadSuspension : IDisposable
 {
     /// <summary>
+    ///     Checks whether the instruction pointer of a suspended thread is in a range.
+    /// </summary>
+    /// <param name="range">The range.</param>
+    /// <returns>
+    ///     Whether a thread is in the range, or the error if the instruction pointer of a thread couldn't be read.
+    /// </returns>
+    Result<bool> IsAnyThreadIn(MemoryRange range);
+
+    /// <summary>
     ///     Moves every suspended thread whose instruction pointer is at one address to another address.
     /// </summary>
     /// <param name="oldAddress">The address the instruction pointer has to be at.</param>
