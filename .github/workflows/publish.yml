@@ -43,6 +43,13 @@ jobs:
           --configuration Release
           --output artifacts/packages
 
+      - name: pack AslHelp.Memory.Patching
+        run: >
+          dotnet pack
+          src/AslHelp.Memory.Patching/AslHelp.Memory.Patching.csproj
+          --configuration Release
+          --output artifacts/packages
+
       - name: upload packages
         uses: actions/upload-artifact@v7
         with:

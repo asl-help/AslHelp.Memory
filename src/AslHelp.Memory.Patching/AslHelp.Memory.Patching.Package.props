@@ -1,0 +1,12 @@
+<Project>
+
+  <PropertyGroup>
+    <Description>Code patching for asl-help: copies of the x86 and x64 instructions at the entry of a function that behave the same at another address.</Description>
+    <PackageTags>memory process hook</PackageTags>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <None Include="$(RootPath)/readme.md" Pack="true" PackagePath="/" />
+  </ItemGroup>
+
+</Project>
