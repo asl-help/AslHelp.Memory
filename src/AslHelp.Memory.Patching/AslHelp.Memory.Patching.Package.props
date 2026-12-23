@@ -1,7 +1,7 @@
 <Project>
 
   <PropertyGroup>
-    <Description>Code patching for asl-help: runs code of your own at the start of functions in a running x86 or x64 process and puts the original code back on dispose.</Description>
+    <Description>Code patching for asl-help: counts the calls of functions in a running x86 or x64 process, runs code of your own at their start and puts the original code back on dispose.</Description>
     <PackageTags>memory process hook</PackageTags>
   </PropertyGroup>
 

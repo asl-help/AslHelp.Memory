@@ -16,7 +16,8 @@ namespace AslHelp.Memory.Patching;
 /// </summary>
 /// <remarks>
 ///     <para>
-///         <see cref="Install"/> and <see cref="Dispose"/> can be called from several threads at the same time.
+///         <see cref="CountCalls"/>, <see cref="Install"/> and <see cref="Dispose"/> can be called from several threads at
+///         the same time.
 ///     </para>
 ///     <para>
 ///         Several sessions can patch the same function. Dispose the last session first, because a session doesn't restore
@@ -49,6 +50,26 @@ public sealed class PatchSession : IDisposable
         _memory = memory ?? throw new ArgumentNullException(nameof(memory));
         _logger = logger ?? new Logger();
         _is64Bit = memory.Layout.PointerSize == sizeof(ulong);
+    }
+
+    /// <summary>
+    ///     Patches a function so that it counts its calls.
+    /// </summary>
+    /// <remarks>
+    ///     A function that calls itself counts those calls too. Several counters of 1 function count on their own.
+    /// </remarks>
+    /// <param name="entry">The address of the first instruction of the function.</param>
+    /// <returns>
+    ///     The counter, or the error of <see cref="Install"/>.
+    /// </returns>
+    public Result<CallCounter> CountCalls(Address entry)
+    {
+        if (!Install(entry, new CallCountBody()).TryUnwrap(out var patch, out var error))
+        {
+            return error;
+        }
+
+        return new CallCounter(_memory, patch.Record);
     }
 
     /// <summary>

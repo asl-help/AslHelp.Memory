@@ -4,7 +4,7 @@
 [![AslHelp.Memory.Remote on NuGet](https://img.shields.io/nuget/vpre/AslHelp.Memory.Remote?label=AslHelp.Memory.Remote)](https://www.nuget.org/packages/AslHelp.Memory.Remote)
 [![AslHelp.Memory.Patching on NuGet](https://img.shields.io/nuget/vpre/AslHelp.Memory.Patching?label=AslHelp.Memory.Patching)](https://www.nuget.org/packages/AslHelp.Memory.Patching)
 
-AslHelp.Memory is a .NET library that reads another process's memory, with pointers of any size in either byte order. The `AslHelp.Memory.Remote` package reads a running Windows process. The `AslHelp.Memory.Patching` package runs your own code at the start of functions in it.
+AslHelp.Memory is a .NET library that reads another process's memory, with pointers of any size in either byte order. The `AslHelp.Memory.Remote` package reads a running Windows process. The `AslHelp.Memory.Patching` package counts the calls of functions in it and runs your own code at their start.
 
 ## Install
 
@@ -176,47 +176,52 @@ sealed class DoubledWatcher(ITickCounter ticks, Watcher<int> source) : Watcher<i
 }
 ```
 
-### Running code at the start of a function
+### Counting the calls of a function
 
-An `IStubBody` writes the machine code to run. Each patch has a record, `RecordSize` bytes of memory for its data. `CallCount` keeps the number of calls there:
+`CountCalls` patches the function whose first instruction is at `entry`, in an x86 or x64 process:
 
 ```cs
-sealed class CallCount : IStubBody
+using var session = new PatchSession(memory);
+
+if (!session.CountCalls(entry).TryUnwrap(out var counter, out var error))
+{
+    return error;
+}
+
+ulong calls = counter.ReadCount().Unwrap();
+```
+
+`CountCalls` returns an error when the function can't be patched, for example because it's shorter than the 5 bytes of the patch. `Dispose` puts the original code of every function back and releases the memory of the patches. Pass a `Logger` to the session to log what it has to leave in the process, such as memory that a thread still runs in.
+
+### Running code at the start of a function
+
+An `IStubBody` writes the machine code to run. Each patch has a record, `RecordSize` bytes of memory for its data. `CopyBody` copies an `int` there on every call:
+
+```cs
+sealed class CopyBody(Address source) : IStubBody
 {
     public int RecordSize => sizeof(int);
 
     public void Emit(CodeWriter writer, Address record, bool is64Bit)
     {
-        writer.Emit(0x9C);             // pushf
-        writer.Emit(0xF0, 0xFF, 0x05); // lock inc dword [record]
-        if (is64Bit)
-        {
-            writer.EmitRelative(record);
-        }
-        else
-        {
-            writer.EmitAbsolute(record);
-        }
+        Action<Address> emitOperand = is64Bit ? writer.EmitRelative : writer.EmitAbsolute;
 
-        writer.Emit(0x9D);             // popf
+        writer.Emit(0x50);       // push rax
+        writer.Emit(0x8B, 0x05); // mov eax, [source]
+        emitOperand(source);
+        writer.Emit(0x89, 0x05); // mov [record], eax
+        emitOperand(record);
+        writer.Emit(0x58);       // pop rax
     }
 }
 ```
 
-`Install` patches the function whose first instruction is at `entry`, in an x86 or x64 process:
+In an x64 process, `source` has to be within 2 GB of the patch, for example a global in the module of the function. `Install` patches the function:
 
 ```cs
-using var session = new PatchSession(memory);
-
-if (!session.Install(entry, new CallCount()).TryUnwrap(out var patch, out var error))
-{
-    return error;
-}
-
-int calls = memory.Read<int>(patch.Record).Unwrap();
+var patch = session.Install(entry, new CopyBody(source)).Unwrap();
+int value = memory.Read<int>(patch.Record).Unwrap();
 ```
-
-`Install` returns an error when the function can't be patched, for example because it's shorter than the 5 bytes of the patch. `Dispose` puts the original code of every function back and releases the memory of the patches. Pass a `Logger` to the session to log what it has to leave in the process, such as memory that a thread still runs in.
 
 ## Contributing
 

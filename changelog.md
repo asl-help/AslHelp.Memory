@@ -15,7 +15,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/2.0.0/),
 - Added `IStubBody`, which writes that code with a `CodeWriter` and sets the size of its record, the memory each patch has for its data.
 - Added `CodeWriter`, which collects machine code and appends absolute and relative addresses to it.
 - Added `CodePatch`, which `Install` returns. It has the `Entry` of the function and the address of the `Record`.
-- Added `UndecodableInstructionError`, `BranchIntoInstructionError`, `FunctionTooShortError` and `TargetOutOfReachError`, which `Install` returns when the first instructions of a function can't be copied.
+- Added `PatchSession.CountCalls(entry)`, which patches a function so that it counts its calls. It returns a `CallCounter`, whose `ReadCount` reads the 64-bit count.
+- Added `UndecodableInstructionError`, `BranchIntoInstructionError`, `FunctionTooShortError` and `TargetOutOfReachError`, which `CountCalls` and `Install` return when the first instructions of a function can't be copied.
 
 ### Changed
 - Made `RemoteProcessMemory.Write` flush the instruction cache after the write.
