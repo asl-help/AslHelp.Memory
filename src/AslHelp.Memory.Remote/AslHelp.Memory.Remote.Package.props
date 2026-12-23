@@ -1,7 +1,7 @@
 <Project>
 
   <PropertyGroup>
-    <Description>Windows process memory for asl-help: reads, writes, regions and modules of another running process.</Description>
+    <Description>Windows process memory for asl-help: reads, writes, allocations, thread suspension, regions and modules of another running process.</Description>
     <PackageTags>memory process windows</PackageTags>
   </PropertyGroup>
 

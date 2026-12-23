@@ -6,6 +6,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/2.0.0/),
 
 ## [Unreleased]
 
+### Added
+- Added `IMemoryPatcher`, which allocates and releases executable memory within a 32-bit displacement of an address and suspends every thread of a target. `RemoteProcessMemory` implements it.
+- Added `IThreadSuspension`, the disposable that `SuspendThreads` returns. `MoveThreads` moves the threads whose instruction pointer is at an address to another address. `Dispose` resumes the threads.
+- Added `ThreadNotSuspendedError`, returned with the thread ID when a thread can't be suspended.
+
+### Changed
+- Made `RemoteProcessMemory.Write` flush the instruction cache after the write.
+
 ## [1.0.0-preview.3] - 2026-12-13
 
 ### Changed
