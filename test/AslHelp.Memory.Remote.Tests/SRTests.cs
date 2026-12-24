@@ -56,6 +56,22 @@ public class SRTests
         }
     }
 
+    // A thread that couldn't be suspended writes its ID, and the system message follows a colon.
+    [Test]
+    public void Message_AThreadNotSuspendedWithAReason_WritesIdAndReason()
+    {
+        Assert.That(
+            new ThreadNotSuspendedError(42, Win32Error.FromCode(AccessDenied)).Message,
+            Is.EqualTo($"Couldn't suspend thread 42: {new Win32Exception(AccessDenied).Message}"));
+    }
+
+    // Without a reason, the message ends after the ID of the thread.
+    [Test]
+    public void Message_AThreadNotSuspendedWithoutAReason_WritesTheId()
+    {
+        Assert.That(new ThreadNotSuspendedError(42).Message, Is.EqualTo("Couldn't suspend thread 42."));
+    }
+
     // A failed read of a real process formats its message when something reads it.
     [Test]
     public void Read_AnUnmappedAddress_HasTheText()

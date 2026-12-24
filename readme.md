@@ -2,14 +2,16 @@
 
 [![AslHelp.Memory on NuGet](https://img.shields.io/nuget/vpre/AslHelp.Memory?label=AslHelp.Memory)](https://www.nuget.org/packages/AslHelp.Memory)
 [![AslHelp.Memory.Remote on NuGet](https://img.shields.io/nuget/vpre/AslHelp.Memory.Remote?label=AslHelp.Memory.Remote)](https://www.nuget.org/packages/AslHelp.Memory.Remote)
+[![AslHelp.Memory.Patching on NuGet](https://img.shields.io/nuget/vpre/AslHelp.Memory.Patching?label=AslHelp.Memory.Patching)](https://www.nuget.org/packages/AslHelp.Memory.Patching)
 
-AslHelp.Memory is a .NET library that reads another process's memory, with pointers of any size in either byte order. The `AslHelp.Memory.Remote` package reads a running Windows process.
+AslHelp.Memory is a .NET library that reads another process's memory, with pointers of any size in either byte order. The `AslHelp.Memory.Remote` package reads a running Windows process. The `AslHelp.Memory.Patching` package counts the calls of functions in it, reads their arguments and return values and runs your own code at their start.
 
 ## Install
 
 ```
 dotnet add package AslHelp.Memory
 dotnet add package AslHelp.Memory.Remote
+dotnet add package AslHelp.Memory.Patching
 ```
 
 ## Usage
@@ -172,6 +174,93 @@ sealed class DoubledWatcher(ITickCounter ticks, Watcher<int> source) : Watcher<i
         return source.Error is { } error ? error : value * 2;
     }
 }
+```
+
+### Counting the calls of a function
+
+`CountCalls` patches the function whose first instruction is at `entry`, in an x86 or x64 process:
+
+```cs
+using var session = new PatchSession(memory);
+
+if (!session.CountCalls(entry).TryUnwrap(out var counter, out var error))
+{
+    return error;
+}
+
+ulong calls = counter.ReadCount().Unwrap();
+```
+
+`CountCalls` returns an error when the function can't be patched, for example because it's shorter than the 5 bytes of the patch. `Dispose` puts the original code of every function back and releases the memory of the patches. If your tool exits without a call of `Dispose`, the next patch of the same function replaces the old patch. Pass a `Logger` to the session to log what it has to leave in the process, such as memory that a thread still runs in.
+
+### Reading the arguments of a function
+
+`CaptureCalls` patches a function so that it copies its arguments on every call:
+
+```cs
+var capture = session
+    .CaptureCalls(
+        entry,
+        CallArgument.InRegister(Register.Rcx, 8),              // the pointer in rcx
+        CallArgument.InFloatRegister(1, 4),                    // the float in xmm1
+        CallArgument.InRegister(Register.Rcx, 4).Follow(0x18)) // the 4 bytes at rcx + 0x18
+    .Unwrap();
+
+if (capture.ReadCall().Unwrap() is { } call)
+{
+    Address player = call.ReadPointer(0);
+    float damage = call.Read<float>(1);
+    int health = call.Read<int>(2);
+}
+```
+
+`ReadCall` returns the latest call, or `null` if there was none yet. `CallArgument.OnStack` takes the index of an argument on the stack, counted in slots of a pointer's size after the return address.
+
+### Reading the return value of a function
+
+`CaptureReturns` patches a function so that it copies its return value every time it returns:
+
+```cs
+var capture = session.CaptureReturns(entry, ReturnValue.InRegister(4)).Unwrap(); // the int in eax
+
+if (capture.ReadReturn().Unwrap() is { } result)
+{
+    int health = result.Read<int>();
+}
+```
+
+`ReadReturn` returns the value of the latest finished call, or `null` if there was none yet. Use `ReturnValue.InFloatRegister` for a `float` or `double` in an x64 process and `ReturnValue.OnFloatStack` for most functions of an x86 process.
+
+Don't capture the return value of a function that throws to its caller. The exception probably crashes an x64 process.
+
+### Running code at the start of a function
+
+An `IStubBody` writes the machine code to run. Each patch has a record, `RecordSize` bytes of memory for its data. `CopyBody` copies an `int` there on every call:
+
+```cs
+sealed class CopyBody(Address source) : IStubBody
+{
+    public int RecordSize => sizeof(int);
+
+    public void Emit(CodeWriter writer, Address record, bool is64Bit)
+    {
+        Action<Address> emitOperand = is64Bit ? writer.EmitRelative : writer.EmitAbsolute;
+
+        writer.Emit(0x50);       // push rax
+        writer.Emit(0x8B, 0x05); // mov eax, [source]
+        emitOperand(source);
+        writer.Emit(0x89, 0x05); // mov [record], eax
+        emitOperand(record);
+        writer.Emit(0x58);       // pop rax
+    }
+}
+```
+
+In an x64 process, `source` has to be within 2 GB of the patch, for example a global in the module of the function. `Install` patches the function:
+
+```cs
+var patch = session.Install(entry, new CopyBody(source)).Unwrap();
+int value = memory.Read<int>(patch.Record).Unwrap();
 ```
 
 ## Contributing

@@ -22,25 +22,24 @@ using Windows.Win32.System.Threading;
 namespace AslHelp.Memory.Remote;
 
 /// <summary>
-///     Represents the memory of another running Windows process, with its regions and modules.
+///     Represents the memory of another running Windows process, with its regions, modules and threads.
 /// </summary>
 /// <remarks>
-///     <see cref="Open(Process, Logger)"/> opens a process for reads. The first write opens a second handle with the rights to write, so
-///     a process that refuses them can still be read.
+///     <see cref="Open(Process, Logger)"/> opens a process for reads. The first write, allocation or release opens a
+///     second handle with the rights to write, so a process that doesn't grant them can still be read.
 /// </remarks>
 [SupportedOSPlatform("windows")]
-public sealed class RemoteProcessMemory : IMemory, IMemoryWriter, IMemoryRegions, IMemoryModules, IDisposable
+public sealed partial class RemoteProcessMemory : IMemory, IMemoryWriter, IMemoryRegions, IMemoryModules, IMemoryPatcher, IDisposable
 {
     private const PROCESS_ACCESS_RIGHTS ReadAccess = PROCESS_ACCESS_RIGHTS.PROCESS_QUERY_INFORMATION | PROCESS_ACCESS_RIGHTS.PROCESS_VM_READ;
-    private const PROCESS_ACCESS_RIGHTS WriteAccess =
-        PROCESS_ACCESS_RIGHTS.PROCESS_QUERY_INFORMATION
-        | PROCESS_ACCESS_RIGHTS.PROCESS_VM_OPERATION
-        | PROCESS_ACCESS_RIGHTS.PROCESS_VM_WRITE;
 
     // The longest path the wide Windows APIs accept, in characters.
     private const int MaxPathLength = 32767;
 
     private readonly SafeFileHandle _handle;
+
+    // Marks a 32-bit target, and every target of a 32-bit host, because that host can't reach an address above 4 GB.
+    private readonly bool _is32Bit;
 
     // Marks a 32-bit process on 64-bit Windows, whose 64-bit ntdll and WOW64 modules are loaded next to its own. Only
     // its 32-bit modules are listed, because a 4-byte pointer can't reach the others.
@@ -48,12 +47,6 @@ public sealed class RemoteProcessMemory : IMemory, IMemoryWriter, IMemoryRegions
 
     private readonly Logger _logger;
     private readonly uint _processId;
-
-    // Opens on the first write, because a process that refuses the rights to write can still be read.
-    private SafeFileHandle? _writeHandle;
-
-    // Keeps the refusal of the write handle, because the rights of a process don't change and a write can run every tick.
-    private ResultError? _writeHandleRefusal;
 
     private RemoteProcessMemory(
         SafeFileHandle handle,
@@ -64,6 +57,7 @@ public sealed class RemoteProcessMemory : IMemory, IMemoryWriter, IMemoryRegions
     {
         _handle = handle;
         _processId = processId;
+        _is32Bit = isWow64 || IntPtr.Size == sizeof(uint);
         _isWow64 = isWow64;
         Layout = layout;
         _logger = logger;
@@ -192,51 +186,6 @@ public sealed class RemoteProcessMemory : IMemory, IMemoryWriter, IMemoryRegions
 
     /// <inheritdoc/>
     /// <remarks>
-    ///     A write that Windows refuses, like one to a read-only page, makes each page writable for the write and puts its
-    ///     protection back after it. A code page keeps its execute right during the write. When the process refuses a
-    ///     handle with the rights to write, every later write returns that refusal without asking again.
-    /// </remarks>
-    public unsafe Result Write(Address address, ReadOnlySpan<byte> buffer)
-    {
-        if (_handle.IsClosed)
-        {
-            return RemoteMemoryError.ProcessClosed();
-        }
-
-        if (!address.TryToHostPointer(out nint pointer))
-        {
-            return new UnwritableError(address, buffer.Length);
-        }
-
-        if (buffer.IsEmpty)
-        {
-            return Result.Ok();
-        }
-
-        try
-        {
-            if (_writeHandleRefusal is { } refusal)
-            {
-                return refusal;
-            }
-
-            if (!TryOpenForWrites(out var writeHandle, out int openError))
-            {
-                _logger.Log(LogLevel.Debug, $"{SR.FormatLogWriteHandleRefused(new Win32Exception(openError).Message)}");
-                return _writeHandleRefusal = RemoteMemoryError.WriteHandleRefused(openError);
-            }
-
-            return WriteThrough(writeHandle, address, (void*)pointer, buffer);
-        }
-        catch (ObjectDisposedException)
-        {
-            // Fails like a closed handle, because Dispose on another thread can close it after the check.
-            return RemoteMemoryError.ProcessClosed();
-        }
-    }
-
-    /// <inheritdoc/>
-    /// <remarks>
     ///     A region with <c>PAGE_GUARD</c> or <c>PAGE_NOACCESS</c> reports <see cref="MemoryProtection.None"/>.
     /// </remarks>
     public Result<IReadOnlyList<MemoryRegion>> GetRegions(MemoryRange range)
@@ -345,43 +294,6 @@ public sealed class RemoteProcessMemory : IMemory, IMemoryWriter, IMemoryRegions
         return ProcessMachine.ToArchitecture(machine) is { } architecture
             ? MemoryLayouts.FromArchitecture(architecture)
             : RemoteMemoryError.MachineNotMapped(processId, machine);
-    }
-
-    private unsafe Result WriteThrough(SafeFileHandle writeHandle, Address address, void* pointer, ReadOnlySpan<byte> buffer)
-    {
-        // Tries the write as it is first, because a writable page needs no protection change and code a thread runs
-        // keeps its rights.
-        if (PInvoke.WriteProcessMemory(writeHandle, pointer, buffer, out nuint written))
-        {
-            return written == (nuint)buffer.Length ? Result.Ok() : WriteFailed(new(address, buffer.Length));
-        }
-
-        if (!PageProtection.TryMakeWritable(writeHandle, (nuint)pointer, buffer.Length, out var protection, out int protectError))
-        {
-            return WriteFailed(new(address, buffer.Length, Win32Error.FromCode(protectError)));
-        }
-
-        // Takes the error before the restore, because the restore overwrites it.
-        bool success = PInvoke.WriteProcessMemory(writeHandle, pointer, buffer, out written);
-        int writeError = success ? 0 : Marshal.GetLastWin32Error();
-
-        if (!protection.TryRestore(out nuint refusedAt, out int restoreError))
-        {
-            _logger.Log(LogLevel.Warning, $"{SR.FormatLogPageStaysWritable(new Address(refusedAt), new Win32Exception(restoreError).Message)}");
-        }
-
-        if (!success)
-        {
-            return WriteFailed(new(address, buffer.Length, Win32Error.FromCode(writeError)));
-        }
-
-        return written == (nuint)buffer.Length ? Result.Ok() : WriteFailed(new(address, buffer.Length));
-    }
-
-    private UnwritableError WriteFailed(UnwritableError error)
-    {
-        _logger.Log(LogLevel.Trace, $"{SR.FormatLogWriteFailed(error.Message)}");
-        return error;
     }
 
     private Result<MemoryModule> ReadMainModule()
@@ -626,44 +538,6 @@ public sealed class RemoteProcessMemory : IMemory, IMemoryWriter, IMemoryRegions
         {
             ArrayPool<char>.Shared.Return(text);
         }
-    }
-
-    private bool TryOpenForWrites(out SafeFileHandle writeHandle, out int win32Error)
-    {
-        win32Error = 0;
-
-        if (Volatile.Read(ref _writeHandle) is { } open)
-        {
-            writeHandle = open;
-            return true;
-        }
-
-        var opened = PInvoke.OpenProcess_SafeHandle(WriteAccess, false, _processId);
-        if (opened.IsInvalid)
-        {
-            win32Error = Marshal.GetLastWin32Error();
-            opened.Dispose();
-
-            writeHandle = null!;
-            return false;
-        }
-
-        // Keeps the handle of the first thread, because two threads can write at once and only one handle gets disposed.
-        if (Interlocked.CompareExchange(ref _writeHandle, opened, null) is { } other)
-        {
-            opened.Dispose();
-            opened = other;
-        }
-
-        // Closes the handle again after a Dispose that ran during the open, because that Dispose found no handle to close.
-        if (_handle.IsClosed)
-        {
-            Interlocked.Exchange(ref _writeHandle, null)?.Dispose();
-            throw new ObjectDisposedException(nameof(RemoteProcessMemory));
-        }
-
-        writeHandle = opened;
-        return true;
     }
 
     private static unsafe MemoryModule? Describe(HANDLE process, HMODULE module, char[] text)

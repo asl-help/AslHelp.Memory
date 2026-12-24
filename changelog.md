@@ -6,6 +6,31 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/2.0.0/),
 
 ## [Unreleased]
 
+### Added
+- Added `IMemoryPatcher`, which allocates and releases executable memory within a 32-bit displacement of an address and suspends every thread of a target. It derives from `IMemory` and `IMemoryWriter`. `RemoteProcessMemory` implements it.
+- Added `IThreadSuspension`, the disposable that `SuspendThreads` returns. `MoveThreads` moves the threads whose instruction pointer is at an address to another address. `IsAnyThreadIn` checks whether the instruction pointer of a thread is in a range. `Dispose` resumes the threads.
+- Added `ThreadNotSuspendedError`, returned with the thread ID when a thread can't be suspended.
+- Added the package AslHelp.Memory.Patching, which runs code of your own at the start of functions in a running x86 or x64 process.
+- Added `PatchSession`. `Install(entry, body)` patches a function so that it runs the code of a body first. `Dispose` puts the original code of every patched function back. `Install` replaces the patches of processes that exited without a call of `Dispose`.
+- Added `IStubBody`, which writes that code with a `CodeWriter` and sets the size of its record, the memory each patch has for its data.
+- Added `CodeWriter`, which collects machine code and appends integers and absolute and relative addresses to it.
+- Added `CodePatch`, which `Install` returns. It has the `Entry` of the function and the address of the `Record`.
+- Added `PatchSession.CountCalls(entry)`, which patches a function so that it counts its calls. It returns a `CallCounter`, whose `ReadCount` reads the 64-bit count.
+- Added `PatchSession.CaptureCalls(entry, arguments)`, which patches a function so that it copies the arguments of its latest call. It returns a `CallCapture`, whose `ReadCall` returns a `CapturedCall`, or `null` before the first call.
+- Added `CallArgument`, which describes where an argument is with `InRegister`, `InFloatRegister` or `OnStack`. `Follow` copies what it points to instead.
+- Added `Register`, the general-purpose registers for `CallArgument.InRegister`.
+- Added `CapturedCall`, which has the `Number` of a call and reads its arguments with `Read<T>`, `ReadPointer` and `GetBytes`.
+- Added `UnencodableArgumentError`, which `CaptureCalls` returns for an argument in a register that the process doesn't have or with more bytes than its register.
+- Added `PatchSession.CaptureReturns(entry, value)`, which patches a function so that it copies the return value of its latest finished call. It returns a `ReturnCapture`, whose `ReadReturn` returns a `CapturedReturn`, or `null` before the first return.
+- Added `ReturnValue`, which describes where a return value is with `InRegister`, `InFloatRegister` or `OnFloatStack`.
+- Added `CapturedReturn`, which has the `Number` and the `Bytes` of a return value and reads it with `Read<T>` or `ReadPointer`.
+- Added `UnencodableReturnValueError`, which `CaptureReturns` returns for a size that the register can't have.
+- Added `CaptureInProgressError`, which `ReadCall` and `ReadReturn` return when calls kept writing the values during the read.
+- Added `UndecodableInstructionError`, `BranchIntoInstructionError`, `FunctionTooShortError` and `TargetOutOfReachError`, which `CaptureCalls`, `CaptureReturns`, `CountCalls` and `Install` return when the first instructions of a function can't be copied.
+
+### Changed
+- Made `RemoteProcessMemory.Write` flush the instruction cache after the write.
+
 ## [1.0.0-preview.3] - 2026-12-13
 
 ### Changed

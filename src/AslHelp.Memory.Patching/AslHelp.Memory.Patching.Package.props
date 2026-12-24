@@ -1,0 +1,12 @@
+<Project>
+
+  <PropertyGroup>
+    <Description>Code patching for asl-help: counts the calls of functions in a running x86 or x64 process, reads the arguments and the return value of their latest call, runs code of your own at their start and puts the original code back on dispose.</Description>
+    <PackageTags>memory process hook</PackageTags>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <None Include="$(RootPath)/readme.md" Pack="true" PackagePath="/" />
+  </ItemGroup>
+
+</Project>

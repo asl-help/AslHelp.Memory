@@ -12,6 +12,15 @@
   <resheader name="writer">
     <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
   </resheader>
+  <data name="AddressAbove4GB" xml:space="preserve">
+    <value>The address {0} is above the 4 GB of a 32-bit process.</value>
+  </data>
+  <data name="AllocationOutOfReach" xml:space="preserve">
+    <value>Couldn't find {0} free bytes within 2 GB of {1}.</value>
+  </data>
+  <data name="AllocationRefused" xml:space="preserve">
+    <value>Couldn't allocate {0} bytes near {1}: {2}</value>
+  </data>
   <data name="LogModuleSnapshotRefused" xml:space="preserve">
     <value>module snapshot refused: {0}</value>
   </data>
@@ -50,6 +59,15 @@
   </data>
   <data name="RegionsUnavailable" xml:space="preserve">
     <value>Couldn't list the regions at {0}: {1}</value>
+  </data>
+  <data name="ReleaseRefused" xml:space="preserve">
+    <value>Couldn't release the allocation at {0}: {1}</value>
+  </data>
+  <data name="ThreadContextUnavailable" xml:space="preserve">
+    <value>Couldn't read or set the instruction pointer of thread {0}: {1}</value>
+  </data>
+  <data name="ThreadsUnavailable" xml:space="preserve">
+    <value>Couldn't list the threads of the process: {0}</value>
   </data>
   <data name="WriteHandleRefused" xml:space="preserve">
     <value>The process refused a handle for writes: {0}</value>

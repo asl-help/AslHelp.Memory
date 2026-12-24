@@ -22,6 +22,30 @@ internal sealed record RemoteMemoryError : ResultError
     public override string Message { get; }
 
     /// <summary>
+    ///     Creates the error for an address that a 32-bit process can't reach.
+    /// </summary>
+    public static RemoteMemoryError AddressAbove4GB(Address address)
+    {
+        return new(SR.FormatAddressAbove4GB(address));
+    }
+
+    /// <summary>
+    ///     Creates the error for an allocation without enough free memory in reach.
+    /// </summary>
+    public static RemoteMemoryError AllocationOutOfReach(Address near, int size)
+    {
+        return new(SR.FormatAllocationOutOfReach(size, near));
+    }
+
+    /// <summary>
+    ///     Creates the error for an allocation that failed.
+    /// </summary>
+    public static RemoteMemoryError AllocationRefused(Address near, int size, int win32Error)
+    {
+        return new(SR.FormatAllocationRefused(size, near, Reason(win32Error)));
+    }
+
+    /// <summary>
     ///     Creates the error for a process whose machine couldn't be found.
     /// </summary>
     public static RemoteMemoryError MachineNotFound(int processId, int win32Error)
@@ -75,6 +99,30 @@ internal sealed record RemoteMemoryError : ResultError
     public static RemoteMemoryError RegionsUnavailable(Address address, int win32Error)
     {
         return new(SR.FormatRegionsUnavailable(address, Reason(win32Error)));
+    }
+
+    /// <summary>
+    ///     Creates the error for a release that failed.
+    /// </summary>
+    public static RemoteMemoryError ReleaseRefused(Address allocation, int win32Error)
+    {
+        return new(SR.FormatReleaseRefused(allocation, Reason(win32Error)));
+    }
+
+    /// <summary>
+    ///     Creates the error for a thread whose instruction pointer couldn't be read or set.
+    /// </summary>
+    public static RemoteMemoryError ThreadContextUnavailable(int threadId, int win32Error)
+    {
+        return new(SR.FormatThreadContextUnavailable(threadId, Reason(win32Error)));
+    }
+
+    /// <summary>
+    ///     Creates the error for a thread list that couldn't be read.
+    /// </summary>
+    public static RemoteMemoryError ThreadsUnavailable(int win32Error)
+    {
+        return new(SR.FormatThreadsUnavailable(Reason(win32Error)));
     }
 
     /// <summary>

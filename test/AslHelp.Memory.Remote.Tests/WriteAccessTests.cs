@@ -1,10 +1,6 @@
 using NUnit.Framework;
-using System;
 using System.Linq;
-using System.Runtime.InteropServices;
 using System.Runtime.Versioning;
-using System.Security.AccessControl;
-using System.Security.Principal;
 using Windows.Win32;
 using Windows.Win32.System.Threading;
 
@@ -23,7 +19,7 @@ public class WriteAccessTests
     public void Write_ProcessRefusesWriteRights_ReadsAndFailsTheWrite()
     {
         using var child = FixtureChild.Start();
-        ProcessSecurity.DenyToEveryone(child.Process.SafeHandle, WriteRights);
+        HandleSecurity.DenyToEveryone(child.Process.SafeHandle, WriteRights);
 
         // End as inconclusive when the host still gets the denied rights, because an enabled SeDebugPrivilege skips the
         // access check.
@@ -70,60 +66,33 @@ public class WriteAccessTests
         }
     }
 
+    // A write across a data page and a code page writes both and puts the protection of each back.
+    [Test]
+    public void Write_AcrossADataPageAndACodePage_KeepsBothProtections()
+    {
+        const int PageSize = 0x1000;
+
+        using var child = FixtureChild.Start();
+        var headers = child.Memory.MainModule.Unwrap().Range.Start;
+        var code = headers + PageSize;
+        byte[] written = [1, 2, 3, 4, 5, 6, 7, 8];
+        byte[] read = new byte[written.Length];
+        using var suspension = child.Memory.SuspendThreads().Unwrap();
+
+        var before = (ProtectionAt(child, headers), ProtectionAt(child, code));
+        child.Memory.Write(code - (written.Length / 2), written).Unwrap();
+        child.Memory.Read(code - (written.Length / 2), read).Unwrap();
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(before, Is.EqualTo((MemoryProtection.Read, MemoryProtection.Read | MemoryProtection.Execute)));
+            Assert.That(read, Is.EqualTo(written));
+            Assert.That((ProtectionAt(child, headers), ProtectionAt(child, code)), Is.EqualTo(before));
+        }
+    }
+
     private static MemoryProtection ProtectionAt(FixtureChild child, Address address)
     {
         return child.Memory.GetRegions(new(address, 1)).Unwrap().Single(region => region.Range.Contains(address)).Protection;
     }
-
-    private sealed class ProcessSecurity : NativeObjectSecurity
-    {
-        private ProcessSecurity(SafeHandle process)
-            : base(false, ResourceType.KernelObject, process, AccessControlSections.Access)
-        {
-        }
-
-        public override Type AccessRightType => typeof(int);
-
-        public override Type AccessRuleType => typeof(ProcessAccessRule);
-
-        public override Type AuditRuleType => typeof(ProcessAuditRule);
-
-        // Adds a deny entry, which Windows checks before every allow entry.
-        public static void DenyToEveryone(SafeHandle process, int rights)
-        {
-            ProcessSecurity security = new(process);
-            SecurityIdentifier everyone = new(WellKnownSidType.WorldSid, null);
-
-            security.AddAccessRule(new ProcessAccessRule(everyone, rights, AccessControlType.Deny));
-            security.Persist(process, AccessControlSections.Access);
-        }
-
-        public override AccessRule AccessRuleFactory(
-            IdentityReference identityReference,
-            int accessMask,
-            bool isInherited,
-            InheritanceFlags inheritanceFlags,
-            PropagationFlags propagationFlags,
-            AccessControlType type)
-        {
-            return new ProcessAccessRule(identityReference, accessMask, type);
-        }
-
-        public override AuditRule AuditRuleFactory(
-            IdentityReference identityReference,
-            int accessMask,
-            bool isInherited,
-            InheritanceFlags inheritanceFlags,
-            PropagationFlags propagationFlags,
-            AuditFlags flags)
-        {
-            return new ProcessAuditRule(identityReference, accessMask, flags);
-        }
-    }
-
-    private sealed class ProcessAccessRule(IdentityReference identity, int rights, AccessControlType type)
-        : AccessRule(identity, rights, false, InheritanceFlags.None, PropagationFlags.None, type);
-
-    private sealed class ProcessAuditRule(IdentityReference identity, int rights, AuditFlags flags)
-        : AuditRule(identity, rights, false, InheritanceFlags.None, PropagationFlags.None, flags);
 }
