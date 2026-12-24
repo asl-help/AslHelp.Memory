@@ -4,7 +4,7 @@
 [![AslHelp.Memory.Remote on NuGet](https://img.shields.io/nuget/vpre/AslHelp.Memory.Remote?label=AslHelp.Memory.Remote)](https://www.nuget.org/packages/AslHelp.Memory.Remote)
 [![AslHelp.Memory.Patching on NuGet](https://img.shields.io/nuget/vpre/AslHelp.Memory.Patching?label=AslHelp.Memory.Patching)](https://www.nuget.org/packages/AslHelp.Memory.Patching)
 
-AslHelp.Memory is a .NET library that reads another process's memory, with pointers of any size in either byte order. The `AslHelp.Memory.Remote` package reads a running Windows process. The `AslHelp.Memory.Patching` package counts the calls of functions in it, reads their arguments and runs your own code at their start.
+AslHelp.Memory is a .NET library that reads another process's memory, with pointers of any size in either byte order. The `AslHelp.Memory.Remote` package reads a running Windows process. The `AslHelp.Memory.Patching` package counts the calls of functions in it, reads their arguments and return values and runs your own code at their start.
 
 ## Install
 
@@ -215,6 +215,23 @@ if (capture.ReadCall().Unwrap() is { } call)
 ```
 
 `ReadCall` returns the latest call, or `null` if there was none yet. `CallArgument.OnStack` takes the index of an argument on the stack, counted in slots of a pointer's size after the return address.
+
+### Reading the return value of a function
+
+`CaptureReturns` patches a function so that it copies its return value every time it returns:
+
+```cs
+var capture = session.CaptureReturns(entry, ReturnValue.InRegister(4)).Unwrap(); // the int in eax
+
+if (capture.ReadReturn().Unwrap() is { } result)
+{
+    int health = result.Read<int>();
+}
+```
+
+`ReadReturn` returns the value of the latest finished call, or `null` if there was none yet. Use `ReturnValue.InFloatRegister` for a `float` or `double` in an x64 process and `ReturnValue.OnFloatStack` for most functions of an x86 process.
+
+Don't capture the return value of a function that throws to its caller. The exception probably crashes an x64 process.
 
 ### Running code at the start of a function
 

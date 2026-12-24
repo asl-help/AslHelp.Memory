@@ -51,4 +51,7 @@
   <data name="UnencodableArgument" xml:space="preserve">
     <value>The argument '{0}' can't be captured in a process with {1}-byte pointers.</value>
   </data>
+  <data name="UnencodableReturnValue" xml:space="preserve">
+    <value>The return value '{0}' can't be captured in a process with {1}-byte pointers.</value>
+  </data>
 </root>

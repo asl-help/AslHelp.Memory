@@ -221,6 +221,23 @@ public class PatchSessionDisposeTests
         }
     }
 
+    // A call that still runs returns to the exit code in the pool.
+    [Test]
+    public void Dispose_ReturnCapture_KeepsThePool()
+    {
+        var memory = CreateMemory();
+        PatchSession session = new(memory);
+        _ = session.CaptureReturns(Entry, ReturnValue.InRegister(4)).Unwrap();
+
+        session.Dispose();
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(memory.Read(Entry, FunctionCode.Length), Is.EqualTo(FunctionCode));
+            Assert.That(memory.Released, Is.Empty);
+        }
+    }
+
     // No thread ran the call in the copy, because the jump was never there.
     [Test]
     public void Dispose_StubWithACallWhoseJumpWriteFailed_ReleasesThePool()

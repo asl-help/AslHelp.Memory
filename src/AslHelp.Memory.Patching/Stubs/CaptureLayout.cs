@@ -13,13 +13,6 @@ namespace AslHelp.Memory.Patching.Stubs;
 /// </remarks>
 internal sealed class CaptureLayout
 {
-    /// <summary>
-    ///     The offset of the first slot, right after the word.
-    /// </summary>
-    public const int ValuesOffset = sizeof(ulong);
-
-    private const int FloatRegisterSize = 16;
-
     private CaptureLayout(CallArgument[] arguments, int[] slotOffsets, int zeroPadOffset, int recordSize, int pointerSize)
     {
         Arguments = arguments;
@@ -52,7 +45,7 @@ internal sealed class CaptureLayout
     /// <summary>
     ///     Gets the number of bytes in all slots.
     /// </summary>
-    public int ValuesSize => ZeroPadOffset - ValuesOffset;
+    public int ValuesSize => ZeroPadOffset - RecordCode.ValuesOffset;
 
     /// <summary>
     ///     Gets the offset of the zeros from the start of the record, which is also the end of the slots.
@@ -71,7 +64,7 @@ internal sealed class CaptureLayout
     {
         int pointerSize = is64Bit ? sizeof(ulong) : sizeof(uint);
         int[] slotOffsets = new int[arguments.Length];
-        int end = ValuesOffset;
+        int end = RecordCode.ValuesOffset;
         int zeroPadSize = 0;
         for (int i = 0; i < arguments.Length; i++)
         {
@@ -80,7 +73,7 @@ internal sealed class CaptureLayout
             int registerSize = argument.Source switch
             {
                 ArgumentSource.Register => pointerSize,
-                ArgumentSource.FloatRegister => FloatRegisterSize,
+                ArgumentSource.FloatRegister => RecordCode.FloatRegisterSize,
                 _ => 0
             };
 
@@ -118,7 +111,7 @@ internal sealed class CaptureLayout
     /// </returns>
     public ReadOnlySpan<byte> GetBytes(ReadOnlySpan<byte> values, int index)
     {
-        return values.Slice(SlotOffsets[index] - ValuesOffset, Arguments[index].Size);
+        return values.Slice(SlotOffsets[index] - RecordCode.ValuesOffset, Arguments[index].Size);
     }
 
     // Rounds up to a multiple of 8.

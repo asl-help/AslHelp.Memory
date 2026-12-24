@@ -21,8 +21,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/2.0.0/),
 - Added `Register`, the general-purpose registers for `CallArgument.InRegister`.
 - Added `CapturedCall`, which has the `Number` of a call and reads its arguments with `Read<T>`, `ReadPointer` and `GetBytes`.
 - Added `UnencodableArgumentError`, which `CaptureCalls` returns for an argument in a register that the process doesn't have or with more bytes than its register.
-- Added `CaptureInProgressError`, which `ReadCall` returns when calls kept writing the arguments during the read.
-- Added `UndecodableInstructionError`, `BranchIntoInstructionError`, `FunctionTooShortError` and `TargetOutOfReachError`, which `CaptureCalls`, `CountCalls` and `Install` return when the first instructions of a function can't be copied.
+- Added `PatchSession.CaptureReturns(entry, value)`, which patches a function so that it copies the return value of its latest finished call. It returns a `ReturnCapture`, whose `ReadReturn` returns a `CapturedReturn`, or `null` before the first return.
+- Added `ReturnValue`, which describes where a return value is with `InRegister`, `InFloatRegister` or `OnFloatStack`.
+- Added `CapturedReturn`, which has the `Number` and the `Bytes` of a return value and reads it with `Read<T>` or `ReadPointer`.
+- Added `UnencodableReturnValueError`, which `CaptureReturns` returns for a size that the register can't have.
+- Added `CaptureInProgressError`, which `ReadCall` and `ReadReturn` return when calls kept writing the values during the read.
+- Added `UndecodableInstructionError`, `BranchIntoInstructionError`, `FunctionTooShortError` and `TargetOutOfReachError`, which `CaptureCalls`, `CaptureReturns`, `CountCalls` and `Install` return when the first instructions of a function can't be copied.
 
 ### Changed
 - Made `RemoteProcessMemory.Write` flush the instruction cache after the write.

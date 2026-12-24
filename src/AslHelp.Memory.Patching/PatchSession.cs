@@ -16,8 +16,8 @@ namespace AslHelp.Memory.Patching;
 /// </summary>
 /// <remarks>
 ///     <para>
-///         <see cref="CaptureCalls"/>, <see cref="CountCalls"/>, <see cref="Install"/> and <see cref="Dispose"/> can be called
-///         from several threads at the same time.
+///         <see cref="CaptureCalls"/>, <see cref="CaptureReturns"/>, <see cref="CountCalls"/>, <see cref="Install"/> and
+///         <see cref="Dispose"/> can be called from several threads at the same time.
 ///     </para>
 ///     <para>
 ///         Several sessions can patch the same function. Dispose the last session first, because a session doesn't restore
@@ -73,6 +73,44 @@ public sealed class PatchSession : IDisposable
         }
 
         return new CallCapture(_memory, patch.Record, layout);
+    }
+
+    /// <summary>
+    ///     Patches a function so that it copies the return value of its latest finished call.
+    /// </summary>
+    /// <remarks>
+    ///     <para>
+    ///         The patch changes the return address of every call. An exception that leaves the function probably crashes an
+    ///         x64 process, so don't use this for a function that throws to its caller.
+    ///     </para>
+    ///     <para>
+    ///         A return isn't captured while another thread is copying its own return value. The same goes for a call that
+    ///         starts while 64 others are running. The function runs as usual in both cases.
+    ///     </para>
+    ///     <para>
+    ///         The memory of the patch stays allocated until the process exits, because a running call returns into it.
+    ///     </para>
+    /// </remarks>
+    /// <param name="entry">The address of the first instruction of the function.</param>
+    /// <param name="value">The return value to copy.</param>
+    /// <returns>
+    ///     The capture, an <see cref="UnencodableReturnValueError"/> if the register can't have a value of that size, or the
+    ///     error of <see cref="Install"/>.
+    /// </returns>
+    /// <exception cref="ArgumentNullException">
+    ///     <paramref name="value"/> is <see langword="null"/>.
+    /// </exception>
+    public Result<ReturnCapture> CaptureReturns(Address entry, ReturnValue value)
+    {
+        ArgumentNullException.ThrowIfNull(value);
+
+        if (!ReturnCaptureLayout.Create(value, _is64Bit).TryUnwrap(out var layout, out var error)
+            || !Install(entry, new ReturnCaptureBody(layout)).TryUnwrap(out var patch, out error))
+        {
+            return error;
+        }
+
+        return new ReturnCapture(_memory, patch.Record, layout);
     }
 
     /// <summary>

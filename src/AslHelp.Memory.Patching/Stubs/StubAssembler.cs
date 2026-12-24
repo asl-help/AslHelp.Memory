@@ -41,7 +41,7 @@ internal static class StubAssembler
         EmitJump(writer, entry + copy.DisplacedLength);
 
         byte[] stubCode = writer.ToArray();
-        bool keepsReturnAddresses = copy.ContainsCall || CanCall(stubCode.AsSpan(0, copyOffset), is64Bit);
+        bool keepsReturnAddresses = copy.ContainsCall || CanBeReturnedTo(stubCode.AsSpan(0, copyOffset), is64Bit);
         StubHeader header = new(entry, code[..InstructionRelocator.JumpLength].ToArray(), ProcessIdentity.Current);
         return new Stub(address, header, record, stubCode, copyOffset, copy, keepsReturnAddresses);
     }
@@ -59,6 +59,17 @@ internal static class StubAssembler
         CodeWriter writer = new(entry);
         EmitJump(writer, target);
         return writer.ToArray();
+    }
+
+    /// <summary>
+    ///     Writes a jump with a 32-bit displacement.
+    /// </summary>
+    /// <param name="writer">The writer of the code.</param>
+    /// <param name="target">The address to jump to.</param>
+    public static void EmitJump(CodeWriter writer, Address target)
+    {
+        writer.Emit(JumpOpcode);
+        writer.EmitRelative(target);
     }
 
     /// <summary>
@@ -82,10 +93,11 @@ internal static class StubAssembler
         return true;
     }
 
-    // Returns true for code that can't be decoded too, because there could be a call in the rest of it. The same goes for
-    // a branch to an address where no decoded instruction starts, and for an indirect jump, whose target isn't in the code:
-    // data before the target can decode together with the instructions there and hide a call.
-    private static bool CanCall(ReadOnlySpan<byte> code, bool is64Bit)
+    // Returns true for code with a call or a ret, because the code before a ret can be what a replaced return address points
+    // to. Code that can't be decoded counts too, because there could be a call or a ret in the rest of it. The same goes for
+    // a branch to an address where no decoded instruction starts and for an indirect jump, whose target isn't in the code:
+    // data before the target can decode together with the instructions there and hide a call or a ret.
+    private static bool CanBeReturnedTo(ReadOnlySpan<byte> code, bool is64Bit)
     {
         HashSet<long> starts = [];
         List<long> targets = [];
@@ -94,7 +106,7 @@ internal static class StubAssembler
         {
             var rest = code[offset..];
             if (!InstructionDecoder.TryDecode(rest, is64Bit, out var instruction)
-                || instruction.Kind == InstructionKind.Call
+                || instruction.Kind is InstructionKind.Call or InstructionKind.Return
                 || (instruction.Kind == InstructionKind.Jump && !instruction.IsRelativeBranch))
             {
                 return true;
@@ -110,11 +122,5 @@ internal static class StubAssembler
 
         int length = code.Length;
         return targets.Exists(target => target >= 0 && target < length && !starts.Contains(target));
-    }
-
-    private static void EmitJump(CodeWriter writer, Address target)
-    {
-        writer.Emit(JumpOpcode);
-        writer.EmitRelative(target);
     }
 }

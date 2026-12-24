@@ -3,7 +3,6 @@ using AslHelp.Memory.Patching.Tests.Relocation;
 using Iced.Intel;
 using NUnit.Framework;
 using System;
-using System.Collections.Generic;
 using System.Linq;
 using IcedRegister = Iced.Intel.Register;
 
@@ -28,7 +27,7 @@ public class CaptureBodyTests
         using (Assert.EnterMultipleScope())
         {
             Assert.That(read, Is.EqualTo(Enumerable.Range(0, size)));
-            Assert.That(written, Is.EqualTo(Enumerable.Range(CaptureLayout.ValuesOffset, size)));
+            Assert.That(written, Is.EqualTo(Enumerable.Range(RecordCode.ValuesOffset, size)));
         }
     }
 
@@ -77,20 +76,10 @@ public class CaptureBodyTests
     [TestCase(true)]
     public void Emit_EitherBitness_RestoresEveryChangedRegisterAndTheFlags(bool is64Bit)
     {
-        InstructionInfoFactory factory = new();
         var instructions = Decode(is64Bit, CreateEveryKind());
 
         IcedRegister[] pushed = [.. instructions.Where(IsPush).Select(instruction => instruction.Op0Register)];
         IcedRegister[] popped = [.. instructions.Where(IsPop).Select(instruction => instruction.Op0Register)];
-        HashSet<IcedRegister> changed =
-        [
-            .. instructions
-                .Where(instruction => !IsPush(instruction) && !IsPop(instruction))
-                .SelectMany(instruction => factory.GetInfo(instruction).GetUsedRegisters())
-                .Where(used => used.Access is not (OpAccess.Read or OpAccess.CondRead))
-                .Select(used => is64Bit ? used.Register.GetFullRegister() : used.Register.GetFullRegister32())
-                .Where(register => register is not (IcedRegister.ESP or IcedRegister.RSP))
-        ];
 
         Assert.That(instructions, Is.Not.Empty);
         using (Assert.EnterMultipleScope())
@@ -98,7 +87,7 @@ public class CaptureBodyTests
             Assert.That(instructions[0].Mnemonic, Is.EqualTo(is64Bit ? Mnemonic.Pushfq : Mnemonic.Pushfd));
             Assert.That(instructions[^1].Mnemonic, Is.EqualTo(is64Bit ? Mnemonic.Popfq : Mnemonic.Popfd));
             Assert.That(popped, Is.EqualTo(Enumerable.Reverse(pushed)));
-            Assert.That(changed, Is.SubsetOf(pushed));
+            Assert.That(IcedDecoding.GetChangedRegisters(instructions, is64Bit), Is.SubsetOf(pushed));
         }
     }
 
@@ -245,17 +234,7 @@ public class CaptureBodyTests
     {
         CodeWriter writer = new(_start);
         new CaptureBody(CaptureLayout.Create(arguments, is64Bit).Unwrap()).Emit(writer, record, is64Bit);
-        byte[] code = writer.ToArray();
-
-        List<Instruction> instructions = [];
-        for (int offset = 0; offset < code.Length; offset += instructions[^1].Length)
-        {
-            var instruction = IcedDecoding.Decode(code.AsSpan(offset).ToArray(), (_start + offset).Value, is64Bit);
-            Assert.That(instruction.IsInvalid, Is.False, $"The instruction at {offset} is invalid.");
-            instructions.Add(instruction);
-        }
-
-        return [.. instructions];
+        return IcedDecoding.DecodeBody(writer.ToArray(), _start.Value, is64Bit);
     }
 
     private static int FindIndex(Instruction[] instructions, Mnemonic mnemonic)

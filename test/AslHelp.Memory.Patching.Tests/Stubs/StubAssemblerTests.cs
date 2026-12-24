@@ -77,6 +77,35 @@ public class StubAssemblerTests
         Assert.That(stub.KeepsReturnAddresses, Is.EqualTo(expected));
     }
 
+    // A body with a ret can be the code that a replaced return address goes to.
+    [TestCase(new byte[] { 0xEB, 0x01, 0xC3, 0x90 }, true)]             // jmp +1 / ret / nop
+    [TestCase(new byte[] { 0xEB, 0x03, 0xC2, 0x04, 0x00, 0x90 }, true)] // jmp +3 / ret 4 / nop
+    [TestCase(new byte[] { 0xB8, 0xC3, 0, 0, 0 }, false)]               // mov eax, 0xC3
+    public void Assemble_BodyWithAReturn_MarksTheStub(byte[] body, bool expected)
+    {
+        // push rbx / sub esp, 8 / ret
+        byte[] code = [0x53, 0x83, 0xEC, 0x08, 0x90, 0xC3];
+
+        var stub = StubAssembler.Assemble(code, _entry, _stub, _record, new SizedBody(0, body), is64Bit: true).Unwrap();
+
+        Assert.That(stub.KeepsReturnAddresses, Is.EqualTo(expected));
+    }
+
+    // The return address of a running call goes to the exit code in the body.
+    [TestCase(false)]
+    [TestCase(true)]
+    public void Assemble_ReturnCaptureBody_MarksTheStub(bool is64Bit)
+    {
+        // push rbx / sub esp, 8 / ret
+        byte[] code = [0x53, 0x83, 0xEC, 0x08, 0x90, 0xC3];
+        ReturnCaptureBody body = new(ReturnCaptureLayout.Create(ReturnValue.InRegister(4), is64Bit).Unwrap());
+        MemoryRange record = new(_record.Start, (ulong)body.RecordSize);
+
+        var stub = StubAssembler.Assemble(code, _entry, _stub, record, body, is64Bit).Unwrap();
+
+        Assert.That(stub.KeepsReturnAddresses, Is.True);
+    }
+
     // Data after a jump can decode together with the start of the code behind it, which hides a call there. That can't
     // happen when every branch goes to a decoded instruction.
     [TestCase(new byte[] { 0xEB, 0x01, 0xB8, 0xFF, 0xD0, 0x90, 0x90 }, true)]        // jmp +1 / data / call rax / nops

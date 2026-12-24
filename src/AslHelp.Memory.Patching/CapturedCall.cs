@@ -1,7 +1,5 @@
 using AslHelp.Memory.Patching.Stubs;
 using System;
-using System.Buffers.Binary;
-using System.Runtime.InteropServices;
 
 namespace AslHelp.Memory.Patching;
 
@@ -58,8 +56,7 @@ public sealed class CapturedCall
     public T Read<T>(int index)
         where T : unmanaged
     {
-        // Ignores the byte order of the layout, because the processor always writes the values in little-endian order.
-        return MemoryMarshal.Read<T>(GetBytes(index));
+        return CapturedBytes.Read<T>(GetBytes(index));
     }
 
     /// <summary>
@@ -74,9 +71,6 @@ public sealed class CapturedCall
     /// </exception>
     public Address ReadPointer(int index)
     {
-        var bytes = GetBytes(index);
-        return new(_layout.PointerSize == sizeof(ulong)
-            ? BinaryPrimitives.ReadUInt64LittleEndian(bytes)
-            : BinaryPrimitives.ReadUInt32LittleEndian(bytes));
+        return CapturedBytes.ReadPointer(GetBytes(index), _layout.PointerSize);
     }
 }

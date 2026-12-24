@@ -13,7 +13,7 @@ public class SRTests
         Assert.That(SR.UndecodableInstruction, Is.EqualTo("Couldn't decode the instruction at {0}."));
     }
 
-    // The argument describes itself. A size and a number of reads are plain numbers.
+    // The argument and the return value describe themselves. A size and a number of reads are plain numbers.
     [Test]
     public void Message_EachCaptureError_WritesItsValues()
     {
@@ -25,6 +25,9 @@ public class SRTests
             Assert.That(
                 new UnencodableArgumentError(CallArgument.InRegister(Register.R8, 4), 4).Message,
                 Is.EqualTo("The argument 'r8, 4 bytes' can't be captured in a process with 4-byte pointers."));
+            Assert.That(
+                new UnencodableReturnValueError(ReturnValue.InRegister(9), 4).Message,
+                Is.EqualTo("The return value 'rax, 9 bytes' can't be captured in a process with 4-byte pointers."));
         }
     }
 

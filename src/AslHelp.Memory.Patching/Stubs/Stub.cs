@@ -12,7 +12,8 @@ namespace AslHelp.Memory.Patching.Stubs;
 /// <param name="CopyOffset">The offset of the copied instructions, right after the body.</param>
 /// <param name="Copy">The copy of the instructions at the entry of the function.</param>
 /// <param name="KeepsReturnAddresses">
-///     Whether the body or the copy can call a function, whose return address then points into the stub.
+///     Whether a return address can point into the stub, because the body or the copy calls a function or the body replaces the
+///     return address of the patched function.
 /// </param>
 internal sealed record Stub(
     Address Address,

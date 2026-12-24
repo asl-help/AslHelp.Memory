@@ -26,6 +26,21 @@ internal static class CodeFunctions
     private const int Size = 0x1000;
 
     /// <summary>
+    ///     Encodes the instruction that loads an address into <c>rax</c>, or <c>eax</c> in a 32-bit child.
+    /// </summary>
+    /// <param name="is32Bit">Whether the child is 32-bit.</param>
+    /// <param name="value">The address.</param>
+    /// <returns>
+    ///     The bytes of the instruction.
+    /// </returns>
+    public static byte[] LoadRax(bool is32Bit, Address value)
+    {
+        return is32Bit
+            ? [0xB8, .. BitConverter.GetBytes((uint)value.Value)]  // mov eax, value
+            : [0x48, 0xB8, .. BitConverter.GetBytes(value.Value)]; // mov rax, value
+    }
+
+    /// <summary>
     ///     Reads a 4-byte integer.
     /// </summary>
     /// <param name="child">The child.</param>
@@ -369,13 +384,6 @@ internal static class CodeFunctions
             0xC3              // ret
         ];
         return Write(child, code);
-    }
-
-    private static byte[] LoadRax(bool is32Bit, Address value)
-    {
-        return is32Bit
-            ? [0xB8, .. BitConverter.GetBytes((uint)value.Value)]  // mov eax, value
-            : [0x48, 0xB8, .. BitConverter.GetBytes(value.Value)]; // mov rax, value
     }
 
     // Writes a loop around a call. The condition ends with the opcode of a short branch and finds its operand in rbx.

@@ -1,7 +1,5 @@
 using AslHelp.Memory.Patching.Errors;
 using AslHelp.Memory.Patching.Stubs;
-using System;
-using System.Buffers.Binary;
 
 namespace AslHelp.Memory.Patching;
 
@@ -10,19 +8,11 @@ namespace AslHelp.Memory.Patching;
 /// </summary>
 public sealed class CallCapture
 {
-    private const int MaxReads = 8;
-
-    private readonly CaptureLayout _layout;
-    private readonly IMemoryBytes _memory;
-    private readonly Address _record;
-
-    private CapturedCall? _lastCall;
+    private readonly RecordReader<CapturedCall> _reader;
 
     internal CallCapture(IMemoryBytes memory, Address record, CaptureLayout layout)
     {
-        _memory = memory;
-        _record = record;
-        _layout = layout;
+        _reader = new(memory, record, layout.ValuesSize, (number, values) => new(number, values, layout));
     }
 
     /// <summary>
@@ -43,62 +33,6 @@ public sealed class CallCapture
     /// </returns>
     public Result<CapturedCall?> ReadCall()
     {
-        byte[]? values = null;
-        for (int i = 0; i < MaxReads; i++)
-        {
-            if (!ReadWord().TryUnwrap(out ulong word, out var error))
-            {
-                return error;
-            }
-
-            if (word == 0)
-            {
-                return Result.Ok<CapturedCall?>(null);
-            }
-
-            // The lowest bit is set while a call writes the values.
-            if ((word & 1) != 0)
-            {
-                continue;
-            }
-
-            ulong number = word >> 1;
-            if (_lastCall?.Number == number)
-            {
-                return _lastCall;
-            }
-
-            values ??= new byte[_layout.ValuesSize];
-            if (_memory.Read(_record + CaptureLayout.ValuesOffset, values.AsSpan()).TryUnwrapErr(out error))
-            {
-                return error;
-            }
-
-            if (!ReadWord().TryUnwrap(out ulong wordAfter, out error))
-            {
-                return error;
-            }
-
-            // A call that wrote values during the read has changed the word.
-            if (wordAfter == word)
-            {
-                _lastCall = new(number, values, _layout);
-                return _lastCall;
-            }
-        }
-
-        return new CaptureInProgressError(_record, MaxReads);
-    }
-
-    private Result<ulong> ReadWord()
-    {
-        Span<byte> bytes = stackalloc byte[sizeof(ulong)];
-        if (_memory.Read(_record, bytes).TryUnwrapErr(out var error))
-        {
-            return error;
-        }
-
-        // Ignores the byte order of the layout, because the processor always writes the word in little-endian order.
-        return BinaryPrimitives.ReadUInt64LittleEndian(bytes);
+        return _reader.Read();
     }
 }

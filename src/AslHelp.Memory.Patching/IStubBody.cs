@@ -10,8 +10,9 @@ namespace AslHelp.Memory.Patching;
 ///         with the same record.
 ///     </para>
 ///     <para>
-///         The code can call other functions. The memory of the patch then stays allocated until the process exits, because
-///         a return address on a stack can point into it.
+///         The code can call other functions. It can also replace the return address of the function with an address in the
+///         code, which then has to go on to the original return address with a <c>ret</c>. The memory of the patch stays
+///         allocated until the process exits in both cases, because a return address on a stack can point into it.
 ///     </para>
 /// </remarks>
 public interface IStubBody

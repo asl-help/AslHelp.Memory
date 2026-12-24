@@ -5,6 +5,10 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <InternalsVisibleTo Include="AslHelp.Memory.Remote.Tests" />
+  </ItemGroup>
+
+  <ItemGroup>
     <ProjectReference Include="$(SrcPath)/AslHelp.Memory/AslHelp.Memory.csproj" />
   </ItemGroup>
 
